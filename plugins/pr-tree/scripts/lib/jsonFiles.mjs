@@ -2,7 +2,11 @@
 // Reading the JSON files of the plan folder and of the settings: one way to tell a
 // missing file from a refused one, and one way to read a file of one JSON value per line.
 import fs from "node:fs"
-import { EXIT_CODE_NOT_USABLE, failOnProblems } from "./commandFailure.mjs"
+import {
+  CommandFailure,
+  EXIT_CODE_NOT_USABLE,
+  failOnProblems,
+} from "./commandFailure.mjs"
 import { checkJsonText } from "./shape.mjs"
 
 /**
@@ -32,4 +36,14 @@ export function readJsonLines(file) {
     .readFileSync(file, "utf8")
     .split("\n")
     .filter((line) => line.trim() !== "")
+}
+
+/**
+ * @param {string} file a file an agent wrote and gives to a command
+ * @returns {string} its text; the command stops when there is no such file
+ */
+export function readFileToRegister(file) {
+  if (!fs.existsSync(file))
+    throw new CommandFailure(`${file} does not exist.`, EXIT_CODE_NOT_USABLE)
+  return fs.readFileSync(file, "utf8")
 }

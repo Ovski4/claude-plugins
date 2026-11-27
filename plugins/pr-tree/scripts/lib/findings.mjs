@@ -1,0 +1,210 @@
+// @ts-check
+// The findings file of the steps "simplify" and "review": what the agent's review found,
+// and what the agent did with each finding. A model writes it, so the step it proves is
+// attested, not observed; what a script can cross-check is checked here: the reviewed
+// diff is the leaf's own, and every kept finding has its own commit on the branch.
+import fs from "node:fs"
+import path from "node:path"
+import { keepProblems } from "./commandFailure.mjs"
+import {
+  checkJsonText,
+  filledText,
+  listOf,
+  objectOf,
+  oneOf,
+  optional,
+  trueOrFalse,
+} from "./shape.mjs"
+
+/** @typedef {"simplify" | "review"} FindingsStep */
+/** @type {readonly FindingsStep[]} */
+export const FINDINGS_STEPS = ["simplify", "review"]
+
+/**
+ * @typedef {object} Finding
+ * @property {string} title one sentence
+ * @property {"kept" | "skipped" | "question"} decision `kept`: applied, in a commit of
+ *   its own. `skipped`: not applied. `question`: left to the developer.
+ * @property {{ sha: string, subject: string }} [commit] required when kept: the commit
+ *   that applies it
+ * @property {string} [reason] required when skipped, unless `decidedInBrief`
+ * @property {boolean} [decidedInBrief] skipped because the brief already decided the point
+ * @property {string} [questionId] required when question: the id of a question of the
+ *   agent's report, "q1"
+ */
+/**
+ * @typedef {object} FindingsFile
+ * @property {FindingsStep} step
+ * @property {{ base: string, head: string }} target the diff that was reviewed, as two commits
+ * @property {Finding[]} findings may be empty: a review that found nothing
+ * @property {string} [note] e.g. "review angles merged for a 19-line diff"
+ */
+
+const FINDINGS_SHAPE = objectOf({
+  step: oneOf(FINDINGS_STEPS),
+  target: objectOf({ base: filledText, head: filledText }),
+  findings: listOf(
+    objectOf({
+      title: filledText,
+      decision: oneOf(["kept", "skipped", "question"]),
+      commit: optional(objectOf({ sha: filledText, subject: filledText })),
+      reason: optional(filledText),
+      decidedInBrief: optional(trueOrFalse),
+      questionId: optional(filledText),
+    }),
+  ),
+  note: optional(filledText),
+})
+
+// Under this length a hash names too many commits to be trusted.
+const SHORTEST_HASH_LENGTH = 7
+
+/**
+ * @param {string} fullHash
+ * @param {string} givenHash whole or shortened, as a model copies it from `git log`
+ */
+export const isSameCommit = (fullHash, givenHash) =>
+  givenHash.length >= SHORTEST_HASH_LENGTH && fullHash.startsWith(givenHash)
+
+/**
+ * The commit of the leaf's branch a file names: by its hash, and by its subject when the
+ * hash is gone, since a branch brought up to date with its base gets new hashes and
+ * keeps its subjects.
+ * @param {{ sha: string, subject: string }[]} branchCommits
+ * @param {{ sha: string, subject: string }} namedCommit
+ */
+export const findCommitOfBranch = (branchCommits, namedCommit) =>
+  branchCommits.find((commit) => isSameCommit(commit.sha, namedCommit.sha)) ??
+  branchCommits.find((commit) => commit.subject === namedCommit.subject)
+
+/**
+ * What a kept finding's commit does not hold: it must be on the leaf's branch, and no
+ * other finding may name it.
+ * @param {FindingsFile} findingsFile
+ * @param {{ sha: string, subject: string }[]} branchCommits
+ * @returns {string[]}
+ */
+export function listKeptCommitProblems(findingsFile, branchCommits) {
+  /** @type {Map<string, number>} */
+  const findingIndexByCommit = new Map()
+  return findingsFile.findings.flatMap((finding, findingIndex) => {
+    if (!finding.commit) return []
+    const commit = findCommitOfBranch(branchCommits, finding.commit)
+    if (!commit)
+      return [
+        `"findings[${findingIndex}].commit" is not on the leaf's branch: ${finding.commit.sha} "${finding.commit.subject}"`,
+      ]
+    const earlierFindingIndex = findingIndexByCommit.get(commit.sha)
+    if (earlierFindingIndex !== undefined)
+      return [
+        `"findings[${findingIndex}].commit" is already the commit of "findings[${earlierFindingIndex}]": one commit per kept finding`,
+      ]
+    findingIndexByCommit.set(commit.sha, findingIndex)
+    return []
+  })
+}
+
+/** @type {Record<Finding["decision"], (finding: Finding) => string | false>} */
+const MISSING_FIELD_OF_DECISION = {
+  kept: (finding) =>
+    !finding.commit && '"commit" is required when the decision is kept',
+  skipped: (finding) =>
+    !finding.reason &&
+    !finding.decidedInBrief &&
+    '"reason" is required when the decision is skipped, unless "decidedInBrief" is true',
+  question: (finding) =>
+    !finding.questionId &&
+    '"questionId" is required when the decision is question',
+}
+
+/**
+ * @param {string} fileText what the agent wrote
+ * @param {FindingsStep} registeredStep the step the agent registers the file for
+ * @param {import("./gitFacts.mjs").LeafGitFacts} git
+ * @returns {{ problems: string[], findingsFile: FindingsFile | null }} `findingsFile` is
+ *   null when the shape is wrong
+ */
+export function checkFindingsText(fileText, registeredStep, git) {
+  const { problems, content } = checkJsonText(fileText, FINDINGS_SHAPE)
+  if (problems.length) return { problems, findingsFile: null }
+  const findingsFile = /** @type {FindingsFile} */ (content)
+  const subjects = git.commits.map((commit) => commit.subject)
+  const repeatedSubjects = new Set(
+    subjects.filter((subject, index) => subjects.indexOf(subject) !== index),
+  )
+  return {
+    findingsFile,
+    problems: [
+      ...keepProblems([
+        findingsFile.step !== registeredStep &&
+          `"step" is ${findingsFile.step}, and the file is registered for ${registeredStep}`,
+        !isSameCommit(git.mergeBase, findingsFile.target.base) &&
+          `"target.base" must be the commit the leaf's work starts from, ${git.mergeBase}: the review is run from the worktree, on the leaf's own diff`,
+        !git.commits.some((commit) =>
+          isSameCommit(commit.sha, findingsFile.target.head),
+        ) && '"target.head" must be a commit of the leaf\'s branch',
+        ...findingsFile.findings.map((finding, findingIndex) => {
+          const missingField =
+            MISSING_FIELD_OF_DECISION[finding.decision](finding)
+          return missingField && `"findings[${findingIndex}]": ${missingField}`
+        }),
+      ]),
+      ...listKeptCommitProblems(findingsFile, git.commits),
+      ...[...repeatedSubjects].map(
+        (subject) =>
+          `two commits of the leaf share the subject "${subject}": a commit is found by its subject once its hash changed`,
+      ),
+    ],
+  }
+}
+
+/**
+ * @param {FindingsFile} findingsFile
+ * @returns {{ kept: number, skipped: number, questions: number }}
+ */
+export function countFindingsByDecision(findingsFile) {
+  /** @param {Finding["decision"]} decision */
+  const count = (decision) =>
+    findingsFile.findings.filter((finding) => finding.decision === decision)
+      .length
+  return {
+    kept: count("kept"),
+    skipped: count("skipped"),
+    questions: count("question"),
+  }
+}
+
+/** @param {string} leafFolder @param {FindingsStep} step */
+const locateAcceptedFindings = (leafFolder, step) =>
+  path.join(leafFolder, `findings-${step}.json`)
+
+/**
+ * Keeps a findings file that passed the checks as the proof of its step.
+ * @param {string} leafFolder
+ * @param {FindingsStep} step
+ * @param {string} fileText
+ */
+export function acceptFindings(leafFolder, step, fileText) {
+  fs.mkdirSync(leafFolder, { recursive: true })
+  fs.writeFileSync(locateAcceptedFindings(leafFolder, step), fileText)
+}
+
+/**
+ * @typedef {object} AcceptedFindings
+ * @property {FindingsFile} findingsFile
+ * @property {string} acceptedAt when the CLI accepted it, ISO 8601 in UTC
+ */
+
+/**
+ * @param {string} leafFolder
+ * @param {FindingsStep} step
+ * @returns {AcceptedFindings | null} null when no file was accepted for the step
+ */
+export function readAcceptedFindings(leafFolder, step) {
+  const acceptedFile = locateAcceptedFindings(leafFolder, step)
+  if (!fs.existsSync(acceptedFile)) return null
+  return {
+    findingsFile: JSON.parse(fs.readFileSync(acceptedFile, "utf8")),
+    acceptedAt: fs.statSync(acceptedFile).mtime.toISOString(),
+  }
+}

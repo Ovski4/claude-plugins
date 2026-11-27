@@ -1,0 +1,187 @@
+// @ts-check
+// The commands that accept what an agent wrote, run as processes from the leaf's
+// worktree: findings and report.
+import assert from "node:assert/strict"
+import fs from "node:fs"
+import path from "node:path"
+import { test } from "node:test"
+import { readAcceptedFindings } from "../scripts/lib/findings.mjs"
+import { readAcceptedReport } from "../scripts/lib/report.mjs"
+import { createRepoWithLaunchedLeaf } from "./support/launchedLeaf.mjs"
+import { buildReportOfNc1435 } from "./support/sessionFixtures.mjs"
+
+const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
+const FEATURE_SUBJECT = "feat(frontend): compact day timeline | NC-1520"
+const SIMPLIFY_SUBJECT =
+  "refactor(frontend): name the number of hours | NC-1520"
+
+/**
+ * A leaf whose agent wrote its code in one commit, then kept one finding of its
+ * simplify step in a second one.
+ * @param {import("node:test").TestContext} testContext
+ */
+function createLeafWithTwoCommits(testContext) {
+  const leaf = createRepoWithLaunchedLeaf(testContext)
+  const { repo, worktree } = leaf
+  const source = path.join(worktree, "services/frontend/src")
+  repo.write(path.join(source, "dayTimeline.tsx"), "export const hours = 12\n")
+  repo.write(path.join(source, "dayTimeline.test.tsx"), "one\ntwo\n")
+  const featureCommit = repo.commitAll(worktree, FEATURE_SUBJECT)
+  repo.write(path.join(source, "dayTimeline.tsx"), "export const HOURS = 12\n")
+  const simplifyCommit = repo.commitAll(worktree, SIMPLIFY_SUBJECT)
+  const simplifyFindings = {
+    step: "simplify",
+    target: {
+      base: repo.git("", "rev-parse", "feature/NC-1520"),
+      head: featureCommit,
+    },
+    findings: [
+      {
+        title: "The number of hours has no name.",
+        decision: "kept",
+        commit: { sha: simplifyCommit.slice(0, 9), subject: SIMPLIFY_SUBJECT },
+      },
+      {
+        title: "The test could use a table.",
+        decision: "skipped",
+        reason: "Two cases only.",
+      },
+    ],
+  }
+  return { ...leaf, featureCommit, simplifyCommit, simplifyFindings }
+}
+
+test("findings accepts a file whose commits are on the branch and keeps it as the step's proof", (testContext) => {
+  const { repo, worktree, leafFolder, simplifyCommit, simplifyFindings } =
+    createLeafWithTwoCommits(testContext)
+  assert.equal(readAcceptedFindings(leafFolder, "simplify"), null)
+  repo.write(path.join(worktree, "simplify.json"), simplifyFindings)
+  assert.deepEqual(
+    repo.runPrTree(worktree, "findings", "simplify", "simplify.json"),
+    {
+      exitCode: 0,
+      output:
+        "Findings of simplify accepted for the leaf 4.2: 1 kept, one commit each; 1 skipped; 0 left as a question. Their commits came after the checks: run pr-tree run checks again before pr-tree gate.\n",
+      errorOutput: "",
+    },
+  )
+  const accepted = readAcceptedFindings(leafFolder, "simplify")
+  assert.match(accepted?.acceptedAt ?? "", ISO_TIME)
+  assert.deepEqual(accepted?.findingsFile, simplifyFindings)
+
+  // A review that found nothing.
+  repo.write(path.join(worktree, "review.json"), {
+    step: "review",
+    target: { ...simplifyFindings.target, head: simplifyCommit },
+    findings: [],
+  })
+  assert.equal(
+    repo.runPrTree(
+      path.join(worktree, "services"),
+      "findings",
+      "review",
+      "../review.json",
+    ).output,
+    "Findings of review accepted for the leaf 4.2: 0 kept, one commit each; 0 skipped; 0 left as a question.\n",
+  )
+})
+
+test("findings is refused with code 3 and every broken rule, and with code 2 when it cannot run", (testContext) => {
+  const { repo, worktree, leafFolder, simplifyFindings } =
+    createLeafWithTwoCommits(testContext)
+  repo.write(path.join(worktree, "simplify.json"), {
+    ...simplifyFindings,
+    // The review was run from the main checkout: it saw nothing of the leaf.
+    target: { base: repo.git("", "rev-parse", "main"), head: "0123456789" },
+    findings: [{ title: "Nothing to keep.", decision: "skipped" }],
+  })
+  const refused = repo.runPrTree(
+    worktree,
+    "findings",
+    "simplify",
+    "simplify.json",
+  )
+  assert.equal(refused.exitCode, 3)
+  assert.equal(
+    refused.errorOutput,
+    'simplify.json is refused:\n- "target.head" must be a commit of the leaf\'s branch\n- "findings[0]": "reason" is required when the decision is skipped, unless "decidedInBrief" is true\n',
+  )
+  assert.equal(readAcceptedFindings(leafFolder, "simplify"), null)
+
+  assert.deepEqual(
+    repo.runPrTree(worktree, "findings", "simplify", "missing.json"),
+    {
+      exitCode: 2,
+      output: "",
+      errorOutput: `${worktree}/missing.json does not exist.\n`,
+    },
+  )
+  assert.deepEqual(
+    repo.runPrTree(worktree, "findings", "lint", "simplify.json"),
+    {
+      exitCode: 2,
+      output: "",
+      errorOutput: "Usage: pr-tree findings <simplify|review> <file>\n",
+    },
+  )
+  repo.write(".pr-tree/settings.json", {
+    steps: { simplify: { enabled: false } },
+  })
+  assert.deepEqual(
+    repo.runPrTree(worktree, "findings", "simplify", "simplify.json"),
+    {
+      exitCode: 2,
+      output: "",
+      errorOutput:
+        "The repo turned the step simplify off: the leaf 4.2 has no findings to register for it.\n",
+    },
+  )
+})
+
+test("report compares the agent's report with the diff and the findings, then keeps it", (testContext) => {
+  const { repo, worktree, leafFolder, simplifyFindings } =
+    createLeafWithTwoCommits(testContext)
+  const report = {
+    ...buildReportOfNc1435(),
+    diffLines: 3,
+    findings: {
+      simplify: { kept: 1, skipped: 1 },
+      review: { kept: 0, skipped: 0 },
+    },
+    filesTouched: [
+      "services/frontend/src/dayTimeline.test.tsx",
+      "services/frontend/src/dayTimeline.tsx",
+    ],
+  }
+  repo.write(path.join(worktree, "report.json"), { ...report, diffLines: 300 })
+  assert.deepEqual(repo.runPrTree(worktree, "report", "report.json"), {
+    exitCode: 3,
+    output: "",
+    errorOutput:
+      'report.json is refused:\n- "diffLines" is 300, and the leaf\'s diff counts 3 added or modified lines (pr-tree lines)\n- no findings file was accepted for simplify: register it first (pr-tree findings simplify <file>)\n- no findings file was accepted for review: register it first (pr-tree findings review <file>)\n',
+  })
+  assert.equal(readAcceptedReport(leafFolder), null)
+  assert.deepEqual(repo.runPrTree(worktree, "report", "missing.json"), {
+    exitCode: 2,
+    output: "",
+    errorOutput: `${worktree}/missing.json does not exist.\n`,
+  })
+
+  repo.write(path.join(worktree, "simplify.json"), simplifyFindings)
+  repo.runPrTree(worktree, "findings", "simplify", "simplify.json")
+  // The repo turned the review off: the report is not compared with a review's findings.
+  repo.write(".pr-tree/settings.json", {
+    steps: { review: { enabled: false } },
+  })
+  repo.write(path.join(worktree, "report.json"), report)
+  assert.deepEqual(repo.runPrTree(worktree, "report", "report.json"), {
+    exitCode: 0,
+    output:
+      "Report accepted for the leaf 4.2, with 2 question(s) for the developer. It was your last act: stop here.\n",
+    errorOutput: "",
+  })
+  const accepted = readAcceptedReport(leafFolder)
+  assert.match(accepted?.acceptedAt ?? "", ISO_TIME)
+  assert.deepEqual(accepted?.report, report)
+  assert.equal(fs.existsSync(path.join(leafFolder, "report.json")), true)
+})

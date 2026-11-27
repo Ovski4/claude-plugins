@@ -5,7 +5,9 @@
 // come with every reason listed.
 import { CommandFailure, EXIT_CODE_NOT_USABLE } from "./lib/commandFailure.mjs"
 import { captureBeforeCommand } from "./commands/captureBefore.mjs"
+import { findingsCommand } from "./commands/findings.mjs"
 import { linesCommand } from "./commands/lines.mjs"
+import { reportCommand } from "./commands/report.mjs"
 import { runCommand } from "./commands/run.mjs"
 import { settingsCheckCommand } from "./commands/settingsCheck.mjs"
 import { stepCommand } from "./commands/step.mjs"
@@ -40,6 +42,8 @@ const COMMANDS = {
   "capture before": captureBeforeCommand,
   lines: linesCommand,
   step: stepCommand,
+  findings: findingsCommand,
+  report: reportCommand,
 }
 
 /**
