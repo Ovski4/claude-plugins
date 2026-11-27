@@ -2,11 +2,7 @@
 // pr-tree run <setup|checks>: runs the commands the settings give for the leaf's package
 // and records the run. The agent passes no command of its own.
 import { CommandFailure, EXIT_CODE_NOT_USABLE } from "../lib/commandFailure.mjs"
-import {
-  buildPortPlaceholders,
-  findTestFilesOfTouchedArea,
-  quoteForShell,
-} from "../lib/commandPlaceholders.mjs"
+import { buildPlaceholderValues } from "../lib/commandPlaceholders.mjs"
 import { listTrackedFiles } from "../lib/gitFacts.mjs"
 import {
   appendRun,
@@ -34,25 +30,17 @@ export const runCommand = {
         `The leaf ${leaf.id} is of the package "${leaf.package}", which the settings do not declare. Packages: ${Object.keys(settings.packages).join(", ") || "none"}.`,
         EXIT_CODE_NOT_USABLE,
       )
-    const existingChangedPaths = git.changedFiles
-      .filter((changedFile) => changedFile.change !== "deleted")
-      .map((changedFile) => changedFile.path)
     const run = runConfiguredCommands({
       step,
       commands: packageSettings[step],
-      placeholderValues: {
+      placeholderValues: buildPlaceholderValues({
         mainCheckout,
-        package: leaf.package,
-        files: quoteForShell(existingChangedPaths),
-        testFiles: quoteForShell(
-          findTestFilesOfTouchedArea(
-            git.changedFiles,
-            listTrackedFiles(worktree.root),
-          ),
-        ),
-        slot: String(launch.slot),
-        ...buildPortPlaceholders(settings.agentSlots.ports, launch.slot),
-      },
+        packageName: leaf.package,
+        changedFiles: git.changedFiles,
+        trackedFiles: listTrackedFiles(worktree.root),
+        slot: launch.slot,
+        firstPorts: settings.agentSlots.ports,
+      }),
       folder: worktree.root,
       head: worktree.head,
       print,

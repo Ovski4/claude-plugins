@@ -66,46 +66,69 @@ export function fillPlaceholders(command, placeholderValues) {
  * Paths as one shell argument each, so that a space or a quote in a name cannot end it.
  * @param {string[]} paths
  */
-export const quoteForShell = (paths) =>
+const quoteForShell = (paths) =>
   paths.map((path) => `'${path.replaceAll("'", `'\\''`)}'`).join(" ")
-
-/**
- * @param {Record<string, number>} firstPorts "agentSlots.ports": the port of slot 0
- * @param {number} slot
- * @returns {Record<string, string>} the value of each "port.<name>" placeholder
- */
-export const buildPortPlaceholders = (firstPorts, slot) =>
-  Object.fromEntries(
-    Object.entries(firstPorts).map(([portName, firstPort]) => [
-      PORT_PLACEHOLDER_PREFIX + portName,
-      String(firstPort + slot),
-    ]),
-  )
 
 const TEST_FILE_NAME = /^(.+)\.(?:test|spec)\.[^.]+$/
 
 /**
  * The test files of the area a leaf touched: the test files it changed, and those that
  * sit beside a file it changed and carry its name ("day.test.tsx" beside "day.tsx").
- * @param {import("./gitFacts.mjs").ChangedFile[]} changedFiles the leaf's diff
- * @param {string[]} trackedFiles every file Git tracks in the worktree
- * @returns {string[]}
+ * @param {string[]} existingChangedPaths
+ * @param {string[]} trackedFiles
  */
-export function findTestFilesOfTouchedArea(changedFiles, trackedFiles) {
-  const existingChangedPaths = changedFiles
-    .filter((changedFile) => changedFile.change !== "deleted")
-    .map((changedFile) => changedFile.path)
-  /** @param {string} file */
-  const nameWithoutExtension = (file) => file.replace(/\.[^./]+$/, "")
+function findTestFilesOfTouchedArea(existingChangedPaths, trackedFiles) {
+  const changedPaths = new Set(existingChangedPaths)
+  const changedNamesWithoutExtension = new Set(
+    existingChangedPaths.map((changedPath) =>
+      changedPath.replace(/\.[^./]+$/, ""),
+    ),
+  )
   return trackedFiles.filter((trackedFile) => {
     const testedName = trackedFile.match(TEST_FILE_NAME)?.[1]
     return (
       testedName !== undefined &&
-      existingChangedPaths.some(
-        (changedPath) =>
-          changedPath === trackedFile ||
-          nameWithoutExtension(changedPath) === testedName,
-      )
+      (changedPaths.has(trackedFile) ||
+        changedNamesWithoutExtension.has(testedName))
     )
   })
+}
+
+/**
+ * What each placeholder becomes for one leaf.
+ * @param {object} facts
+ * @param {string} facts.mainCheckout
+ * @param {string} facts.packageName the leaf's package
+ * @param {import("./gitFacts.mjs").ChangedFile[]} facts.changedFiles the leaf's diff
+ * @param {string[]} facts.trackedFiles every file Git tracks in the worktree
+ * @param {number} facts.slot the slot of the leaf's agent
+ * @param {Record<string, number>} facts.firstPorts "agentSlots.ports": the port of slot 0
+ * @returns {Record<string, string>} "" for a placeholder that resolves to nothing
+ */
+export function buildPlaceholderValues({
+  mainCheckout,
+  packageName,
+  changedFiles,
+  trackedFiles,
+  slot,
+  firstPorts,
+}) {
+  const existingChangedPaths = changedFiles
+    .filter((changedFile) => changedFile.change !== "deleted")
+    .map((changedFile) => changedFile.path)
+  return {
+    mainCheckout,
+    package: packageName,
+    files: quoteForShell(existingChangedPaths),
+    testFiles: quoteForShell(
+      findTestFilesOfTouchedArea(existingChangedPaths, trackedFiles),
+    ),
+    slot: String(slot),
+    ...Object.fromEntries(
+      Object.entries(firstPorts).map(([portName, firstPort]) => [
+        PORT_PLACEHOLDER_PREFIX + portName,
+        String(firstPort + slot),
+      ]),
+    ),
+  }
 }

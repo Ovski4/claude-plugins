@@ -2,30 +2,77 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
-  buildPortPlaceholders,
+  buildPlaceholderValues,
   fillPlaceholders,
-  findTestFilesOfTouchedArea,
   listUnknownPlaceholders,
-  quoteForShell,
 } from "../scripts/lib/commandPlaceholders.mjs"
+
+/** @type {Parameters<typeof buildPlaceholderValues>[0]} */
+const LEAF_FACTS = {
+  mainCheckout: "/home/dev/navixis",
+  packageName: "frontend",
+  changedFiles: [
+    { path: "src/day timeline.tsx", change: "modified", addedLines: 12 },
+    { path: "src/it's.spec.ts", change: "added", addedLines: 30 },
+    { path: "src/gone.ts", change: "deleted", addedLines: 0 },
+    { path: "src/removed.test.ts", change: "deleted", addedLines: 0 },
+    { path: "README.md", change: "modified", addedLines: 1 },
+  ],
+  trackedFiles: [
+    "README.md",
+    "src/day timeline.tsx",
+    "src/day timeline.test.tsx",
+    "src/day timeline.stories.tsx",
+    "src/gone.test.ts",
+    "src/it's.spec.ts",
+    "src/month.test.ts",
+    "other/day timeline.test.tsx",
+  ],
+  slot: 1,
+  firstPorts: { storybook: 6008, vite: 5173 },
+}
+
+test("the files are those that still exist, the test files those changed or beside a changed file, each quoted for the shell", () => {
+  assert.deepEqual(buildPlaceholderValues(LEAF_FACTS), {
+    mainCheckout: "/home/dev/navixis",
+    package: "frontend",
+    files: "'src/day timeline.tsx' 'src/it'\\''s.spec.ts' 'README.md'",
+    testFiles: "'src/day timeline.test.tsx' 'src/it'\\''s.spec.ts'",
+    slot: "1",
+    "port.storybook": "6009",
+    "port.vite": "5174",
+  })
+  assert.deepEqual(
+    buildPlaceholderValues({ ...LEAF_FACTS, changedFiles: [], slot: 0 }),
+    {
+      mainCheckout: "/home/dev/navixis",
+      package: "frontend",
+      files: "",
+      testFiles: "",
+      slot: "0",
+      "port.storybook": "6008",
+      "port.vite": "5173",
+    },
+  )
+})
 
 test("a command's placeholders are replaced, and those that resolve to nothing are named", () => {
   const placeholderValues = {
     mainCheckout: "/home/dev/navixis",
     package: "frontend",
-    files: quoteForShell(["src/day header.tsx", "src/it's.ts"]),
+    files: "'src/day.tsx'",
     testFiles: "",
     slot: "1",
-    ...buildPortPlaceholders({ storybook: 6008, vite: 5173 }, 1),
+    "port.storybook": "6009",
   }
   assert.deepEqual(
     fillPlaceholders(
-      "cp {mainCheckout}/next-env.d.ts . && PORT={port.storybook} VITE={port.vite} pnpm --filter {package} lint {files} # slot {slot}, ${HOME}, {a,b}",
+      "cp {mainCheckout}/next-env.d.ts . && PORT={port.storybook} pnpm --filter {package} lint {files} # slot {slot}, ${HOME}, {a,b}",
       placeholderValues,
     ),
     {
       command:
-        "cp /home/dev/navixis/next-env.d.ts . && PORT=6009 VITE=5174 pnpm --filter frontend lint 'src/day header.tsx' 'src/it'\\''s.ts' # slot 1, ${HOME}, {a,b}",
+        "cp /home/dev/navixis/next-env.d.ts . && PORT=6009 pnpm --filter frontend lint 'src/day.tsx' # slot 1, ${HOME}, {a,b}",
       emptyPlaceholders: [],
     },
   )
@@ -42,30 +89,5 @@ test("a placeholder nothing replaces is unknown: a misspelt name, a port the set
       ["storybook"],
     ),
     ["port.vite", "testfiles"],
-  )
-})
-
-test("the test files of the touched area are the changed tests and the tests beside a changed file", () => {
-  assert.deepEqual(
-    findTestFilesOfTouchedArea(
-      [
-        { path: "src/dayTimeline.tsx", change: "modified", addedLines: 12 },
-        { path: "src/week.spec.ts", change: "added", addedLines: 30 },
-        { path: "src/gone.ts", change: "deleted", addedLines: 0 },
-        { path: "src/removed.test.ts", change: "deleted", addedLines: 0 },
-        { path: "README.md", change: "modified", addedLines: 1 },
-      ],
-      [
-        "README.md",
-        "src/dayTimeline.tsx",
-        "src/dayTimeline.test.tsx",
-        "src/dayTimeline.stories.tsx",
-        "src/gone.test.ts",
-        "src/week.spec.ts",
-        "src/month.test.ts",
-        "other/dayTimeline.test.tsx",
-      ],
-    ),
-    ["src/dayTimeline.test.tsx", "src/week.spec.ts"],
   )
 })
