@@ -1,7 +1,11 @@
 // @ts-check
 // pr-tree run <setup|checks>: runs the commands the settings give for the leaf's package
 // and records the run. The agent passes no command of its own.
-import { CommandFailure, EXIT_CODE_NOT_USABLE } from "../lib/commandFailure.mjs"
+import {
+  CommandFailure,
+  EXIT_CODE_CONFIGURED_COMMAND_FAILED,
+  EXIT_CODE_NOT_USABLE,
+} from "../lib/commandFailure.mjs"
 import { buildPlaceholderValues } from "../lib/commandPlaceholders.mjs"
 import { hasModifiedTrackedFiles, listTrackedFiles } from "../lib/gitFacts.mjs"
 import {
@@ -11,8 +15,6 @@ import {
   runConfiguredCommands,
 } from "../lib/runs.mjs"
 import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
-
-const EXIT_CODE_A_COMMAND_FAILED = 1
 
 /** @type {import("../cli.mjs").Command} */
 export const runCommand = {
@@ -55,8 +57,12 @@ export const runCommand = {
     const failedCommand = findFailedCommand(run)
     if (failedCommand)
       throw new CommandFailure(
-        `${step} failed and was recorded: "${failedCommand.command}" ended with code ${failedCommand.exitCode}. Fix it, then run pr-tree run ${step} again.`,
-        EXIT_CODE_A_COMMAND_FAILED,
+        `${step} failed and was recorded: "${failedCommand.command}" ${
+          failedCommand.exitCode === null
+            ? "was stopped before it ended"
+            : `ended with code ${failedCommand.exitCode}`
+        }. Fix it, then run pr-tree run ${step} again.`,
+        EXIT_CODE_CONFIGURED_COMMAND_FAILED,
       )
     const skippedCount = run.commands.filter(({ skipped }) => skipped).length
     print(

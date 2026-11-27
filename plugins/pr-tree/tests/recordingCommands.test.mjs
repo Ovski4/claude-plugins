@@ -126,7 +126,7 @@ test("run checks fills the placeholders, skips a command whose files are none, a
   repo.write(path.join(source, "broken.ts"), "oops\n")
   const head = repo.commitAll(worktree, "feat(frontend): break it | NC-1520")
   assert.deepEqual(repo.runPrTree(worktree, "run", "checks"), {
-    exitCode: 1,
+    exitCode: 4,
     output: "$ test ! -f services/frontend/src/broken.ts\n",
     errorOutput:
       'checks failed and was recorded: "test ! -f services/frontend/src/broken.ts" ended with code 1. Fix it, then run pr-tree run checks again.\n',
@@ -141,7 +141,7 @@ test("run checks fills the placeholders, skips a command whose files are none, a
   )
 })
 
-test("run is refused for anything but setup and checks, and for a package the settings do not declare", (testContext) => {
+test("run is refused for anything but setup and checks and for a package the settings do not declare, and says when a command was killed", (testContext) => {
   const { repo, worktree } = createRepoWithLaunchedLeaf(testContext, {
     plan: buildPlan({ leaves: [buildLeaf({ package: "backend-client" })] }),
   })
@@ -155,6 +155,17 @@ test("run is refused for anything but setup and checks, and for a package the se
     output: "",
     errorOutput:
       'The leaf 4.2 is of the package "backend-client", which the settings do not declare. Packages: frontend.\n',
+  })
+  repo.write(".pr-tree/settings.json", {
+    packages: {
+      "backend-client": { path: "services", setup: ["kill -KILL $$"] },
+    },
+  })
+  assert.deepEqual(repo.runPrTree(worktree, "run", "setup"), {
+    exitCode: 4,
+    output: "$ kill -KILL $$\n",
+    errorOutput:
+      'setup failed and was recorded: "kill -KILL $$" was stopped before it ended. Fix it, then run pr-tree run setup again.\n',
   })
   repo.write(".pr-tree/settings.json", {})
   assert.equal(

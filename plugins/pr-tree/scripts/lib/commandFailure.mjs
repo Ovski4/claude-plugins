@@ -7,6 +7,10 @@ export const EXIT_CODE_NOT_USABLE = 2
 /** A file a model or a person wrote breaks a rule. Every broken rule is listed. */
 export const EXIT_CODE_RULE_BROKEN = 3
 
+/** A setup or check command of the settings failed: the code under check is wrong, not
+ * pr-tree. */
+export const EXIT_CODE_CONFIGURED_COMMAND_FAILED = 4
+
 /** Stops the command: the message goes to the error output, the code tells the caller why. */
 export class CommandFailure extends Error {
   /**

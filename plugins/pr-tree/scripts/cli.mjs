@@ -1,7 +1,8 @@
 // @ts-check
 // The pr-tree command: finds which command is asked, runs it, and turns the way it stops
 // into an exit code: 0 done; 1 unexpected error; 2 not usable or not allowed now; 3 a
-// file breaks a rule. Codes 2 and 3 come with every reason listed.
+// file breaks a rule; 4 a setup or check command of the settings failed. Codes 2 and 3
+// come with every reason listed.
 import { CommandFailure, EXIT_CODE_NOT_USABLE } from "./lib/commandFailure.mjs"
 import { captureBeforeCommand } from "./commands/captureBefore.mjs"
 import { linesCommand } from "./commands/lines.mjs"
