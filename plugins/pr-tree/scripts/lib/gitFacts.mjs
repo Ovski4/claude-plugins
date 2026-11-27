@@ -58,53 +58,32 @@ const CHANGE_OF_STATUS_LETTER = /** @type {const} */ ({
  * @returns {ChangedFile[]}
  */
 function readChangedFiles(repoFolder, range) {
-  // With -z a path is never quoted, and a renamed file gives its two paths as two fields.
-  const numstatFields = runGit(
-    repoFolder,
-    "diff",
-    "--numstat",
-    "-M",
-    "-z",
-    range,
-  )
-    .split("\0")
-    .filter((field) => field !== "")
-  /** @type {Map<string, number | null>} */
-  const addedLinesByPath = new Map()
-  for (let index = 0; index < numstatFields.length; index += 1) {
-    const [addedLines, , pathWhenNotRenamed] = numstatFields[index].split("\t")
-    // A renamed file: "<added>\t<deleted>\t", then the old path, then the new one.
-    if (pathWhenNotRenamed === "") index += 2
-    addedLinesByPath.set(
-      pathWhenNotRenamed || numstatFields[index],
-      addedLines === "-" ? null : Number(addedLines),
-    )
-  }
-  const statusFields = runGit(
-    repoFolder,
-    "diff",
-    "--name-status",
-    "-M",
-    "-z",
-    range,
-  )
-    .split("\0")
-    .filter((field) => field !== "")
+  // Both commands list the same files in the same order. With -z a path is never
+  // quoted, and a renamed file gives its old path then its new one as two fields.
+  /** @param {string} format */
+  const readDiffFields = (format) =>
+    runGit(repoFolder, "diff", format, "-M", "-z", range)
+      .split("\0")
+      .filter((field) => field !== "")
+  const statusFields = readDiffFields("--name-status")
+  const numstatFields = readDiffFields("--numstat")
   /** @type {ChangedFile[]} */
   const changedFiles = []
-  for (let index = 0; index < statusFields.length; index += 2) {
+  while (statusFields.length) {
     const statusLetter = /** @type {keyof typeof CHANGE_OF_STATUS_LETTER} */ (
-      statusFields[index][0]
+      /** @type {string} */ (statusFields.shift())[0]
     )
-    // A renamed file: "R<similarity>", then the old path, then the new one.
-    if (statusLetter === "R") index += 1
-    const changedPath = statusFields[index + 1]
+    const [addedLines] = /** @type {string} */ (numstatFields.shift()).split(
+      "\t",
+    )
+    if (statusLetter === "R") {
+      statusFields.shift()
+      numstatFields.splice(0, 2)
+    }
     changedFiles.push({
-      path: changedPath,
+      path: /** @type {string} */ (statusFields.shift()),
       change: CHANGE_OF_STATUS_LETTER[statusLetter] ?? "modified",
-      addedLines: /** @type {number | null} */ (
-        addedLinesByPath.get(changedPath)
-      ),
+      addedLines: addedLines === "-" ? null : Number(addedLines),
     })
   }
   return changedFiles
