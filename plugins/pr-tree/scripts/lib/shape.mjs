@@ -21,7 +21,7 @@ const quoteField = (where) => (where === "" ? "the file" : `"${where}"`)
  * @param {unknown} value
  * @returns {value is Record<string, unknown>}
  */
-export const isPlainObject = (value) =>
+const isPlainObject = (value) =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
 /**

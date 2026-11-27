@@ -50,7 +50,7 @@ const UI_ONLY = /** @type {const} */ (["ui"])
  * In checklist order: the nine things an agent does, then what happens after it.
  * @type {readonly StepDefinition[]}
  */
-export const LEAF_STEPS = [
+const LEAF_STEPS = [
   {
     id: "setup",
     label: { en: "Worktree setup", fr: "Préparation du worktree" },

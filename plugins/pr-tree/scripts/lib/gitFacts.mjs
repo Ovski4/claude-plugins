@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process"
  * @param {string[]} gitArguments
  * @returns {string} what Git printed, without the last line break
  */
-export function runGit(folder, ...gitArguments) {
+function runGit(folder, ...gitArguments) {
   return execFileSync("git", gitArguments, {
     cwd: folder,
     encoding: "utf8",

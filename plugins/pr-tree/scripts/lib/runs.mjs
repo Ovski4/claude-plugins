@@ -66,7 +66,7 @@ export const readRuns = (leafFolder) =>
   )
 
 /** @param {RunOfOneCommand} commandRun */
-export const hasCommandFailed = (commandRun) =>
+const hasCommandFailed = (commandRun) =>
   !commandRun.skipped && commandRun.exitCode !== 0
 
 /** @param {CommandRun} run */

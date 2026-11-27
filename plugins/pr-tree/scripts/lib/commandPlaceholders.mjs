@@ -12,7 +12,7 @@
  * - `slot`: the number of the agent's slot, 0 for the first agent running.
  * A port is written "port.<name>", <name> being a key of "agentSlots.ports".
  */
-export const FIXED_PLACEHOLDERS = /** @type {const} */ ([
+const FIXED_PLACEHOLDERS = /** @type {const} */ ([
   "mainCheckout",
   "package",
   "files",
