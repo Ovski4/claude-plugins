@@ -3,6 +3,7 @@
 // into an exit code: 0 done; 1 unexpected error; 2 not usable or not allowed now; 3 a
 // file breaks a rule. Codes 2 and 3 come with every reason listed.
 import { CommandFailure, EXIT_CODE_NOT_USABLE } from "./lib/commandFailure.mjs"
+import { linesCommand } from "./commands/lines.mjs"
 import { settingsCheckCommand } from "./commands/settingsCheck.mjs"
 
 const EXIT_CODE_DONE = 0
@@ -27,6 +28,7 @@ const EXIT_CODE_UNEXPECTED_ERROR = 1
 /** @type {Record<string, Command>} */
 const COMMANDS = {
   "settings check": settingsCheckCommand,
+  lines: linesCommand,
 }
 
 /**

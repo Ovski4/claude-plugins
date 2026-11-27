@@ -3,8 +3,19 @@
 // is run from. The plans and the leaves' proofs are git-ignored, so they exist only
 // there, and every command reads and writes them there.
 import path from "node:path"
-import { CommandFailure, EXIT_CODE_NOT_USABLE } from "./commandFailure.mjs"
-import { tryGit } from "./gitFacts.mjs"
+import {
+  CommandFailure,
+  EXIT_CODE_NOT_USABLE,
+  failOnProblems,
+} from "./commandFailure.mjs"
+import { readLeafGitFacts, readWorktreeState, tryGit } from "./gitFacts.mjs"
+import { readLaunches } from "./launches.mjs"
+import {
+  listStoriesWithPlan,
+  locateLeafFolder,
+  locatePlanFolder,
+  readPlan,
+} from "./plan.mjs"
 
 /**
  * @param {string} currentFolder the folder the command is run from
@@ -20,4 +31,59 @@ export function findMainCheckout(currentFolder) {
       EXIT_CODE_NOT_USABLE,
     )
   return path.dirname(path.resolve(currentFolder, commonGitFolder))
+}
+
+/**
+ * @typedef {object} CurrentLeaf the leaf an agent command works on
+ * @property {string} story
+ * @property {import("./plan.mjs").Plan} plan
+ * @property {import("./plan.mjs").Leaf} leaf
+ * @property {import("./launches.mjs").Launch} launch the last launch of the leaf
+ * @property {string} leafFolder where the leaf's proofs are kept, in the main checkout
+ * @property {ReturnType<typeof readWorktreeState>} worktree
+ * @property {import("./gitFacts.mjs").LeafGitFacts} git
+ */
+
+/**
+ * The leaf of the branch checked out in the current folder, found in the launch
+ * registers. Agent commands take no story and no leaf: both come from here.
+ * @param {string} mainCheckout
+ * @param {string} currentFolder
+ * @returns {CurrentLeaf}
+ */
+export function findCurrentLeaf(mainCheckout, currentFolder) {
+  const worktree = readWorktreeState(currentFolder)
+  for (const story of listStoriesWithPlan(mainCheckout)) {
+    const planFolder = locatePlanFolder(mainCheckout, story)
+    const launch = readLaunches(planFolder).findLast(
+      (each) => each.branch === worktree.branch,
+    )
+    if (!launch) continue
+    const plan = readPlan(planFolder)
+    const leaf = plan.leaves.find((each) => each.id === launch.leaf)
+    const git = readLeafGitFacts(currentFolder, launch.branch, launch.base)
+    const problems = [
+      !plan.approval && `the plan of ${story} is not approved`,
+      !leaf && `the plan of ${story} has no leaf "${launch.leaf}"`,
+      !git && `the base the branch was launched from is gone: ${launch.base}`,
+    ].filter((problem) => typeof problem === "string")
+    failOnProblems(
+      `The branch ${worktree.branch} cannot be worked on`,
+      problems,
+      EXIT_CODE_NOT_USABLE,
+    )
+    return {
+      story,
+      plan,
+      leaf: /** @type {import("./plan.mjs").Leaf} */ (leaf),
+      launch,
+      leafFolder: locateLeafFolder(planFolder, launch.leaf),
+      worktree,
+      git: /** @type {import("./gitFacts.mjs").LeafGitFacts} */ (git),
+    }
+  }
+  throw new CommandFailure(
+    `The branch "${worktree.branch}" is no leaf's: no launch of a plan recorded it. This command runs from the worktree of a launched leaf.`,
+    EXIT_CODE_NOT_USABLE,
+  )
 }

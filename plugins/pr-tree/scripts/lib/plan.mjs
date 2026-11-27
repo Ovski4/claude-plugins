@@ -1,0 +1,208 @@
+// @ts-check
+// The plan of a story: its breakdown into leaves, one small PR each. plan.json is written
+// by the orchestrator and approved by the developer; nothing starts from a plan that is
+// not approved.
+// TODO: the rules between the fields of a plan (no file owned by two leaves, no cycle of
+// needs…) and the hash that tells an approval still stands are missing: they come with
+// the commands `plan render` and `plan approve`.
+import fs from "node:fs"
+import path from "node:path"
+import {
+  CommandFailure,
+  EXIT_CODE_NOT_USABLE,
+  failOnProblems,
+} from "./commandFailure.mjs"
+import { LOCAL_FOLDER } from "./settings.mjs"
+import {
+  checkJsonText,
+  filledText,
+  listOf,
+  objectOf,
+  oneOf,
+  optional,
+  trueOrFalse,
+  wholeNumber,
+} from "./shape.mjs"
+import { LEAF_KINDS } from "./stepCatalog.mjs"
+
+/**
+ * @typedef {object} Leaf the unit of work: one purpose, one agent, one branch, one draft PR
+ * @property {string} id short and stable, used in folder names: "4.2"
+ * @property {string} slug used in the branch and worktree names: "day-header"
+ * @property {string} title "Day header"
+ * @property {string} ticket the story's key or the key of one of its sub-tasks
+ * @property {import("./stepCatalog.mjs").LeafKind} kind
+ * @property {string} package a key of the settings' `packages`
+ * @property {string} lane leaves of two lanes share no file and can be written at the
+ *   same time: "Week view"
+ * @property {string} purpose one sentence
+ * @property {{ path: string, change: "create" | "modify" }[]} owns the files it writes
+ * @property {string[]} needs the ids of the leaves whose code it builds on
+ * @property {string} [stackedOn] the id of the one leaf whose open PR it is stacked on
+ * @property {number} estimateLines
+ * @property {number} wave the wave the plan proposes it in, from 1
+ * @property {string} doneWhen
+ * @property {string[]} tests the tests expected
+ * @property {string} context the domain in a few lines, and the traps
+ * @property {{ ref: string, leaveOut: string[], knownDefects: { defect: string, fix: string }[] }} [sourceToCopy]
+ *   an unmerged branch or an old draft to start from
+ * @property {string[]} decided choices made on purpose, that no review finding reopens
+ * @property {boolean} regressionProof true when it changes a shared component: its PR
+ *   carries before / after captures with their pixel diff
+ * @property {string[]} uses the exclusive resources of the settings it needs
+ * @property {{ file: string, components: string[], designLinks: string[] }} [specs]
+ *   `ui` leaves only: the approved specs file and the sections of it this leaf implements
+ * @property {"developer"} [decidedBy] the entry is a correction the developer gave: no
+ *   model changes it afterwards
+ */
+
+/**
+ * @typedef {object} PlanSettings what describes this story, frozen at approval
+ * @property {string} tool the one AI tool that runs this plan, a key of the settings' `tools`
+ * @property {number} lineTarget the number of added or modified lines a leaf aims under
+ * @property {number} lineLimit the number of lines a leaf may never pass
+ * @property {number} agentsPerWave at most this many agents at a time
+ * @property {"draft-pr"} handover each leaf is committed, pushed and opened as a draft PR
+ */
+
+/**
+ * @typedef {object} Approval written when the developer approves the plan
+ * @property {string} at the day of the approval, "2026-11-26"
+ * @property {string} hash of everything in plan.json except the approval
+ * @property {"page" | "chat"} via
+ * @property {string} authorization the developer's own words authorizing the agents to
+ *   commit, push and open draft PRs for this plan
+ * @property {{ gitCommit: string, jira: { key: string, updated: string }[], specs: { file: string, sha256: string }[] }} fingerprint
+ *   what the plan was built on
+ */
+
+/**
+ * @typedef {object} Plan
+ * @property {{ key: string, title: string }} story
+ * @property {PlanSettings} settings
+ * @property {Leaf[]} leaves
+ * @property {{ id: string, about: string[], text: string, options: string[], answer?: number }[]} questions
+ *   what neither the sources nor the code decide; `answer` is the developer's pick
+ * @property {string[]} developerDecisions one sentence each, in the developer's words
+ * @property {Approval} [approval] absent while the plan is a draft
+ */
+
+const TEXTS = listOf(filledText)
+
+const PLAN_SHAPE = objectOf({
+  story: objectOf({ key: filledText, title: filledText }),
+  settings: objectOf({
+    tool: filledText,
+    lineTarget: wholeNumber,
+    lineLimit: wholeNumber,
+    agentsPerWave: wholeNumber,
+    handover: oneOf(["draft-pr"]),
+  }),
+  leaves: listOf(
+    objectOf({
+      id: filledText,
+      slug: filledText,
+      title: filledText,
+      ticket: filledText,
+      kind: oneOf(LEAF_KINDS),
+      package: filledText,
+      lane: filledText,
+      purpose: filledText,
+      owns: listOf(
+        objectOf({ path: filledText, change: oneOf(["create", "modify"]) }),
+      ),
+      needs: TEXTS,
+      stackedOn: optional(filledText),
+      estimateLines: wholeNumber,
+      wave: wholeNumber,
+      doneWhen: filledText,
+      tests: TEXTS,
+      context: filledText,
+      sourceToCopy: optional(
+        objectOf({
+          ref: filledText,
+          leaveOut: TEXTS,
+          knownDefects: listOf(
+            objectOf({ defect: filledText, fix: filledText }),
+          ),
+        }),
+      ),
+      decided: TEXTS,
+      regressionProof: trueOrFalse,
+      uses: TEXTS,
+      specs: optional(
+        objectOf({ file: filledText, components: TEXTS, designLinks: TEXTS }),
+      ),
+      decidedBy: optional(oneOf(["developer"])),
+    }),
+  ),
+  questions: listOf(
+    objectOf({
+      id: filledText,
+      about: TEXTS,
+      text: filledText,
+      options: listOf(filledText, { atLeast: 2, atMost: 4 }),
+      answer: optional(wholeNumber),
+    }),
+  ),
+  developerDecisions: TEXTS,
+  approval: optional(
+    objectOf({
+      at: filledText,
+      hash: filledText,
+      via: oneOf(["page", "chat"]),
+      authorization: filledText,
+      fingerprint: objectOf({
+        gitCommit: filledText,
+        jira: listOf(objectOf({ key: filledText, updated: filledText })),
+        specs: listOf(objectOf({ file: filledText, sha256: filledText })),
+      }),
+    }),
+  ),
+})
+
+const PLANS_FOLDER = `${LOCAL_FOLDER}/plans`
+/**
+ * The stories that have a plan folder in this clone.
+ * @param {string} mainCheckout
+ * @returns {string[]}
+ */
+export function listStoriesWithPlan(mainCheckout) {
+  const plansFolder = path.join(mainCheckout, PLANS_FOLDER)
+  return fs.existsSync(plansFolder) ? fs.readdirSync(plansFolder).sort() : []
+}
+
+/**
+ * @param {string} mainCheckout
+ * @param {string} story one of listStoriesWithPlan
+ * @returns {string} the folder that holds everything about the story's plan
+ */
+export const locatePlanFolder = (mainCheckout, story) =>
+  path.join(mainCheckout, PLANS_FOLDER, story)
+
+/**
+ * @param {string} planFolder
+ * @param {string} leafId
+ * @returns {string} the folder that holds the proofs of one leaf
+ */
+export const locateLeafFolder = (planFolder, leafId) =>
+  path.join(planFolder, "leaves", leafId)
+
+/**
+ * @param {string} planFolder
+ * @returns {Plan} the plan as written, or the command stops with every problem of its shape
+ */
+export function readPlan(planFolder) {
+  const planFile = path.join(planFolder, "plan.json")
+  if (!fs.existsSync(planFile))
+    throw new CommandFailure(
+      `${planFile} is missing: the story has no plan yet.`,
+      EXIT_CODE_NOT_USABLE,
+    )
+  const { problems, content } = checkJsonText(
+    fs.readFileSync(planFile, "utf8"),
+    PLAN_SHAPE,
+  )
+  failOnProblems(`${planFile} is refused`, problems, EXIT_CODE_NOT_USABLE)
+  return /** @type {Plan} */ (content)
+}
