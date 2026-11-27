@@ -8,7 +8,10 @@ import {
 import { computeLeafState } from "../lib/computeState.mjs"
 import { listCommitsNoReviewSaw } from "../lib/findings.mjs"
 import { listWhatGateWaitsFor } from "../lib/gate.mjs"
-import { hasModifiedTrackedFiles } from "../lib/gitFacts.mjs"
+import {
+  hasModifiedTrackedFiles,
+  listUntrackedFiles,
+} from "../lib/gitFacts.mjs"
 import { readLeafFolderFacts } from "../lib/leafFacts.mjs"
 import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
 import { listEnglishStepLabels } from "../lib/stepCatalog.mjs"
@@ -38,8 +41,13 @@ export const gateCommand = {
       }),
       EXIT_CODE_RULE_BROKEN,
     )
+    const untrackedFiles = listUntrackedFiles(worktree.root)
     print(
-      `The gate is open for the leaf ${leaf.id} on ${worktree.head.slice(0, 9)}: every step before the PR is done. Open the draft PR.`,
+      `The gate is open for the leaf ${leaf.id} on ${worktree.head.slice(0, 9)}: every step before the PR is done. Open the draft PR.${
+        untrackedFiles.length
+          ? `\nGit does not track these files, so the PR will not hold them: ${untrackedFiles.join(", ")}. Commit those the leaf needs, then run pr-tree run checks and pr-tree gate again.`
+          : ""
+      }`,
     )
   },
 }

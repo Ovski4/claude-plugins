@@ -3,6 +3,7 @@
 // before and after the PR, the gate refuses a missing step, and status prints the
 // leaf's checklist. Every command runs as a real process.
 import assert from "node:assert/strict"
+import fs from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
 import { listStateOfEachStep } from "./support/leafFactsFixtures.mjs"
@@ -132,11 +133,19 @@ test("an agent records its steps one by one; the gate opens only when all those 
       "The gate is closed for the leaf 4.2: do not open the PR:\n- A tracked file holds an edit that is not committed: the PR would not hold it. Commit it or discard it, then run pr-tree run checks again.\n",
   })
   repo.git(worktree, "checkout", "--quiet", ".")
+  // The files the agent wrote for pr-tree are not tracked: the gate names them, since a
+  // file the leaf needs could be among them.
   assert.deepEqual(repo.runPrTree(worktree, "gate"), {
     exitCode: 0,
-    output: `The gate is open for the leaf 4.2 on ${simplifyCommit.slice(0, 9)}: every step before the PR is done. Open the draft PR.\n`,
+    output: `The gate is open for the leaf 4.2 on ${simplifyCommit.slice(0, 9)}: every step before the PR is done. Open the draft PR.\nGit does not track these files, so the PR will not hold them: review.json, simplify.json. Commit those the leaf needs, then run pr-tree run checks and pr-tree gate again.\n`,
     errorOutput: "",
   })
+  fs.rmSync(path.join(worktree, "review.json"))
+  fs.rmSync(path.join(worktree, "simplify.json"))
+  assert.equal(
+    repo.runPrTree(worktree, "gate").output,
+    `The gate is open for the leaf 4.2 on ${simplifyCommit.slice(0, 9)}: every step before the PR is done. Open the draft PR.\n`,
+  )
 
   // Step 9: the report, the agent's last act.
   repo.write(path.join(worktree, "report.json"), {

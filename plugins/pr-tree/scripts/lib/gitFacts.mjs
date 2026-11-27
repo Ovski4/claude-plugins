@@ -158,3 +158,13 @@ export const hasModifiedTrackedFiles = (worktree) =>
  */
 export const listTrackedFiles = (worktree) =>
   runGit(worktree, "ls-files", "-z").split("\0").filter(Boolean)
+
+/**
+ * @param {string} worktree
+ * @returns {string[]} the files of the worktree Git neither tracks nor ignores, from
+ *   its root: what a commit would leave behind
+ */
+export const listUntrackedFiles = (worktree) =>
+  runGit(worktree, "ls-files", "--others", "--exclude-standard", "-z")
+    .split("\0")
+    .filter(Boolean)
