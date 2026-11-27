@@ -78,12 +78,11 @@ export function registerBeforeCaptures(leafFolder, images, head) {
     head,
     captures: images.map((image) => {
       const file = path.basename(image)
-      fs.copyFileSync(image, path.join(capturesFolder, file))
+      const imageContent = fs.readFileSync(image)
+      fs.writeFileSync(path.join(capturesFolder, file), imageContent)
       return {
         file,
-        sha256: createHash("sha256")
-          .update(fs.readFileSync(image))
-          .digest("hex"),
+        sha256: createHash("sha256").update(imageContent).digest("hex"),
       }
     }),
   }
