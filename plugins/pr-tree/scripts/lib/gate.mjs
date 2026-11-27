@@ -1,0 +1,36 @@
+// @ts-check
+// The gate an agent passes right before it opens its PR: every step before the PR must
+// be done for the commit the branch is on. It is what makes a skipped step visible to
+// the agent itself.
+import { describeStep } from "./statusText.mjs"
+
+/**
+ * What to do for each step the gate waits for.
+ * @type {Record<string, string>}
+ */
+const WAY_TO_GET_STEP_DONE = {
+  setup: "run pr-tree run setup",
+  "captures-before":
+    "register them with pr-tree capture before <folder>, which is only possible before the leaf changes a file",
+  code: "commit the leaf's code under the line limit, then run pr-tree run checks",
+  checks: "run pr-tree run checks on the last commit, and fix what fails",
+  simplify: "register its findings with pr-tree findings simplify <file>",
+  review: "register its findings with pr-tree findings review <file>",
+}
+
+/**
+ * @param {import("./computeState.mjs").LeafState} leaf
+ * @param {Record<string, string>} stepLabels per step id
+ * @returns {string[]} one entry per step of the leaf that comes before the PR and is not
+ *   done; [] when the gate is open
+ */
+export const listStepsGateWaitsFor = (leaf, stepLabels) =>
+  leaf.steps.flatMap((step, stepIndex) =>
+    Object.hasOwn(WAY_TO_GET_STEP_DONE, step.id) &&
+    step.state !== "done" &&
+    step.state !== "not-applicable"
+      ? [
+          `${describeStep(step, stepIndex + 1, stepLabels[step.id])}. To do: ${WAY_TO_GET_STEP_DONE[step.id]}.`,
+        ]
+      : [],
+  )

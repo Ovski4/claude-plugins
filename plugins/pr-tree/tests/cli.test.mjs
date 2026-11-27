@@ -66,6 +66,14 @@ test("settings that cannot be used stop every command with code 2 and every reas
     errorOutput: `.pr-tree/settings.json is missing in ${repo.root}. Create it: "{}" is enough to start, and the README of pr-tree describes every field.\n`,
   })
 
+  repo.write(".pr-tree/settings.json", {})
+  assert.deepEqual(repo.runPrTree("", "status", "NC-1499"), {
+    exitCode: 2,
+    output: "",
+    errorOutput:
+      'No plan for the story "NC-1499". Stories with a plan: none.\n',
+  })
+
   repo.write(".pr-tree/settings.json", { language: "de", mainBranch: "" })
   assert.deepEqual(repo.runPrTree("", "settings", "check"), {
     exitCode: 2,

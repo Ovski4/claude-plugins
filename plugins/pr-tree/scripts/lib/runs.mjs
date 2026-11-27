@@ -154,3 +154,41 @@ export function runConfiguredCommands({
     commands: commandRuns,
   }
 }
+
+/**
+ * @param {Run[]} runs
+ * @param {CommandStep} step
+ * @returns {CommandRun | undefined} the last time the step's commands were run
+ */
+export const findLastCommandRun = (runs, step) =>
+  /** @type {CommandRun | undefined} */ (
+    runs.findLast((run) => run.kind === "command" && run.step === step)
+  )
+
+/**
+ * @param {Run[]} runs
+ * @param {string} stepId
+ */
+export const hasStartMarker = (runs, stepId) =>
+  runs.some((run) => run.kind === "marker" && run.step === stepId)
+
+/**
+ * What a command run shows of itself, whatever its step.
+ * @param {CommandRun} run
+ */
+export const describeCommandRun = (run) => ({
+  commands: run.commands
+    .filter((commandRun) => !commandRun.skipped)
+    .map((commandRun) => commandRun.command),
+  skippedCommands: run.commands
+    .filter((commandRun) => commandRun.skipped)
+    .map((commandRun) => commandRun.command),
+  seconds: run.commands.reduce(
+    (sum, commandRun) => sum + commandRun.seconds,
+    0,
+  ),
+  ...(findFailedCommand(run) && {
+    failedCommand: /** @type {RunOfOneCommand} */ (findFailedCommand(run))
+      .command,
+  }),
+})

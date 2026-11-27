@@ -41,6 +41,7 @@ export function findMainCheckout(currentFolder) {
  * @property {import("./plan.mjs").Plan} plan
  * @property {import("./plan.mjs").Leaf} leaf
  * @property {import("./launches.mjs").Launch} launch the last launch of the leaf
+ * @property {string} planFolder the folder of the story's plan, in the main checkout
  * @property {string} leafFolder where the leaf's proofs are kept, in the main checkout
  * @property {ReturnType<typeof readWorktreeState>} worktree
  * @property {import("./gitFacts.mjs").LeafGitFacts} git
@@ -79,6 +80,7 @@ function findCurrentLeaf(mainCheckout, currentFolder) {
       plan,
       leaf: /** @type {import("./plan.mjs").Leaf} */ (leaf),
       launch,
+      planFolder,
       leafFolder: locateLeafFolder(planFolder, launch.leaf),
       worktree,
       git: /** @type {import("./gitFacts.mjs").LeafGitFacts} */ (git),

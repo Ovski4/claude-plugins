@@ -70,7 +70,8 @@ export function createTemporaryRepo(testContext) {
     )
   }
   git("", "init", "--quiet", "--initial-branch=main")
-  write(".gitignore", `${LOCAL_FOLDER}/\n`)
+  // What a setup or a check command writes, as a build would: never committed.
+  write(".gitignore", `${LOCAL_FOLDER}/\n*.log\n`)
   return {
     root,
     homeFolder,

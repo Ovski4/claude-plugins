@@ -1,0 +1,30 @@
+// @ts-check
+// What the rule of one step answers, and the answers every rule shares.
+
+/**
+ * @typedef {Record<string, string | number | boolean | string[]>} StepFacts
+ * What was seen, as facts and never as sentences: the page and the commands compose
+ * their texts from them. The keys of each step are fixed in its module.
+ */
+/**
+ * @typedef {object} StepOutcome
+ * @property {"done" | "failed" | "running" | "waiting" | null} state null when the
+ *   step's own rule does not decide: the step is then running or waiting by the rule
+ *   common to all steps (computeState.mjs)
+ * @property {string | null} at when the step reached its state, ISO 8601 in UTC; null
+ *   when nothing dates it
+ * @property {StepFacts} facts
+ */
+/**
+ * @typedef {object} StepContext what a rule needs beside the leaf's facts
+ * @property {import("../plan.mjs").Leaf} leaf
+ * @property {import("../plan.mjs").PlanSettings} planSettings
+ * @property {string[]} excludedGlobs the files left out of a leaf's size
+ * @property {boolean} isLaunchLive whether an agent is at work on the leaf
+ */
+/**
+ * @typedef {(leafFacts: import("../leafFacts.mjs").LeafFacts, context: StepContext) => StepOutcome} StepRule
+ */
+
+/** @type {StepOutcome} */
+export const UNDECIDED = { state: null, at: null, facts: {} }

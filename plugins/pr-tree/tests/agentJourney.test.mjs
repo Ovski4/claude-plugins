@@ -1,0 +1,197 @@
+// @ts-check
+// The acceptance of the core: from its worktree, an agent records every step it does
+// before and after the PR, the gate refuses a missing step, and status prints the
+// leaf's checklist. Every command runs as a real process.
+import assert from "node:assert/strict"
+import path from "node:path"
+import { test } from "node:test"
+import { createRepoWithLaunchedLeaf } from "./support/launchedLeaf.mjs"
+import { buildReportOfNc1435 } from "./support/sessionFixtures.mjs"
+
+/**
+ * The state of each step of the leaf 4.2, as `status --json` gives it.
+ * @param {import("./support/temporaryRepo.mjs").TemporaryRepo} repo
+ * @param {string} folder where the command runs
+ */
+function readStepStates(repo, folder) {
+  const { exitCode, output } = repo.runPrTree(
+    folder,
+    "status",
+    "NC-1499",
+    "--json",
+  )
+  assert.equal(exitCode, 0)
+  /** @type {import("../scripts/lib/computeState.mjs").State} */
+  const state = JSON.parse(output)
+  const leafState = state.leaves.find((leaf) => leaf.id === "4.2")
+  assert.ok(leafState)
+  return Object.fromEntries(
+    leafState.steps.map((step) => [step.id, step.state]),
+  )
+}
+
+test("an agent records its steps one by one; the gate opens only when all those before the PR are done", (testContext) => {
+  const { repo, worktree } = createRepoWithLaunchedLeaf(testContext)
+  const source = path.join(worktree, "services/frontend/src")
+
+  const closedGate = repo.runPrTree(worktree, "gate")
+  assert.equal(closedGate.exitCode, 3)
+  assert.equal(
+    closedGate.errorOutput,
+    `The gate is closed for the leaf 4.2: do not open the PR:
+- [>] 1. Worktree setup (setup): running, observed by command. To do: run pr-tree run setup.
+- [ ] 2. "Before" captures (captures-before): waiting, observed by file. To do: register them with pr-tree capture before <folder>, which is only possible before the leaf changes a file.
+- [ ] 3. Code and tests (code): waiting, observed by git; 0 commit(s), 0 added or modified lines (target 300, limit 400, without **/*.css). To do: commit the leaf's code under the line limit, then run pr-tree run checks.
+- [ ] 4. Checks (checks): waiting, observed by command. To do: run pr-tree run checks on the last commit, and fix what fails.
+- [ ] 5. Simplification (simplify): waiting, attested by file. To do: register its findings with pr-tree findings simplify <file>.
+- [ ] 6. Code review (review): waiting, attested by file. To do: register its findings with pr-tree findings review <file>.
+`,
+  )
+
+  // Steps 1 and 2: the setup, then the captures, before any edit.
+  assert.equal(repo.runPrTree(worktree, "run", "setup").exitCode, 0)
+  repo.write(
+    path.join(path.dirname(repo.root), "captures/week.png"),
+    "week before",
+  )
+  assert.equal(
+    repo.runPrTree(worktree, "capture", "before", "../captures").exitCode,
+    0,
+  )
+  assert.deepEqual(
+    [
+      readStepStates(repo, "").setup,
+      readStepStates(repo, "")["captures-before"],
+      readStepStates(repo, "").code,
+    ],
+    ["done", "done", "running"],
+  )
+
+  // Steps 3 and 4: the code in a commit, then the checks on it.
+  repo.write(path.join(source, "dayTimeline.tsx"), "export const hours = 12\n")
+  repo.write(path.join(source, "dayTimeline.test.tsx"), "one\ntwo\n")
+  const featureCommit = repo.commitAll(
+    worktree,
+    "feat(frontend): compact day timeline | NC-1520",
+  )
+  assert.equal(repo.runPrTree(worktree, "run", "checks").exitCode, 0)
+
+  // Steps 5 and 6: one finding kept in its own commit, a review that finds nothing.
+  assert.equal(
+    repo.runPrTree(worktree, "step", "simplify", "start").exitCode,
+    0,
+  )
+  assert.equal(readStepStates(repo, worktree).simplify, "running")
+  repo.write(path.join(source, "dayTimeline.tsx"), "export const HOURS = 12\n")
+  const simplifySubject =
+    "refactor(frontend): name the number of hours | NC-1520"
+  const simplifyCommit = repo.commitAll(worktree, simplifySubject)
+  const target = {
+    base: repo.git("", "rev-parse", "feature/NC-1520"),
+    head: featureCommit,
+  }
+  repo.write(path.join(worktree, "simplify.json"), {
+    step: "simplify",
+    target,
+    findings: [
+      {
+        title: "The number of hours has no name.",
+        decision: "kept",
+        commit: { sha: simplifyCommit, subject: simplifySubject },
+      },
+    ],
+  })
+  repo.write(path.join(worktree, "review.json"), {
+    step: "review",
+    target: { ...target, head: simplifyCommit },
+    findings: [],
+  })
+  assert.equal(
+    repo.runPrTree(worktree, "findings", "simplify", "simplify.json").exitCode,
+    0,
+  )
+  assert.equal(
+    repo.runPrTree(worktree, "findings", "review", "review.json").exitCode,
+    0,
+  )
+
+  // The finding's commit came after the checks: the gate asks for them again.
+  assert.deepEqual(repo.runPrTree(worktree, "gate"), {
+    exitCode: 3,
+    output: "",
+    errorOutput:
+      "The gate is closed for the leaf 4.2: do not open the PR:\n- [ ] 4. Checks (checks): waiting, observed by command; to run again: 1 commit(s) since the last run. To do: run pr-tree run checks on the last commit, and fix what fails.\n",
+  })
+  assert.equal(repo.runPrTree(worktree, "run", "checks").exitCode, 0)
+
+  // An edit left uncommitted would not be in the PR.
+  repo.write(path.join(source, "dayTimeline.tsx"), "export const HOURS = 24\n")
+  assert.deepEqual(repo.runPrTree(worktree, "gate"), {
+    exitCode: 3,
+    output: "",
+    errorOutput:
+      "The gate is closed for the leaf 4.2: do not open the PR:\n- A tracked file holds an edit that is not committed: the PR would not hold it. Commit it or discard it, then run pr-tree run checks again.\n",
+  })
+  repo.git(worktree, "checkout", "--quiet", ".")
+  assert.deepEqual(repo.runPrTree(worktree, "gate"), {
+    exitCode: 0,
+    output: `The gate is open for the leaf 4.2 on ${simplifyCommit.slice(0, 9)}: every step before the PR is done. Open the draft PR.\n`,
+    errorOutput: "",
+  })
+
+  // Step 9: the report, the agent's last act.
+  repo.write(path.join(worktree, "report.json"), {
+    ...buildReportOfNc1435(),
+    diffLines: 3,
+    findings: {
+      simplify: { kept: 1, skipped: 0 },
+      review: { kept: 0, skipped: 0 },
+    },
+    filesTouched: [
+      "services/frontend/src/dayTimeline.test.tsx",
+      "services/frontend/src/dayTimeline.tsx",
+    ],
+  })
+  assert.equal(repo.runPrTree(worktree, "report", "report.json").exitCode, 0)
+
+  assert.deepEqual(readStepStates(repo, ""), {
+    setup: "done",
+    "captures-before": "done",
+    code: "done",
+    checks: "done",
+    simplify: "done",
+    review: "done",
+    pr: "waiting",
+    "captures-pr": "waiting",
+    report: "done",
+    ci: "waiting",
+    "orchestrator-check": "waiting",
+    "developer-review": "waiting",
+    merged: "waiting",
+  })
+  const status = repo.runPrTree("", "status", "NC-1499")
+  assert.equal(status.exitCode, 0)
+  assert.match(
+    status.output,
+    /^NC-1499: FLOW regulation editor: planning mode; plan approved on 2026-11-26; tool claude-code\n\nLeaf 4\.1: Planning types \(contract, NC-1520, lane Week view\); about 60 lines expected, target 300, limit 400; not launched\n/,
+  )
+  assert.match(
+    status.output,
+    /\nLeaf 4\.2: Compact day timeline \(ui, NC-1520, lane Week view\); 3 lines, target 300, limit 400; agent started 2026-11-26T09:12:00\.000Z, reported\n {2}\[x\] 1\. Worktree setup \(setup\): done, observed by command; 1 command\(s\) passed in \d+ s\n {2}\[x\] 2\. "Before" captures \(captures-before\): done, observed by file; 1 capture\(s\), taken before the first changed file\n {2}\[x\] 3\. Code and tests \(code\): done, observed by git; 2 commit\(s\), 3 added or modified lines \(target 300, limit 400, without \*\*\/\*\.css\)\n {2}\[x\] 4\. Checks \(checks\): done, observed by command; 1 command\(s\) passed in \d+ s\n {2}\[x\] 5\. Simplification \(simplify\): done, attested by file; 1 kept, one commit each; 0 skipped; 0 left as a question; commits cross-checked on the branch\n/,
+  )
+})
+
+test("status is refused for a story without a plan, and when it is called without a story", (testContext) => {
+  const { repo } = createRepoWithLaunchedLeaf(testContext)
+  assert.deepEqual(repo.runPrTree("", "status", "../NC-1499"), {
+    exitCode: 2,
+    output: "",
+    errorOutput:
+      'No plan for the story "../NC-1499". Stories with a plan: NC-1499.\n',
+  })
+  assert.deepEqual(repo.runPrTree("", "status"), {
+    exitCode: 2,
+    output: "",
+    errorOutput: "Usage: pr-tree status <story> [--json]\n",
+  })
+})

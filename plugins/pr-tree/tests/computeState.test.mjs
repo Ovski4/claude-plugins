@@ -1,0 +1,546 @@
+// @ts-check
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { computeLeafState, computeState } from "../scripts/lib/computeState.mjs"
+import { parseSettings } from "../scripts/lib/settings.mjs"
+import {
+  buildFactsOfNc1435,
+  FACTS_OF_LEAF_NEVER_LAUNCHED,
+  NC_1435_CHECKS_RUN,
+  NC_1435_LEAF,
+  NC_1435_SETUP_RUN,
+} from "./support/leafFactsFixtures.mjs"
+import { buildLeaf, buildPlan } from "./support/planFixtures.mjs"
+import {
+  buildReportOfNc1435,
+  NC_1435_COMMITS,
+  NC_1435_GIT_FACTS,
+  NC_1435_MERGE_BASE,
+} from "./support/sessionFixtures.mjs"
+
+/** @param {object} [settingsFile] */
+const buildSettings = (
+  settingsFile = { lineCap: { excluded: ["**/*.css"] } },
+) =>
+  /** @type {import("../scripts/lib/settings.mjs").Settings} */ (
+    parseSettings(JSON.stringify(settingsFile), () => true).settings
+  )
+
+const PLAN_SETTINGS = buildPlan().settings
+
+/**
+ * @param {Partial<import("../scripts/lib/leafFacts.mjs").LeafFacts>} factChanges
+ * @param {import("../scripts/lib/plan.mjs").Leaf} [leaf]
+ */
+const computeLeaf = (factChanges, leaf = NC_1435_LEAF) =>
+  computeLeafState(
+    leaf,
+    buildFactsOfNc1435(factChanges),
+    PLAN_SETTINGS,
+    buildSettings(),
+  )
+
+/** @param {import("../scripts/lib/computeState.mjs").LeafState} leafState */
+const statesOf = (leafState) =>
+  Object.fromEntries(leafState.steps.map((step) => [step.id, step.state]))
+
+/**
+ * @param {import("../scripts/lib/computeState.mjs").LeafState} leafState
+ * @param {string} stepId
+ */
+const stepOf = (leafState, stepId) =>
+  /** @type {import("../scripts/lib/computeState.mjs").StepState} */ (
+    leafState.steps.find((step) => step.id === stepId)
+  )
+
+/** The leaf while its agent works: no report yet. */
+const AGENT_AT_WORK = { report: null }
+
+test("a leaf whose agent did every step shows each proof, and waits for what GitHub will say", () => {
+  assert.deepEqual(computeLeaf({}), {
+    id: "3",
+    title: "History leftovers",
+    ticket: "NC-1435",
+    kind: "logic",
+    lane: "seed:clean",
+    lines: { count: 176, estimate: 180, target: 300, limit: 400 },
+    launch: { live: false, slot: 0, since: "2026-11-27T08:02:11.000Z" },
+    steps: [
+      {
+        id: "setup",
+        state: "done",
+        proof: "command",
+        level: "observed",
+        at: "2026-11-27T08:03:00.000Z",
+        facts: {
+          commands: ["pnpm install"],
+          skippedCommands: [],
+          seconds: 41.2,
+        },
+      },
+      {
+        id: "captures-before",
+        state: "not-applicable",
+        proof: "file",
+        level: "observed",
+        at: null,
+        facts: {},
+      },
+      {
+        id: "code",
+        state: "done",
+        proof: "git",
+        level: "observed",
+        at: null,
+        facts: {
+          commits: 5,
+          lines: 176,
+          movedLines: 0,
+          zone: "within-target",
+          target: 300,
+          limit: 400,
+          excluded: ["**/*.css"],
+        },
+      },
+      {
+        id: "checks",
+        state: "done",
+        proof: "command",
+        level: "observed",
+        at: "2026-11-27T08:20:00.000Z",
+        facts: {
+          commands: ["pnpm --filter @nexelec/e2e exec vitest run"],
+          skippedCommands: ["pnpm exec oxlint {files}"],
+          seconds: 12.5,
+          head: "e97645a67ffeeddccbbaa9988776655443322110",
+          commitsSince: 0,
+        },
+      },
+      {
+        id: "simplify",
+        state: "done",
+        proof: "file",
+        level: "attested",
+        at: "2026-11-27T08:10:00.000Z",
+        facts: {
+          kept: 2,
+          skipped: 2,
+          questions: 0,
+          base: "c7cffd9c4",
+          head: "4bafb6e80",
+        },
+      },
+      {
+        id: "review",
+        state: "done",
+        proof: "file",
+        level: "attested",
+        at: "2026-11-27T08:15:00.000Z",
+        facts: {
+          kept: 2,
+          skipped: 2,
+          questions: 1,
+          base: "c7cffd9c4",
+          head: "9cb639531",
+          note: "5 findings: one important, four nits.",
+        },
+      },
+      {
+        id: "pr",
+        state: "waiting",
+        proof: "github",
+        level: "observed",
+        at: null,
+        facts: {},
+      },
+      {
+        id: "captures-pr",
+        state: "not-applicable",
+        proof: "github",
+        level: "observed",
+        at: null,
+        facts: {},
+      },
+      {
+        id: "report",
+        state: "done",
+        proof: "file",
+        level: "attested",
+        at: "2026-11-27T08:30:00.000Z",
+        facts: {
+          prUrl: "https://github.com/example-org/navixis/pull/2105",
+          diffLines: 176,
+          questions: 2,
+        },
+      },
+      {
+        id: "ci",
+        state: "waiting",
+        proof: "github",
+        level: "observed",
+        at: null,
+        facts: {},
+      },
+      {
+        id: "orchestrator-check",
+        state: "waiting",
+        proof: "file",
+        level: "attested",
+        at: null,
+        facts: {},
+      },
+      {
+        id: "developer-review",
+        state: "waiting",
+        proof: "github",
+        level: "observed",
+        at: null,
+        facts: {},
+      },
+      {
+        id: "merged",
+        state: "waiting",
+        proof: "github",
+        level: "observed",
+        at: null,
+        facts: {},
+      },
+    ],
+  })
+})
+
+test("a leaf that was never launched waits on every step, and has no size yet", () => {
+  const leafState = computeLeafState(
+    NC_1435_LEAF,
+    FACTS_OF_LEAF_NEVER_LAUNCHED,
+    PLAN_SETTINGS,
+    buildSettings(),
+  )
+  assert.deepEqual(leafState.lines, {
+    count: null,
+    estimate: 180,
+    target: 300,
+    limit: 400,
+  })
+  assert.deepEqual(leafState.launch, { live: false, slot: null, since: null })
+  assert.deepEqual([...new Set(Object.values(statesOf(leafState)))].sort(), [
+    "not-applicable",
+    "waiting",
+  ])
+})
+
+test("while an agent works, its first step not done is running, and so is a step it marked the start of", () => {
+  const justLaunched = computeLeaf({
+    ...AGENT_AT_WORK,
+    runs: [],
+    findings: { simplify: null, review: null },
+    git: {
+      ...NC_1435_GIT_FACTS,
+      head: NC_1435_MERGE_BASE,
+      commits: [],
+      changedFiles: [],
+    },
+  })
+  assert.deepEqual(justLaunched.launch, {
+    live: true,
+    slot: 0,
+    since: "2026-11-27T08:02:11.000Z",
+  })
+  assert.deepEqual(statesOf(justLaunched), {
+    setup: "running",
+    "captures-before": "not-applicable",
+    code: "waiting",
+    checks: "waiting",
+    simplify: "waiting",
+    review: "waiting",
+    pr: "waiting",
+    "captures-pr": "not-applicable",
+    report: "waiting",
+    ci: "waiting",
+    "orchestrator-check": "waiting",
+    "developer-review": "waiting",
+    merged: "waiting",
+  })
+
+  // The checks passed; the agent started both reviews and registered neither.
+  const reviewing = computeLeaf({
+    ...AGENT_AT_WORK,
+    runs: [
+      NC_1435_SETUP_RUN,
+      NC_1435_CHECKS_RUN,
+      {
+        kind: "marker",
+        step: "review",
+        mark: "start",
+        at: "2026-11-27T08:21:00.000Z",
+        head: NC_1435_COMMITS[4].sha,
+      },
+    ],
+    findings: { simplify: null, review: null },
+  })
+  assert.deepEqual(
+    [
+      statesOf(reviewing).simplify,
+      statesOf(reviewing).review,
+      statesOf(reviewing).report,
+    ],
+    ["running", "running", "waiting"],
+  )
+})
+
+test("the code step runs from the moment the setup is done, for a ui leaf too, and waits when the setup failed", () => {
+  const uiLeaf = buildLeaf()
+  const untouchedBranch = {
+    ...NC_1435_GIT_FACTS,
+    head: NC_1435_MERGE_BASE,
+    commits: [],
+    changedFiles: [],
+  }
+  const afterSetup = computeLeaf(
+    {
+      ...AGENT_AT_WORK,
+      runs: [NC_1435_SETUP_RUN],
+      findings: { simplify: null, review: null },
+      git: untouchedBranch,
+    },
+    uiLeaf,
+  )
+  assert.deepEqual(
+    [
+      statesOf(afterSetup)["captures-before"],
+      statesOf(afterSetup).code,
+      statesOf(afterSetup).checks,
+    ],
+    ["running", "running", "waiting"],
+  )
+
+  const withCaptures = computeLeaf(
+    {
+      ...AGENT_AT_WORK,
+      runs: [NC_1435_SETUP_RUN],
+      findings: { simplify: null, review: null },
+      git: untouchedBranch,
+      beforeCaptures: {
+        takenAt: "2026-11-27T08:04:00.000Z",
+        head: NC_1435_MERGE_BASE,
+        captures: [
+          { file: "week.png", sha256: "6c13" },
+          { file: "day.png", sha256: "a0f6" },
+        ],
+      },
+    },
+    uiLeaf,
+  )
+  assert.deepEqual(stepOf(withCaptures, "captures-before"), {
+    id: "captures-before",
+    state: "done",
+    proof: "file",
+    level: "observed",
+    at: "2026-11-27T08:04:00.000Z",
+    facts: { captures: ["week.png", "day.png"], head: NC_1435_MERGE_BASE },
+  })
+  // Captures registered with no image do not make the step done.
+  const withEmptyCaptures = computeLeaf(
+    {
+      ...AGENT_AT_WORK,
+      runs: [NC_1435_SETUP_RUN],
+      git: untouchedBranch,
+      beforeCaptures: {
+        takenAt: "2026-11-27T08:04:00.000Z",
+        head: NC_1435_MERGE_BASE,
+        captures: [],
+      },
+    },
+    uiLeaf,
+  )
+  assert.equal(statesOf(withEmptyCaptures)["captures-before"], "running")
+
+  const failedSetup = computeLeaf({
+    ...AGENT_AT_WORK,
+    runs: [
+      {
+        ...NC_1435_SETUP_RUN,
+        commands: [
+          { command: "pnpm install", exitCode: 1, skipped: false, seconds: 3 },
+        ],
+      },
+    ],
+    git: untouchedBranch,
+  })
+  assert.deepEqual(stepOf(failedSetup, "setup").facts, {
+    commands: ["pnpm install"],
+    skippedCommands: [],
+    seconds: 3,
+    failedCommand: "pnpm install",
+  })
+  assert.deepEqual(
+    [statesOf(failedSetup).setup, statesOf(failedSetup).code],
+    ["failed", "waiting"],
+  )
+})
+
+test("checks that passed are stale once a commit came after them, and failed only on the last commit", () => {
+  const checksBeforeTheReviews = {
+    ...NC_1435_CHECKS_RUN,
+    head: NC_1435_COMMITS[2].sha,
+  }
+  const stale = computeLeaf({
+    runs: [NC_1435_SETUP_RUN, checksBeforeTheReviews],
+  })
+  assert.equal(stepOf(stale, "checks").state, "waiting")
+  assert.equal(stepOf(stale, "checks").facts.commitsSince, 2)
+  // The code step only needs the checks to have run on one of the leaf's commits.
+  assert.equal(stepOf(stale, "code").state, "done")
+
+  // A run on a commit that left the branch (the branch was brought up to date).
+  const afterRebase = computeLeaf({
+    runs: [NC_1435_SETUP_RUN, { ...NC_1435_CHECKS_RUN, head: "0".repeat(40) }],
+  })
+  assert.equal(stepOf(afterRebase, "checks").facts.commitsSince, 5)
+  assert.equal(stepOf(afterRebase, "code").state, "waiting")
+
+  const failedOnHead = computeLeaf({
+    runs: [
+      NC_1435_SETUP_RUN,
+      {
+        ...NC_1435_CHECKS_RUN,
+        commands: [
+          {
+            command: "pnpm exec tsc --noEmit",
+            exitCode: 2,
+            skipped: false,
+            seconds: 8,
+          },
+        ],
+      },
+    ],
+  })
+  assert.equal(stepOf(failedOnHead, "checks").state, "failed")
+  assert.equal(
+    stepOf(failedOnHead, "checks").facts.failedCommand,
+    "pnpm exec tsc --noEmit",
+  )
+
+  // A failure on an older commit asks for a new run, it is not a failure of the leaf as it is.
+  const failedBefore = computeLeaf({
+    runs: [
+      NC_1435_SETUP_RUN,
+      {
+        ...checksBeforeTheReviews,
+        commands: [
+          {
+            command: "pnpm exec tsc --noEmit",
+            exitCode: 2,
+            skipped: false,
+            seconds: 8,
+          },
+        ],
+      },
+    ],
+  })
+  assert.equal(stepOf(failedBefore, "checks").state, "waiting")
+})
+
+test("a leaf over the line limit fails its code step, unless the lines over it were only moved", () => {
+  const bigDiff = {
+    ...NC_1435_GIT_FACTS,
+    changedFiles: [
+      ...NC_1435_GIT_FACTS.changedFiles,
+      {
+        path: "e2e/src/seed/moved.ts",
+        change: /** @type {const} */ ("added"),
+        addedLines: 250,
+      },
+      {
+        path: "e2e/src/seed/seed.css",
+        change: /** @type {const} */ ("added"),
+        addedLines: 900,
+      },
+    ],
+  }
+  const overLimit = computeLeaf({ git: bigDiff, report: null })
+  assert.equal(stepOf(overLimit, "code").state, "failed")
+  assert.deepEqual(
+    [
+      stepOf(overLimit, "code").facts.lines,
+      stepOf(overLimit, "code").facts.zone,
+    ],
+    [426, "over-limit"],
+  )
+  assert.equal(overLimit.lines.count, 426)
+
+  const withMovedLines = computeLeaf({
+    git: bigDiff,
+    report: {
+      report: { ...buildReportOfNc1435(), movedLines: 60 },
+      acceptedAt: "2026-11-27T08:30:00.000Z",
+    },
+  })
+  assert.equal(stepOf(withMovedLines, "code").state, "done")
+  assert.deepEqual(
+    [
+      stepOf(withMovedLines, "code").facts.lines,
+      stepOf(withMovedLines, "code").facts.movedLines,
+      stepOf(withMovedLines, "code").facts.zone,
+    ],
+    [426, 60, "over-target"],
+  )
+})
+
+test("an accepted findings file fails its step when a kept finding's commit left the branch", () => {
+  const withoutTheLastCommit = computeLeaf({
+    git: { ...NC_1435_GIT_FACTS, commits: NC_1435_COMMITS.slice(0, 4) },
+  })
+  assert.equal(stepOf(withoutTheLastCommit, "simplify").state, "done")
+  assert.equal(stepOf(withoutTheLastCommit, "review").state, "failed")
+  assert.deepEqual(stepOf(withoutTheLastCommit, "review").facts.problems, [
+    '"findings[2].commit" is not on the leaf\'s branch: e97645a67 "fix(e2e): keep the delete\'s error when the history rollback fails too | NC-1435"',
+  ])
+})
+
+test("a leaf whose branch is gone keeps the steps its files prove", () => {
+  const withoutBranch = computeLeaf({ git: null })
+  assert.equal(withoutBranch.lines.count, null)
+  assert.deepEqual(
+    ["setup", "code", "checks", "simplify", "review", "report"].map(
+      (stepId) => statesOf(withoutBranch)[stepId],
+    ),
+    ["done", "waiting", "waiting", "done", "done", "done"],
+  )
+})
+
+test("the state of a plan holds every leaf, with the steps the repo turned off as not applicable", () => {
+  const plan = buildPlan({ leaves: [NC_1435_LEAF, buildLeaf()] })
+  const state = computeState({
+    plan,
+    settings: buildSettings({ steps: { simplify: { enabled: false } } }),
+    factsOfLeaves: {
+      3: buildFactsOfNc1435(),
+      4.2: FACTS_OF_LEAF_NEVER_LAUNCHED,
+    },
+    now: "2026-11-27T09:00:00.000Z",
+  })
+  assert.deepEqual(
+    { ...state, leaves: state.leaves.map((leaf) => leaf.id) },
+    {
+      story: { key: "NC-1499", title: "FLOW regulation editor: planning mode" },
+      generatedAt: "2026-11-27T09:00:00.000Z",
+      plan: {
+        status: "approved",
+        approvedAt: "2026-11-26",
+        tool: "claude-code",
+      },
+      leaves: ["3", "4.2"],
+    },
+  )
+  assert.equal(statesOf(state.leaves[0]).simplify, "not-applicable")
+  assert.deepEqual(
+    computeState({
+      plan: { ...plan, approval: undefined, leaves: [] },
+      settings: buildSettings(),
+      factsOfLeaves: {},
+      now: "2026-11-27T09:00:00.000Z",
+    }).plan,
+    { status: "draft", approvedAt: null, tool: "claude-code" },
+  )
+})

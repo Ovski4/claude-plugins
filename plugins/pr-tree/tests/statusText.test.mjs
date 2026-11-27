@@ -1,0 +1,188 @@
+// @ts-check
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { computeLeafState, computeState } from "../scripts/lib/computeState.mjs"
+import { listStepsGateWaitsFor } from "../scripts/lib/gate.mjs"
+import { parseSettings } from "../scripts/lib/settings.mjs"
+import { describeLeaf, describeState } from "../scripts/lib/statusText.mjs"
+import { listEnglishStepLabels } from "../scripts/lib/stepCatalog.mjs"
+import {
+  buildFactsOfNc1435,
+  FACTS_OF_LEAF_NEVER_LAUNCHED,
+  NC_1435_CHECKS_RUN,
+  NC_1435_LEAF,
+  NC_1435_SETUP_RUN,
+} from "./support/leafFactsFixtures.mjs"
+import { buildLeaf, buildPlan } from "./support/planFixtures.mjs"
+import {
+  buildReportOfNc1435,
+  NC_1435_COMMITS,
+  NC_1435_GIT_FACTS,
+} from "./support/sessionFixtures.mjs"
+
+const settings = /** @type {import("../scripts/lib/settings.mjs").Settings} */ (
+  parseSettings(
+    JSON.stringify({ steps: { checks: { label: { en: "Tests and lint" } } } }),
+    () => true,
+  ).settings
+)
+const STEP_LABELS = listEnglishStepLabels(settings.steps)
+
+/**
+ * @param {Partial<import("../scripts/lib/leafFacts.mjs").LeafFacts>} factChanges
+ * @param {import("../scripts/lib/plan.mjs").Leaf} [leaf]
+ */
+const computeLeaf = (factChanges, leaf = NC_1435_LEAF) =>
+  computeLeafState(
+    leaf,
+    buildFactsOfNc1435(factChanges),
+    buildPlan().settings,
+    settings,
+  )
+
+test("a plan is printed leaf by leaf, each step with its state, its proof and what was seen", () => {
+  const state = computeState({
+    plan: buildPlan({ leaves: [NC_1435_LEAF, buildLeaf()] }),
+    settings,
+    factsOfLeaves: {
+      3: buildFactsOfNc1435(),
+      4.2: FACTS_OF_LEAF_NEVER_LAUNCHED,
+    },
+    now: "2026-11-27T09:00:00.000Z",
+  })
+  assert.equal(
+    describeState(state, STEP_LABELS),
+    `NC-1499: FLOW regulation editor: planning mode; plan approved on 2026-11-26; tool claude-code
+
+Leaf 3: History leftovers (logic, NC-1435, lane seed:clean); 176 lines, target 300, limit 400; agent started 2026-11-27T08:02:11.000Z, reported
+  [x] 1. Worktree setup (setup): done, observed by command; 1 command(s) passed in 41 s
+   -  2. "Before" captures (captures-before): not-applicable
+  [x] 3. Code and tests (code): done, observed by git; 5 commit(s), 176 added or modified lines (target 300, limit 400)
+  [x] 4. Tests and lint (checks): done, observed by command; 1 command(s) passed in 13 s, 1 skipped
+  [x] 5. Simplification (simplify): done, attested by file; 2 kept, one commit each; 2 skipped; 0 left as a question; commits cross-checked on the branch
+  [x] 6. Code review (review): done, attested by file; 2 kept, one commit each; 2 skipped; 1 left as a question; commits cross-checked on the branch
+  [ ] 7. Draft PR and self-review (pr): waiting, observed by github
+   -  8. Captures in the PR (captures-pr): not-applicable
+  [x] 9. Final report (report): done, attested by file; 2 question(s) for the developer, 176 lines
+  [ ] 10. PR checks (ci): waiting, observed by github
+  [ ] 11. Checked by the orchestrator (orchestrator-check): waiting, attested by file
+  [ ] 12. Reviewed by you (developer-review): waiting, observed by github
+  [ ] 13. Merged (merged): waiting, observed by github
+
+Leaf 4.2: Compact day timeline (ui, NC-1520, lane Week view); about 220 lines expected, target 300, limit 400; not launched
+  [ ] 1. Worktree setup (setup): waiting, observed by command
+  [ ] 2. "Before" captures (captures-before): waiting, observed by file
+  [ ] 3. Code and tests (code): waiting, observed by git
+  [ ] 4. Tests and lint (checks): waiting, observed by command
+  [ ] 5. Simplification (simplify): waiting, attested by file
+  [ ] 6. Code review (review): waiting, attested by file
+  [ ] 7. Draft PR and self-review (pr): waiting, observed by github
+  [ ] 8. Captures in the PR (captures-pr): waiting, observed by github
+  [ ] 9. Final report (report): waiting, attested by file
+  [ ] 10. PR checks (ci): waiting, observed by github
+  [ ] 11. Checked by the orchestrator (orchestrator-check): waiting, attested by file
+  [ ] 12. Reviewed by you (developer-review): waiting, observed by github
+  [ ] 13. Merged (merged): waiting, observed by github
+
+[x] done  [>] running  [ ] waiting  [!] failed   -  not applicable. An attested step rests on a file a model wrote; an observed one on what a script saw.`,
+  )
+  assert.match(
+    describeState(
+      { ...state, plan: { ...state.plan, approvedAt: null }, leaves: [] },
+      STEP_LABELS,
+    ),
+    /^NC-1499: .*; plan not approved yet; tool claude-code\n\n\[x\] done/,
+  )
+})
+
+test("a leaf at work says what runs, what failed, what is stale and what the size leaves out", () => {
+  const atWork = computeLeaf(
+    {
+      report: {
+        report: { ...buildReportOfNc1435(), movedLines: 60 },
+        acceptedAt: "2026-11-27T08:30:00.000Z",
+      },
+      runs: [
+        NC_1435_SETUP_RUN,
+        { ...NC_1435_CHECKS_RUN, head: NC_1435_COMMITS[2].sha },
+      ],
+      git: { ...NC_1435_GIT_FACTS, commits: NC_1435_COMMITS.slice(0, 4) },
+      beforeCaptures: {
+        takenAt: "2026-11-27T08:04:00.000Z",
+        head: NC_1435_GIT_FACTS.mergeBase,
+        captures: [{ file: "week.png", sha256: "6c13" }],
+      },
+    },
+    buildLeaf(),
+  )
+  const lines = describeLeaf(atWork, STEP_LABELS)
+  assert.deepEqual(
+    [lines[2], lines[3], lines[4], lines[6]],
+    [
+      '  [x] 2. "Before" captures (captures-before): done, observed by file; 1 capture(s), taken before the first changed file',
+      "  [x] 3. Code and tests (code): done, observed by git; 4 commit(s), 176 added or modified lines, of which 60 moved (target 300, limit 400)",
+      "  [ ] 4. Tests and lint (checks): waiting, observed by command; to run again: 1 commit(s) since the last run",
+      '  [!] 6. Code review (review): failed, attested by file; "findings[2].commit" is not on the leaf\'s branch: e97645a67 "fix(e2e): keep the delete\'s error when the history rollback fails too | NC-1435"',
+    ],
+  )
+
+  const running = describeLeaf(
+    computeLeafState(
+      NC_1435_LEAF,
+      buildFactsOfNc1435({
+        report: null,
+        runs: [
+          {
+            ...NC_1435_SETUP_RUN,
+            commands: [
+              {
+                command: "pnpm install",
+                exitCode: 1,
+                skipped: false,
+                seconds: 3,
+              },
+            ],
+          },
+        ],
+      }),
+      buildPlan().settings,
+      /** @type {import("../scripts/lib/settings.mjs").Settings} */ (
+        parseSettings('{"lineCap": {"excluded": ["**/*.css"]}}', () => true)
+          .settings
+      ),
+    ),
+    STEP_LABELS,
+  )
+  assert.deepEqual(
+    [running[0], running[1], running[3]],
+    [
+      "Leaf 3: History leftovers (logic, NC-1435, lane seed:clean); 176 lines, target 300, limit 400; agent at work in slot 0 since 2026-11-27T08:02:11.000Z",
+      "  [!] 1. Worktree setup (setup): failed, observed by command; failed: pnpm install",
+      "  [ ] 3. Code and tests (code): waiting, observed by git; 5 commit(s), 176 added or modified lines (target 300, limit 400, without **/*.css)",
+    ],
+  )
+})
+
+test("the gate waits for every step before the PR that is not done, and says what to do for each", () => {
+  assert.deepEqual(listStepsGateWaitsFor(computeLeaf({}), STEP_LABELS), [])
+  assert.deepEqual(
+    listStepsGateWaitsFor(
+      computeLeaf(
+        {
+          report: null,
+          runs: [{ ...NC_1435_CHECKS_RUN, head: NC_1435_COMMITS[2].sha }],
+          findings: { simplify: null, review: null },
+        },
+        buildLeaf(),
+      ),
+      STEP_LABELS,
+    ),
+    [
+      "[>] 1. Worktree setup (setup): running, observed by command. To do: run pr-tree run setup.",
+      '[ ] 2. "Before" captures (captures-before): waiting, observed by file. To do: register them with pr-tree capture before <folder>, which is only possible before the leaf changes a file.',
+      "[ ] 4. Tests and lint (checks): waiting, observed by command; to run again: 2 commit(s) since the last run. To do: run pr-tree run checks on the last commit, and fix what fails.",
+      "[ ] 5. Simplification (simplify): waiting, attested by file. To do: register its findings with pr-tree findings simplify <file>.",
+      "[ ] 6. Code review (review): waiting, attested by file. To do: register its findings with pr-tree findings review <file>.",
+    ],
+  )
+})

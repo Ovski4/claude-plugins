@@ -50,7 +50,7 @@ const UI_ONLY = /** @type {const} */ (["ui"])
  * In checklist order: the nine things an agent does, then what happens after it.
  * @type {readonly StepDefinition[]}
  */
-const LEAF_STEPS = [
+export const LEAF_STEPS = [
   {
     id: "setup",
     label: { en: "Worktree setup", fr: "Préparation du worktree" },
@@ -233,3 +233,16 @@ export function listStepsOfLeafKind(leafKind, stepOverrides) {
     label: { ...step.label, ...stepOverrides[step.id]?.label },
   }))
 }
+
+/**
+ * The name of every step in this repo, for a text written in English.
+ * @param {StepOverrides} stepOverrides the "steps" field of the settings
+ * @returns {Record<string, string>} per step id
+ */
+export const listEnglishStepLabels = (stepOverrides) =>
+  Object.fromEntries(
+    LEAF_STEPS.map((step) => [
+      step.id,
+      stepOverrides[step.id]?.label?.en ?? step.label.en,
+    ]),
+  )
