@@ -7,6 +7,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { LOCAL_FOLDER } from "../../scripts/lib/settings.mjs"
 
 const PR_TREE_COMMAND = fileURLToPath(
   new URL("../../bin/pr-tree.mjs", import.meta.url),
@@ -69,7 +70,7 @@ export function createTemporaryRepo(testContext) {
     )
   }
   git("", "init", "--quiet", "--initial-branch=main")
-  write(".gitignore", ".pr-tree/local/\n")
+  write(".gitignore", `${LOCAL_FOLDER}/\n`)
   return {
     root,
     homeFolder,

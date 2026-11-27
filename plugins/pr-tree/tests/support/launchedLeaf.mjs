@@ -2,12 +2,12 @@
 // A temporary repo in the state an agent finds it in: settings, an approved plan, and
 // the leaf 4.2 launched on the branch NC-1520-day-timeline, in its own worktree.
 import path from "node:path"
+import { locateLeafFolder, locatePlanFolder } from "../../scripts/lib/plan.mjs"
 import { buildPlan } from "./planFixtures.mjs"
 import { createTemporaryRepo } from "./temporaryRepo.mjs"
 
 export const LEAF_BRANCH = "NC-1520-day-timeline"
 export const LEAF_BASE = "feature/NC-1520"
-const PLAN_FOLDER = ".pr-tree/local/plans/NC-1499"
 
 /**
  * @param {import("node:test").TestContext} testContext
@@ -49,9 +49,10 @@ export function createRepoWithLaunchedLeaf(
     LEAF_BRANCH,
     LEAF_BASE,
   )
-  repo.write(`${PLAN_FOLDER}/plan.json`, plan)
+  const planFolder = locatePlanFolder(repo.root, plan.story.key)
+  repo.write(path.join(planFolder, "plan.json"), plan)
   repo.write(
-    `${PLAN_FOLDER}/launches.jsonl`,
+    path.join(planFolder, "launches.jsonl"),
     `${JSON.stringify({
       leaf: "4.2",
       at: "2026-11-26T09:12:00.000Z",
@@ -66,7 +67,7 @@ export function createRepoWithLaunchedLeaf(
   return {
     repo,
     worktree,
-    planFolder: path.join(repo.root, PLAN_FOLDER),
-    leafFolder: path.join(repo.root, PLAN_FOLDER, "leaves/4.2"),
+    planFolder,
+    leafFolder: locateLeafFolder(planFolder, "4.2"),
   }
 }
