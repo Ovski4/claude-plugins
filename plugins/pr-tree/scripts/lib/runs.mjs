@@ -57,6 +57,21 @@ export function appendRun(leafFolder, run) {
 }
 
 /**
+ * Records that an agent starts a step.
+ * @param {string} leafFolder
+ * @param {string} stepId
+ * @param {string} head the commit the worktree is on
+ */
+export const appendStepMarker = (leafFolder, stepId, head) =>
+  appendRun(leafFolder, {
+    kind: "marker",
+    step: stepId,
+    mark: "start",
+    at: new Date().toISOString(),
+    head,
+  })
+
+/**
  * @param {string} leafFolder
  * @returns {Run[]} oldest first; [] when nothing was recorded for the leaf
  */

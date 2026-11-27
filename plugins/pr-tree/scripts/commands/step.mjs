@@ -2,7 +2,7 @@
 // pr-tree step <id> start: records that the agent starts a step, so that the step shows
 // as running until its proof arrives. It proves nothing.
 import { CommandFailure, EXIT_CODE_NOT_USABLE } from "../lib/commandFailure.mjs"
-import { appendRun } from "../lib/runs.mjs"
+import { appendStepMarker } from "../lib/runs.mjs"
 import { listStepsOfLeafKind } from "../lib/stepCatalog.mjs"
 import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
 
@@ -22,13 +22,7 @@ export const stepCommand = {
         `"${stepId}" is not a step of the leaf ${leaf.id}. Its steps: ${stepIds.join(", ")}.`,
         EXIT_CODE_NOT_USABLE,
       )
-    appendRun(leafFolder, {
-      kind: "marker",
-      step: stepId,
-      mark: "start",
-      at: new Date().toISOString(),
-      head: worktree.head,
-    })
+    appendStepMarker(leafFolder, stepId, worktree.head)
     print(`Start of ${stepId} recorded for the leaf ${leaf.id}.`)
   },
 }
