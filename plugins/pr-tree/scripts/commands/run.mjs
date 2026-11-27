@@ -6,22 +6,23 @@ import { buildPlaceholderValues } from "../lib/commandPlaceholders.mjs"
 import { listTrackedFiles } from "../lib/gitFacts.mjs"
 import {
   appendRun,
+  COMMAND_STEPS,
   findFailedCommand,
   runConfiguredCommands,
 } from "../lib/runs.mjs"
 import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
 
-const COMMAND_STEPS = /** @type {const} */ (["setup", "checks"])
 const EXIT_CODE_A_COMMAND_FAILED = 1
 
 /** @type {import("../cli.mjs").Command} */
 export const runCommand = {
   usage: "pr-tree run <setup|checks>",
   argumentCount: 1,
+  argumentChoices: [COMMAND_STEPS],
   run([stepArgument], { currentFolder, print }) {
-    const step = COMMAND_STEPS.find((each) => each === stepArgument)
-    if (!step)
-      throw new CommandFailure(`Usage: ${this.usage}`, EXIT_CODE_NOT_USABLE)
+    const step = /** @type {import("../lib/runs.mjs").CommandStep} */ (
+      stepArgument
+    )
     const { mainCheckout, settings, leaf, launch, leafFolder, worktree, git } =
       openCurrentLeaf(currentFolder)
     const packageSettings = settings.packages[leaf.package]

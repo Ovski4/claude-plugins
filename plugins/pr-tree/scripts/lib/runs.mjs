@@ -8,6 +8,10 @@ import path from "node:path"
 import { fillPlaceholders } from "./commandPlaceholders.mjs"
 import { readJsonLines } from "./jsonFiles.mjs"
 
+/** The steps proven by commands the CLI runs itself. */
+export const COMMAND_STEPS = /** @type {const} */ (["setup", "checks"])
+/** @typedef {(typeof COMMAND_STEPS)[number]} CommandStep */
+
 /**
  * @typedef {object} RunOfOneCommand
  * @property {string} command as it ran, placeholders replaced; as the settings write it
@@ -20,7 +24,7 @@ import { readJsonLines } from "./jsonFiles.mjs"
 /**
  * @typedef {object} CommandRun the configured commands of a step, run in order until one fails
  * @property {"command"} kind
- * @property {"setup" | "checks"} step
+ * @property {CommandStep} step
  * @property {string} startedAt ISO 8601 in UTC
  * @property {string} endedAt
  * @property {string} head the commit the worktree was on
@@ -74,7 +78,7 @@ const MILLISECONDS_PER_SECOND = 1000
  * Runs the commands of a step in order, their output going to the terminal, and stops at
  * the first that fails.
  * @param {object} options
- * @param {"setup" | "checks"} options.step
+ * @param {CommandStep} options.step
  * @param {string[]} options.commands as the settings write them
  * @param {Record<string, string>} options.placeholderValues
  * @param {string} options.folder where they run: the worktree's root

@@ -12,6 +12,7 @@ import {
 } from "./commandFailure.mjs"
 import { listUnknownPlaceholders } from "./commandPlaceholders.mjs"
 import { readCheckedJsonFile } from "./jsonFiles.mjs"
+import { COMMAND_STEPS } from "./runs.mjs"
 import {
   checkJsonText,
   filledText,
@@ -211,7 +212,7 @@ function listProblemsBetweenFields(settings, isFolderOfRepo) {
           : [
               `"packages.${packageName}.path" is not a folder of the repo: ${packageSettings.path}`,
             ]),
-        .../** @type {const} */ (["setup", "checks"]).flatMap((commandsField) =>
+        ...COMMAND_STEPS.flatMap((commandsField) =>
           packageSettings[commandsField].flatMap((command, commandIndex) =>
             listUnknownPlaceholders(command, portNames).map(
               (placeholder) =>

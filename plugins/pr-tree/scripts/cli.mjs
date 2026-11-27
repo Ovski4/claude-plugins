@@ -26,6 +26,8 @@ const EXIT_CODE_UNEXPECTED_ERROR = 1
  * @property {number} argumentCount how many words it takes after its name
  * @property {boolean} [takesSeveralLastArguments] true when its last argument may be
  *   repeated: several files
+ * @property {(readonly string[] | null)[]} [argumentChoices] per argument, the words it
+ *   accepts; null for an argument that is free
  * @property {string[]} [flags] the flags it accepts: ["json"]
  * @property {(commandArguments: string[], context: CommandContext) => void | Promise<void>} run
  */
@@ -65,7 +67,11 @@ function findCommand(words) {
     ? commandArguments.length >= command.argumentCount
     : commandArguments.length === command.argumentCount
   const unknownFlag = flags.find((flag) => !command.flags?.includes(flag))
-  if (!hasRightArgumentCount || unknownFlag !== undefined)
+  const hasRightWords = commandArguments.every(
+    (argument, index) =>
+      command.argumentChoices?.[index]?.includes(argument) ?? true,
+  )
+  if (!hasRightArgumentCount || !hasRightWords || unknownFlag !== undefined)
     throw new CommandFailure(`Usage: ${command.usage}`, EXIT_CODE_NOT_USABLE)
   return { command, commandArguments, flags }
 }

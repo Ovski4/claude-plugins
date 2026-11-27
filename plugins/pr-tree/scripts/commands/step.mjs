@@ -10,9 +10,8 @@ import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
 export const stepCommand = {
   usage: "pr-tree step <step id> start",
   argumentCount: 2,
-  run([stepId, mark], { currentFolder, print }) {
-    if (mark !== "start")
-      throw new CommandFailure(`Usage: ${this.usage}`, EXIT_CODE_NOT_USABLE)
+  argumentChoices: [null, ["start"]],
+  run([stepId], { currentFolder, print }) {
     const { settings, leaf, leafFolder, worktree } =
       openCurrentLeaf(currentFolder)
     const stepIds = listStepsOfLeafKind(leaf.kind, settings.steps).map(
