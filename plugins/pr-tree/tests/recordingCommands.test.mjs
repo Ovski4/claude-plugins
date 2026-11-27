@@ -1,0 +1,298 @@
+// @ts-check
+// The commands that record an agent's steps, run as processes from the leaf's worktree:
+// run, step, capture before.
+import assert from "node:assert/strict"
+import fs from "node:fs"
+import path from "node:path"
+import { test } from "node:test"
+import { readBeforeCaptures } from "../scripts/lib/captures.mjs"
+import { readRuns } from "../scripts/lib/runs.mjs"
+import { createRepoWithLaunchedLeaf } from "./support/launchedLeaf.mjs"
+import { buildLeaf, buildPlan } from "./support/planFixtures.mjs"
+
+/**
+ * The lines of runs.jsonl, loosely typed: each test knows which kind it recorded.
+ * @param {string} leafFolder
+ * @returns {any[]}
+ */
+const readRecordedRuns = (leafFolder) => readRuns(leafFolder)
+
+const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
+
+test("run setup runs the package's commands from the worktree's root and records the run", (testContext) => {
+  const { repo, worktree, leafFolder } = createRepoWithLaunchedLeaf(testContext)
+  const head = repo.git(worktree, "rev-parse", "HEAD")
+  assert.deepEqual(readRecordedRuns(leafFolder), [])
+  assert.equal(readBeforeCaptures(leafFolder), null)
+  assert.deepEqual(
+    repo.runPrTree(path.join(worktree, "services"), "run", "setup"),
+    {
+      exitCode: 0,
+      output: `$ echo installed > setup.log\nsetup recorded on ${head.slice(0, 9)}: 1 command(s) passed, 0 skipped.\n`,
+      errorOutput: "",
+    },
+  )
+  assert.equal(
+    fs.readFileSync(path.join(worktree, "setup.log"), "utf8"),
+    "installed\n",
+  )
+  const [run] = readRecordedRuns(leafFolder)
+  assert.match(run.startedAt, ISO_TIME)
+  assert.match(run.endedAt, ISO_TIME)
+  assert.equal(typeof run.commands[0].seconds, "number")
+  assert.deepEqual(
+    {
+      ...run,
+      startedAt: "",
+      endedAt: "",
+      commands: [{ ...run.commands[0], seconds: 0 }],
+    },
+    {
+      kind: "command",
+      step: "setup",
+      startedAt: "",
+      endedAt: "",
+      head,
+      commands: [
+        {
+          command: "echo installed > setup.log",
+          exitCode: 0,
+          skipped: false,
+          seconds: 0,
+        },
+      ],
+    },
+  )
+})
+
+test("run checks fills the placeholders, skips a command whose files are none, and stops at the first failure", (testContext) => {
+  const { repo, worktree, leafFolder } = createRepoWithLaunchedLeaf(
+    testContext,
+    {
+      settings: {
+        agentSlots: { ports: { storybook: 6008 } },
+        packages: {
+          frontend: {
+            path: "services/frontend",
+            checks: [
+              "test ! -f services/frontend/src/broken.ts",
+              "ls {files} > files.log",
+              "echo {testFiles} {mainCheckout} {package} {slot} {port.storybook} > placeholders.log",
+            ],
+          },
+        },
+      },
+    },
+  )
+  const skippedRun = repo.runPrTree(worktree, "run", "checks")
+  assert.equal(skippedRun.exitCode, 0)
+  assert.match(
+    skippedRun.output,
+    /^\$ test ! -f services\/frontend\/src\/broken\.ts\n- skipped: ls \{files\} > files\.log \(\{files\} resolves to nothing\)\n- skipped: echo .* \(\{testFiles\} resolves to nothing\)\nchecks recorded on \w{9}: 1 command\(s\) passed, 2 skipped\. A commit made after this run makes it stale: run it again before pr-tree gate\.\n$/,
+  )
+  assert.deepEqual(readRecordedRuns(leafFolder)[0].commands[1], {
+    command: "ls {files} > files.log",
+    exitCode: null,
+    skipped: true,
+    seconds: 0,
+  })
+
+  const source = path.join(worktree, "services/frontend/src")
+  repo.write(path.join(source, "dayTimeline.tsx"), "export const hours = 12\n")
+  repo.write(path.join(source, "dayTimeline.test.tsx"), "test\n")
+  repo.write(path.join(source, "week.css"), "")
+  fs.rmSync(path.join(source, "week.css"))
+  repo.commitAll(worktree, "feat(frontend): compact day timeline | NC-1520")
+  assert.equal(repo.runPrTree(worktree, "run", "checks").exitCode, 0)
+  assert.equal(
+    fs.readFileSync(path.join(worktree, "files.log"), "utf8"),
+    "services/frontend/src/dayTimeline.test.tsx\nservices/frontend/src/dayTimeline.tsx\n",
+  )
+  assert.equal(
+    fs.readFileSync(path.join(worktree, "placeholders.log"), "utf8"),
+    `services/frontend/src/dayTimeline.test.tsx ${repo.root} frontend 1 6009\n`,
+  )
+
+  repo.write(path.join(source, "broken.ts"), "oops\n")
+  const head = repo.commitAll(worktree, "feat(frontend): break it | NC-1520")
+  assert.deepEqual(repo.runPrTree(worktree, "run", "checks"), {
+    exitCode: 1,
+    output: "$ test ! -f services/frontend/src/broken.ts\n",
+    errorOutput:
+      'checks failed and was recorded: "test ! -f services/frontend/src/broken.ts" ended with code 1. Fix it, then run pr-tree run checks again.\n',
+  })
+  const failedRun = readRecordedRuns(leafFolder)[2]
+  assert.equal(failedRun.head, head)
+  assert.deepEqual(
+    failedRun.commands.map(
+      (/** @type {{ exitCode: number }} */ { exitCode }) => exitCode,
+    ),
+    [1],
+  )
+})
+
+test("run is refused for anything but setup and checks, and for a package the settings do not declare", (testContext) => {
+  const { repo, worktree } = createRepoWithLaunchedLeaf(testContext, {
+    plan: buildPlan({ leaves: [buildLeaf({ package: "backend-client" })] }),
+  })
+  assert.deepEqual(repo.runPrTree(worktree, "run", "lint"), {
+    exitCode: 2,
+    output: "",
+    errorOutput: "Usage: pr-tree run <setup|checks>\n",
+  })
+  assert.deepEqual(repo.runPrTree(worktree, "run", "setup"), {
+    exitCode: 2,
+    output: "",
+    errorOutput:
+      'The leaf 4.2 is of the package "backend-client", which the settings do not declare. Packages: frontend.\n',
+  })
+  repo.write(".pr-tree/settings.json", {})
+  assert.equal(
+    repo.runPrTree(worktree, "run", "setup").errorOutput,
+    'The leaf 4.2 is of the package "backend-client", which the settings do not declare. Packages: none.\n',
+  )
+})
+
+test("step records the start of a step of the leaf, and refuses any other", (testContext) => {
+  const { repo, worktree, leafFolder } = createRepoWithLaunchedLeaf(
+    testContext,
+    {
+      settings: { steps: { simplify: { enabled: false } } },
+    },
+  )
+  assert.deepEqual(repo.runPrTree(worktree, "step", "review", "start"), {
+    exitCode: 0,
+    output: "Start of review recorded for the leaf 4.2.\n",
+    errorOutput: "",
+  })
+  const [marker] = readRecordedRuns(leafFolder)
+  assert.match(marker.at, ISO_TIME)
+  assert.deepEqual(
+    { ...marker, at: "" },
+    {
+      kind: "marker",
+      step: "review",
+      mark: "start",
+      at: "",
+      head: repo.git(worktree, "rev-parse", "HEAD"),
+    },
+  )
+  assert.deepEqual(repo.runPrTree(worktree, "step", "review", "end"), {
+    exitCode: 2,
+    output: "",
+    errorOutput: "Usage: pr-tree step <step id> start\n",
+  })
+  assert.deepEqual(repo.runPrTree(worktree, "step", "simplify", "start"), {
+    exitCode: 2,
+    output: "",
+    errorOutput:
+      '"simplify" is not a step of the leaf 4.2. Its steps: setup, captures-before, code, checks, review, pr, captures-pr, report, ci, orchestrator-check, developer-review, merged.\n',
+  })
+})
+
+test("capture before copies the images into the leaf's folder with their hash, and replaces an earlier set", (testContext) => {
+  const { repo, worktree, leafFolder } = createRepoWithLaunchedLeaf(testContext)
+  const captures = path.join(path.dirname(repo.root), "captures")
+  repo.write(path.join(captures, "week.png"), "week before")
+  repo.write(path.join(captures, "notes.txt"), "not an image")
+  repo.write(path.join(captures, "mobile/day.PNG"), "day before")
+  repo.write(path.join(worktree, "stray.jpg"), "stray")
+  assert.equal(
+    repo.runPrTree(worktree, "capture", "before", "stray.jpg").exitCode,
+    0,
+  )
+
+  assert.deepEqual(repo.runPrTree(worktree, "capture", "before", captures), {
+    exitCode: 0,
+    output:
+      '2 "before" capture(s) registered for the leaf 4.2, taken before its first changed file: day.PNG, week.png.\n',
+    errorOutput: "",
+  })
+  const capturesFolder = path.join(leafFolder, "captures/before")
+  assert.deepEqual(fs.readdirSync(capturesFolder).sort(), [
+    "captures.json",
+    "day.PNG",
+    "week.png",
+  ])
+  assert.equal(
+    fs.readFileSync(path.join(capturesFolder, "week.png"), "utf8"),
+    "week before",
+  )
+  const registered = readBeforeCaptures(leafFolder)
+  assert.ok(registered)
+  assert.match(registered.takenAt, ISO_TIME)
+  assert.deepEqual(
+    { ...registered, takenAt: "" },
+    {
+      takenAt: "",
+      head: repo.git(worktree, "rev-parse", "HEAD"),
+      captures: [
+        {
+          file: "day.PNG",
+          sha256:
+            "a0f67b20585abe5f281fb601c2646370a78671d15edfb96f347f2b1605a173f2",
+        },
+        {
+          file: "week.png",
+          sha256:
+            "6c137fcf3a31066b974fb516ee3a67794226bd0189f90b0c959560c07a24a970",
+        },
+      ],
+    },
+  )
+})
+
+test("capture before is refused for paths that give no usable image, and once the leaf changed a file", (testContext) => {
+  const { repo, worktree } = createRepoWithLaunchedLeaf(testContext)
+  const captures = path.join(path.dirname(repo.root), "captures")
+  repo.write(path.join(captures, "week.png"), "week before")
+  repo.write(path.join(captures, "mobile/week.png"), "week before, mobile")
+  repo.write(path.join(captures, "notes.txt"), "not an image")
+  fs.mkdirSync(path.join(captures, "empty"))
+  assert.deepEqual(repo.runPrTree(worktree, "capture", "before"), {
+    exitCode: 2,
+    output: "",
+    errorOutput: "Usage: pr-tree capture before <folder or image>…\n",
+  })
+  assert.deepEqual(
+    repo.runPrTree(worktree, "capture", "before", path.join(captures, "empty")),
+    {
+      exitCode: 2,
+      output: "",
+      errorOutput: '"Before" captures are refused:\n- no image was found\n',
+    },
+  )
+
+  const file = path.join(worktree, "services/frontend/src/dayTimeline.tsx")
+  repo.write(file, "export const hours = 12\n")
+  assert.deepEqual(
+    repo.runPrTree(
+      worktree,
+      "capture",
+      "before",
+      captures,
+      path.join(captures, "notes.txt"),
+      "missing.png",
+    ),
+    {
+      exitCode: 2,
+      output: "",
+      errorOutput: `"Before" captures are refused:\n- a tracked file is already modified: "before" means before editing any file\n- ${captures}/notes.txt is not an image (.png, .jpg, .jpeg, .webp, .gif)\n- ${worktree}/missing.png does not exist\n- several images share a name, and captures are kept by name: week.png\n`,
+    },
+  )
+  repo.commitAll(worktree, "feat(frontend): compact day timeline | NC-1520")
+  assert.deepEqual(
+    repo.runPrTree(
+      worktree,
+      "capture",
+      "before",
+      path.join(captures, "week.png"),
+    ),
+    {
+      exitCode: 2,
+      output: "",
+      errorOutput:
+        '"Before" captures are refused:\n- the leaf already has 1 commit(s): "before" means before editing any file\n',
+    },
+  )
+})

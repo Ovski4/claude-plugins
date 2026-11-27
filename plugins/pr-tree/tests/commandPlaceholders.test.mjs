@@ -4,6 +4,7 @@ import { test } from "node:test"
 import {
   buildPortPlaceholders,
   fillPlaceholders,
+  findTestFilesOfTouchedArea,
   listUnknownPlaceholders,
   quoteForShell,
 } from "../scripts/lib/commandPlaceholders.mjs"
@@ -41,5 +42,30 @@ test("a placeholder nothing replaces is unknown: a misspelt name, a port the set
       ["storybook"],
     ),
     ["port.vite", "testfiles"],
+  )
+})
+
+test("the test files of the touched area are the changed tests and the tests beside a changed file", () => {
+  assert.deepEqual(
+    findTestFilesOfTouchedArea(
+      [
+        { path: "src/dayTimeline.tsx", change: "modified", addedLines: 12 },
+        { path: "src/week.spec.ts", change: "added", addedLines: 30 },
+        { path: "src/gone.ts", change: "deleted", addedLines: 0 },
+        { path: "src/removed.test.ts", change: "deleted", addedLines: 0 },
+        { path: "README.md", change: "modified", addedLines: 1 },
+      ],
+      [
+        "README.md",
+        "src/dayTimeline.tsx",
+        "src/dayTimeline.test.tsx",
+        "src/dayTimeline.stories.tsx",
+        "src/gone.test.ts",
+        "src/week.spec.ts",
+        "src/month.test.ts",
+        "other/dayTimeline.test.tsx",
+      ],
+    ),
+    ["src/dayTimeline.test.tsx", "src/week.spec.ts"],
   )
 })

@@ -81,3 +81,31 @@ export const buildPortPlaceholders = (firstPorts, slot) =>
       String(firstPort + slot),
     ]),
   )
+
+const TEST_FILE_NAME = /^(.+)\.(?:test|spec)\.[^.]+$/
+
+/**
+ * The test files of the area a leaf touched: the test files it changed, and those that
+ * sit beside a file it changed and carry its name ("day.test.tsx" beside "day.tsx").
+ * @param {import("./gitFacts.mjs").ChangedFile[]} changedFiles the leaf's diff
+ * @param {string[]} trackedFiles every file Git tracks in the worktree
+ * @returns {string[]}
+ */
+export function findTestFilesOfTouchedArea(changedFiles, trackedFiles) {
+  const existingChangedPaths = changedFiles
+    .filter((changedFile) => changedFile.change !== "deleted")
+    .map((changedFile) => changedFile.path)
+  /** @param {string} file */
+  const nameWithoutExtension = (file) => file.replace(/\.[^./]+$/, "")
+  return trackedFiles.filter((trackedFile) => {
+    const testedName = trackedFile.match(TEST_FILE_NAME)?.[1]
+    return (
+      testedName !== undefined &&
+      existingChangedPaths.some(
+        (changedPath) =>
+          changedPath === trackedFile ||
+          nameWithoutExtension(changedPath) === testedName,
+      )
+    )
+  })
+}

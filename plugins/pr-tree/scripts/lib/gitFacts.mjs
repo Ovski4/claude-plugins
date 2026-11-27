@@ -156,3 +156,10 @@ export function readWorktreeState(worktree) {
       runGit(worktree, "status", "--porcelain", "--untracked-files=no") !== "",
   }
 }
+
+/**
+ * @param {string} worktree
+ * @returns {string[]} every file Git tracks there, from the worktree's root
+ */
+export const listTrackedFiles = (worktree) =>
+  runGit(worktree, "ls-files", "-z").split("\0").filter(Boolean)

@@ -3,8 +3,11 @@
 // into an exit code: 0 done; 1 unexpected error; 2 not usable or not allowed now; 3 a
 // file breaks a rule. Codes 2 and 3 come with every reason listed.
 import { CommandFailure, EXIT_CODE_NOT_USABLE } from "./lib/commandFailure.mjs"
+import { captureBeforeCommand } from "./commands/captureBefore.mjs"
 import { linesCommand } from "./commands/lines.mjs"
+import { runCommand } from "./commands/run.mjs"
 import { settingsCheckCommand } from "./commands/settingsCheck.mjs"
+import { stepCommand } from "./commands/step.mjs"
 
 const EXIT_CODE_DONE = 0
 const EXIT_CODE_UNEXPECTED_ERROR = 1
@@ -21,6 +24,8 @@ const EXIT_CODE_UNEXPECTED_ERROR = 1
  * @typedef {object} Command
  * @property {string} usage how to call it, shown when it is called wrongly
  * @property {number} argumentCount how many words it takes after its name
+ * @property {boolean} [takesSeveralLastArguments] true when its last argument may be
+ *   repeated: several files
  * @property {string[]} [flags] the flags it accepts: ["json"]
  * @property {(commandArguments: string[], context: CommandContext) => void | Promise<void>} run
  */
@@ -28,7 +33,10 @@ const EXIT_CODE_UNEXPECTED_ERROR = 1
 /** @type {Record<string, Command>} */
 const COMMANDS = {
   "settings check": settingsCheckCommand,
+  run: runCommand,
+  "capture before": captureBeforeCommand,
   lines: linesCommand,
+  step: stepCommand,
 }
 
 /**
@@ -53,8 +61,9 @@ function findCommand(words) {
     )
   const command = COMMANDS[commandName]
   const commandArguments = plainWords.slice(commandName.split(" ").length)
-  const hasRightArgumentCount =
-    commandArguments.length === command.argumentCount
+  const hasRightArgumentCount = command.takesSeveralLastArguments
+    ? commandArguments.length >= command.argumentCount
+    : commandArguments.length === command.argumentCount
   const unknownFlag = flags.find((flag) => !command.flags?.includes(flag))
   if (!hasRightArgumentCount || unknownFlag !== undefined)
     throw new CommandFailure(`Usage: ${command.usage}`, EXIT_CODE_NOT_USABLE)

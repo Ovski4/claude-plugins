@@ -1,0 +1,141 @@
+// @ts-check
+// runs.jsonl of a leaf: one line per run of the configured commands and per step marker,
+// appended by the CLI only. A command run is an observed proof because the CLI ran the
+// commands itself: an agent cannot pass its own.
+import { spawnSync } from "node:child_process"
+import fs from "node:fs"
+import path from "node:path"
+import { fillPlaceholders } from "./commandPlaceholders.mjs"
+
+/**
+ * @typedef {object} RunOfOneCommand
+ * @property {string} command as it ran, placeholders replaced; as the settings write it
+ *   when it was skipped
+ * @property {number | null} exitCode null when the command was skipped or killed
+ * @property {boolean} skipped true when one of its placeholders resolved to nothing (no
+ *   file changed yet): the command did not run, which is not a pass
+ * @property {number} seconds
+ */
+/**
+ * @typedef {object} CommandRun the configured commands of a step, run in order until one fails
+ * @property {"command"} kind
+ * @property {"setup" | "checks"} step
+ * @property {string} startedAt ISO 8601 in UTC
+ * @property {string} endedAt
+ * @property {string} head the commit the worktree was on
+ * @property {RunOfOneCommand[]} commands those that ran or were skipped; the ones after a
+ *   failure are absent
+ */
+/**
+ * @typedef {object} StepMarker says an agent started a step whose proof is a file, so
+ *   that the step shows as running; it proves nothing
+ * @property {"marker"} kind
+ * @property {string} step a step id
+ * @property {"start"} mark
+ * @property {string} at ISO 8601 in UTC
+ * @property {string} head
+ */
+/** @typedef {CommandRun | StepMarker} Run */
+
+const RUNS_FILE = "runs.jsonl"
+
+/**
+ * @param {string} leafFolder
+ * @param {Run} run
+ */
+export function appendRun(leafFolder, run) {
+  fs.mkdirSync(leafFolder, { recursive: true })
+  fs.appendFileSync(
+    path.join(leafFolder, RUNS_FILE),
+    `${JSON.stringify(run)}\n`,
+  )
+}
+
+/**
+ * @param {string} leafFolder
+ * @returns {Run[]} oldest first; [] when nothing was recorded for the leaf
+ */
+export function readRuns(leafFolder) {
+  const runsFile = path.join(leafFolder, RUNS_FILE)
+  if (!fs.existsSync(runsFile)) return []
+  return fs
+    .readFileSync(runsFile, "utf8")
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => JSON.parse(line))
+}
+
+/** @param {RunOfOneCommand} commandRun */
+export const hasCommandFailed = (commandRun) =>
+  !commandRun.skipped && commandRun.exitCode !== 0
+
+/** @param {CommandRun} run */
+export const findFailedCommand = (run) => run.commands.find(hasCommandFailed)
+
+const MILLISECONDS_PER_SECOND = 1000
+
+/**
+ * Runs the commands of a step in order, their output going to the terminal, and stops at
+ * the first that fails.
+ * @param {object} options
+ * @param {"setup" | "checks"} options.step
+ * @param {string[]} options.commands as the settings write them
+ * @param {Record<string, string>} options.placeholderValues
+ * @param {string} options.folder where they run: the worktree's root
+ * @param {string} options.head the commit the worktree is on
+ * @param {(text: string) => void} options.print
+ * @returns {CommandRun}
+ */
+export function runConfiguredCommands({
+  step,
+  commands,
+  placeholderValues,
+  folder,
+  head,
+  print,
+}) {
+  const startedAt = new Date().toISOString()
+  /** @type {RunOfOneCommand[]} */
+  const commandRuns = []
+  for (const configuredCommand of commands) {
+    const { command, emptyPlaceholders } = fillPlaceholders(
+      configuredCommand,
+      placeholderValues,
+    )
+    if (emptyPlaceholders.length) {
+      print(
+        `- skipped: ${configuredCommand} ({${emptyPlaceholders.join("}, {")}} resolves to nothing)`,
+      )
+      commandRuns.push({
+        command: configuredCommand,
+        exitCode: null,
+        skipped: true,
+        seconds: 0,
+      })
+      continue
+    }
+    print(`$ ${command}`)
+    const startedAtMilliseconds = Date.now()
+    const { status } = spawnSync(command, {
+      shell: true,
+      cwd: folder,
+      stdio: "inherit",
+    })
+    const commandRun = {
+      command,
+      exitCode: status,
+      skipped: false,
+      seconds: (Date.now() - startedAtMilliseconds) / MILLISECONDS_PER_SECOND,
+    }
+    commandRuns.push(commandRun)
+    if (hasCommandFailed(commandRun)) break
+  }
+  return {
+    kind: "command",
+    step,
+    startedAt,
+    endedAt: new Date().toISOString(),
+    head,
+    commands: commandRuns,
+  }
+}
