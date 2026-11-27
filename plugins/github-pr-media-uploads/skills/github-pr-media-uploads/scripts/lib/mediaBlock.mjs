@@ -5,7 +5,7 @@
 // 1. a block between SCREENSHOTS_START and SCREENSHOTS_END, left by an earlier run;
 // 2. the placeholder the repo's settings name (lib/repositorySettings.mjs);
 // 3. a SCREENSHOTS_START line alone;
-// else a "## Screenshots" section is added at the end.
+// else a section is added at the end, under a heading that says what the block holds.
 // In a review comment, the block of an earlier run is replaced, else the block is added at the end.
 
 export const SCREENSHOTS_START = "<!-- screenshots -->"
@@ -23,6 +23,17 @@ export function buildMediaBlock(files) {
       : `**${caption}**\n\n![${caption}](${fileUrl})`,
   )
   return [SCREENSHOTS_START, ...shownFiles, SCREENSHOTS_END].join("\n\n")
+}
+
+/**
+ * @param {{ isVideo: boolean }[]} files the files of the block
+ * @returns {"Screenshots" | "Videos" | "Screenshots and videos"}
+ */
+export function chooseSectionHeading(files) {
+  const videoCount = files.filter(({ isVideo }) => isVideo).length
+  if (videoCount === 0) return "Screenshots"
+  if (videoCount === files.length) return "Videos"
+  return "Screenshots and videos"
 }
 
 /**
@@ -46,12 +57,14 @@ function replaceEarlierBlock(text, mediaBlock) {
  * @param {string} description the pull request description as it is now
  * @param {string} mediaBlock from buildMediaBlock
  * @param {string | null} configuredPlaceholder from the repo's settings, null when it names none
+ * @param {string} [sectionHeading] from chooseSectionHeading, for a section added at the end
  * @returns {{ text: string, place: "earlier block" | "configured placeholder" | "start marker" | "end section" }}
  */
 export function placeMediaInDescription(
   description,
   mediaBlock,
   configuredPlaceholder,
+  sectionHeading = "Screenshots",
 ) {
   const descriptionWithEarlierBlockReplaced = replaceEarlierBlock(
     description,
@@ -74,7 +87,7 @@ export function placeMediaInDescription(
     }
   }
   return {
-    text: `${description.trimEnd()}\n\n## Screenshots\n\n${mediaBlock}\n`,
+    text: `${description.trimEnd()}\n\n## ${sectionHeading}\n\n${mediaBlock}\n`,
     place: "end section",
   }
 }

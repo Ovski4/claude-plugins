@@ -3,6 +3,7 @@ import test from "node:test"
 
 import {
   buildMediaBlock,
+  chooseSectionHeading,
   placeMediaInComment,
   placeMediaInDescription,
 } from "../scripts/lib/mediaBlock.mjs"
@@ -55,6 +56,21 @@ test("a description without marker gets a Screenshots section at the end", () =>
       text: `## Summary\n\nText.\n\n## Screenshots\n\n${MEDIA_BLOCK}\n`,
       place: "end section",
     },
+  )
+})
+
+test("the section added at the end is named after what the block holds", () => {
+  const screenshot = { isVideo: false }
+  const video = { isVideo: true }
+  assert.deepEqual(
+    [[screenshot], [video, video], [screenshot, video]].map(
+      chooseSectionHeading,
+    ),
+    ["Screenshots", "Videos", "Screenshots and videos"],
+  )
+  assert.equal(
+    placeMediaInDescription("Text.", MEDIA_BLOCK, null, "Videos").text,
+    `Text.\n\n## Videos\n\n${MEDIA_BLOCK}\n`,
   )
 })
 

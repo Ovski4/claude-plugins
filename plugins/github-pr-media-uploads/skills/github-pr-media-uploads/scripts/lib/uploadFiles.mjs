@@ -84,12 +84,14 @@ export async function uploadFilesThroughCommentBox(page, files) {
       const hasUploadFinished = await page
         .waitForFunction(
           /** @param {{ selector: string, linksBefore: number }} arg */
-          ({ selector, linksBefore }) =>
-            /** @type {HTMLTextAreaElement | null} */ (
-              document
-                .querySelector(selector)
-                ?.value.match(/user-attachments\/assets\//g) ?? []
-            ).length > linksBefore,
+          ({ selector, linksBefore }) => {
+            /** @type {HTMLTextAreaElement | null} */
+            const commentBox = document.querySelector(selector)
+            const linkCount =
+              commentBox?.value.match(/user-attachments\/assets\//g)?.length ??
+              0
+            return linkCount > linksBefore
+          },
           {
             selector: COMMENT_BOX_SELECTOR,
             linksBefore: uploadedFileUrls.length,

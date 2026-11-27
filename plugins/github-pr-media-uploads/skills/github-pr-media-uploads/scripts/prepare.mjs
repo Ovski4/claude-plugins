@@ -23,6 +23,7 @@ import {
 import { readConfiguredScreenshotsPlaceholder } from "./lib/repositorySettings.mjs"
 import {
   buildMediaBlock,
+  chooseSectionHeading,
   placeMediaInComment,
   placeMediaInDescription,
 } from "./lib/mediaBlock.mjs"
@@ -129,13 +130,12 @@ if ("fileNotUploaded" in uploadResult) {
   process.exit(3)
 }
 
-const mediaBlock = buildMediaBlock(
-  filesToShow.map(({ caption, file }, index) => ({
-    caption,
-    fileUrl: uploadResult.uploadedFileUrls[index],
-    isVideo: readFileKind(file) === "video",
-  })),
-)
+const uploadedFiles = filesToShow.map(({ caption, file }, index) => ({
+  caption,
+  fileUrl: uploadResult.uploadedFileUrls[index],
+  isVideo: readFileKind(file) === "video",
+}))
+const mediaBlock = buildMediaBlock(uploadedFiles)
 /** @type {import("./lib/pullRequestText.mjs").PendingChange} */
 let pendingChange
 let placement
@@ -144,6 +144,7 @@ if (description !== null) {
     description,
     mediaBlock,
     configuredPlaceholder,
+    chooseSectionHeading(uploadedFiles),
   )
   pendingChange = {
     ...target,
@@ -158,8 +159,7 @@ if (description !== null) {
       "in the description, in place of the placeholder named in the repo's settings",
     "start marker":
       "in the description, in place of the <!-- screenshots --> line",
-    "end section":
-      "in the description, in a new « Screenshots » section at the end",
+    "end section": `in the description, in a new « ${chooseSectionHeading(uploadedFiles)} » section at the end`,
   }[place]
 } else if (reviewComment?.authorLogin === signedInLogin) {
   const textAfter = placeMediaInComment(reviewComment.body, mediaBlock)
