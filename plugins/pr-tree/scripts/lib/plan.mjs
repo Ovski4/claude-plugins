@@ -16,6 +16,7 @@ import {
   objectOf,
   oneOf,
   optional,
+  textMatching,
   trueOrFalse,
   wholeNumber,
 } from "./shape.mjs"
@@ -83,6 +84,14 @@ import { LEAF_KINDS } from "./stepCatalog.mjs"
  * @property {Approval} [approval] absent while the plan is a draft
  */
 
+/**
+ * A leaf's id names its folder under the plan folder, so it holds numbers and dots only.
+ */
+export const LEAF_ID = textMatching(
+  /^[0-9]+(\.[0-9]+)*$/,
+  "a leaf id made of numbers and dots, such as 4.2",
+)
+
 const TEXTS = listOf(filledText)
 
 const PLAN_SHAPE = objectOf({
@@ -96,7 +105,7 @@ const PLAN_SHAPE = objectOf({
   }),
   leaves: listOf(
     objectOf({
-      id: filledText,
+      id: LEAF_ID,
       slug: filledText,
       title: filledText,
       ticket: filledText,

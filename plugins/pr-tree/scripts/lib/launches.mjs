@@ -7,6 +7,7 @@
 import path from "node:path"
 import { EXIT_CODE_NOT_USABLE, failOnProblems } from "./commandFailure.mjs"
 import { readJsonLines } from "./jsonFiles.mjs"
+import { LEAF_ID } from "./plan.mjs"
 import {
   checkJsonText,
   filledText,
@@ -32,7 +33,7 @@ import {
  */
 
 const LAUNCH_SHAPE = objectOf({
-  leaf: filledText,
+  leaf: LEAF_ID,
   at: filledText,
   slot: wholeNumber,
   briefHash: filledText,

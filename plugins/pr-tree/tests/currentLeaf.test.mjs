@@ -109,13 +109,13 @@ test("an agent command is refused when the plan is not approved, lost the leaf, 
 
   repo.write(
     path.join(planFolder, "launches.jsonl"),
-    '{"leaf": "4.2"}\n\nnot json\n',
+    '{"leaf": "../4.2"}\n\nnot json\n',
   )
   const refusedRegister = repo.runPrTree(worktree, "lines")
   assert.equal(refusedRegister.exitCode, 2)
   assert.match(
     refusedRegister.errorOutput,
-    /launches\.jsonl is refused:\n- line 1: "at" is missing\n(- line 1: .*\n)+- line 2: the file is not JSON: /,
+    /launches\.jsonl is refused:\n- line 1: "leaf" must be a leaf id made of numbers and dots, such as 4\.2\n- line 1: "at" is missing\n(- line 1: .*\n)+- line 2: the file is not JSON: /,
   )
 })
 

@@ -9,13 +9,17 @@ import {
   oneOf,
   optional,
   tableOf,
+  textMatching,
   trueOrFalse,
   wholeNumber,
 } from "../scripts/lib/shape.mjs"
 
 const findingsShape = objectOf({
   step: oneOf(["simplify", "review"]),
-  target: objectOf({ base: filledText, head: filledText }),
+  target: objectOf({
+    base: textMatching(/^[0-9a-f]+$/, "a commit hash"),
+    head: filledText,
+  }),
   findings: listOf(
     objectOf({
       title: filledText,
@@ -46,7 +50,7 @@ test("a file of the right shape has no problem, with or without its optional fie
   )
   const minimal = {
     step: "simplify",
-    target: { base: "a", head: "b" },
+    target: { base: "a1", head: "b" },
     findings: [],
   }
   assert.deepEqual(checkJsonText(JSON.stringify(minimal), findingsShape), {
@@ -74,7 +78,7 @@ test("every problem is listed, each naming its field by its path", () => {
     [
       '"note" is not a known field',
       '"step" must be one of simplify, review',
-      '"target.base" must be a non-empty text',
+      '"target.base" must be a commit hash',
       '"target.head" must be a non-empty text',
       '"findings[0].extra" is not a known field',
       '"findings[0].title" must be a non-empty text',

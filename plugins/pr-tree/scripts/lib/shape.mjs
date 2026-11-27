@@ -38,6 +38,18 @@ export const filledText = mustBe(
   "a non-empty text",
 )
 
+/**
+ * A text of a given form.
+ * @param {RegExp} pattern
+ * @param {string} expectation what the text must be: "a leaf id such as 4.2"
+ * @returns {ShapeCheck}
+ */
+export const textMatching = (pattern, expectation) =>
+  mustBe(
+    (value) => typeof value === "string" && pattern.test(value),
+    expectation,
+  )
+
 /** 0, 1, 2…: a count, a number of lines, a port. */
 export const wholeNumber = mustBe(
   (value) => Number.isInteger(value) && /** @type {number} */ (value) >= 0,
