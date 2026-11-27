@@ -2,6 +2,7 @@
 // Reading the JSON files of the plan folder and of the settings: one way to tell a
 // missing file from a refused one, and one way to read a file of one JSON value per line.
 import fs from "node:fs"
+import path from "node:path"
 import {
   CommandFailure,
   EXIT_CODE_NOT_USABLE,
@@ -47,3 +48,26 @@ export function readFileToRegister(file) {
     throw new CommandFailure(`${file} does not exist.`, EXIT_CODE_NOT_USABLE)
   return fs.readFileSync(file, "utf8")
 }
+
+/**
+ * Keeps a file an agent wrote, once it passed its checks, as the proof of a step.
+ * @param {string} acceptedFile where the proof is kept, in the leaf's folder
+ * @param {string} fileText
+ */
+export function keepAcceptedFile(acceptedFile, fileText) {
+  fs.mkdirSync(path.dirname(acceptedFile), { recursive: true })
+  fs.writeFileSync(acceptedFile, fileText)
+}
+
+/**
+ * @param {string} acceptedFile
+ * @returns {{ content: any, acceptedAt: string } | null} what was accepted and when (ISO
+ *   8601 in UTC: the time the CLI wrote the file); null when nothing was accepted
+ */
+export const readAcceptedFile = (acceptedFile) =>
+  fs.existsSync(acceptedFile)
+    ? {
+        content: JSON.parse(fs.readFileSync(acceptedFile, "utf8")),
+        acceptedAt: fs.statSync(acceptedFile).mtime.toISOString(),
+      }
+    : null

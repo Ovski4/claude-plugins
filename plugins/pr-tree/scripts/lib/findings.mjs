@@ -3,9 +3,9 @@
 // and what the agent did with each finding. A model writes it, so the step it proves is
 // attested, not observed; what a script can cross-check is checked here: the reviewed
 // diff is the leaf's own, and every kept finding has its own commit on the branch.
-import fs from "node:fs"
 import path from "node:path"
 import { keepProblems } from "./commandFailure.mjs"
+import { keepAcceptedFile, readAcceptedFile } from "./jsonFiles.mjs"
 import {
   checkJsonText,
   filledText,
@@ -184,10 +184,8 @@ const locateAcceptedFindings = (leafFolder, step) =>
  * @param {FindingsStep} step
  * @param {string} fileText
  */
-export function acceptFindings(leafFolder, step, fileText) {
-  fs.mkdirSync(leafFolder, { recursive: true })
-  fs.writeFileSync(locateAcceptedFindings(leafFolder, step), fileText)
-}
+export const acceptFindings = (leafFolder, step, fileText) =>
+  keepAcceptedFile(locateAcceptedFindings(leafFolder, step), fileText)
 
 /**
  * @typedef {object} AcceptedFindings
@@ -201,10 +199,11 @@ export function acceptFindings(leafFolder, step, fileText) {
  * @returns {AcceptedFindings | null} null when no file was accepted for the step
  */
 export function readAcceptedFindings(leafFolder, step) {
-  const acceptedFile = locateAcceptedFindings(leafFolder, step)
-  if (!fs.existsSync(acceptedFile)) return null
-  return {
-    findingsFile: JSON.parse(fs.readFileSync(acceptedFile, "utf8")),
-    acceptedAt: fs.statSync(acceptedFile).mtime.toISOString(),
-  }
+  const accepted = readAcceptedFile(locateAcceptedFindings(leafFolder, step))
+  return (
+    accepted && {
+      findingsFile: accepted.content,
+      acceptedAt: accepted.acceptedAt,
+    }
+  )
 }

@@ -5,10 +5,10 @@
 // TODO: three cross-checks are missing. `prUrl` is only checked for its form, and
 // `lockfileChanges` and `regression` not at all: they need the leaf's PR and the
 // lockfile's diff, which come with the reading of GitHub.
-import fs from "node:fs"
 import path from "node:path"
 import { keepProblems } from "./commandFailure.mjs"
 import { countFindingsByDecision, FINDINGS_STEPS } from "./findings.mjs"
+import { keepAcceptedFile, readAcceptedFile } from "./jsonFiles.mjs"
 import {
   checkJsonText,
   filledText,
@@ -231,10 +231,8 @@ const REPORT_FILE = "report.json"
  * @param {string} leafFolder
  * @param {string} fileText
  */
-export function acceptReport(leafFolder, fileText) {
-  fs.mkdirSync(leafFolder, { recursive: true })
-  fs.writeFileSync(path.join(leafFolder, REPORT_FILE), fileText)
-}
+export const acceptReport = (leafFolder, fileText) =>
+  keepAcceptedFile(path.join(leafFolder, REPORT_FILE), fileText)
 
 /**
  * @param {string} leafFolder
@@ -242,10 +240,8 @@ export function acceptReport(leafFolder, fileText) {
  *   accepted for the leaf; `acceptedAt` is ISO 8601 in UTC
  */
 export function readAcceptedReport(leafFolder) {
-  const acceptedFile = path.join(leafFolder, REPORT_FILE)
-  if (!fs.existsSync(acceptedFile)) return null
-  return {
-    report: JSON.parse(fs.readFileSync(acceptedFile, "utf8")),
-    acceptedAt: fs.statSync(acceptedFile).mtime.toISOString(),
-  }
+  const accepted = readAcceptedFile(path.join(leafFolder, REPORT_FILE))
+  return (
+    accepted && { report: accepted.content, acceptedAt: accepted.acceptedAt }
+  )
 }
