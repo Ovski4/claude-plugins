@@ -120,21 +120,32 @@ export function readLeafGitFacts(repoFolder, branch, base) {
   }
 }
 
+const NO_BRANCH_CHECKED_OUT = "HEAD"
+
 /**
  * @param {string} worktree
- * @returns {{ root: string, branch: string, head: string, hasModifiedTrackedFiles: boolean }}
- *   `branch` is "" when no branch is checked out; `hasModifiedTrackedFiles` tells an
- *   edit that is not committed, staged or not
+ * @returns {{ root: string, head: string, branch: string }} `branch` is "" when no
+ *   branch is checked out
  */
 export function readWorktreeState(worktree) {
-  return {
-    root: runGit(worktree, "rev-parse", "--show-toplevel"),
-    branch: runGit(worktree, "branch", "--show-current"),
-    head: runGit(worktree, "rev-parse", "HEAD"),
-    hasModifiedTrackedFiles:
-      runGit(worktree, "status", "--porcelain", "--untracked-files=no") !== "",
-  }
+  const [root, head, branch] = runGit(
+    worktree,
+    "rev-parse",
+    "--show-toplevel",
+    "HEAD",
+    "--abbrev-ref",
+    "HEAD",
+  ).split("\n")
+  return { root, head, branch: branch === NO_BRANCH_CHECKED_OUT ? "" : branch }
 }
+
+/**
+ * Whether a tracked file of the worktree holds an edit that is not committed, staged or
+ * not. Git compares every tracked file: asked only by the commands that need the answer.
+ * @param {string} worktree
+ */
+export const hasModifiedTrackedFiles = (worktree) =>
+  runGit(worktree, "status", "--porcelain", "--untracked-files=no") !== ""
 
 /**
  * @param {string} worktree

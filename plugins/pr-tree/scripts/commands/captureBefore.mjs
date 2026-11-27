@@ -8,6 +8,7 @@ import {
   registerBeforeCaptures,
 } from "../lib/captures.mjs"
 import { EXIT_CODE_NOT_USABLE, failOnProblems } from "../lib/commandFailure.mjs"
+import { hasModifiedTrackedFiles } from "../lib/gitFacts.mjs"
 import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
 
 /** @type {import("../cli.mjs").Command} */
@@ -30,7 +31,7 @@ export const captureBeforeCommand = {
               `the leaf already has ${git.commits.length} commit(s): "before" means before editing any file`,
             ]
           : []),
-        ...(worktree.hasModifiedTrackedFiles
+        ...(hasModifiedTrackedFiles(worktree.root)
           ? [
               'a tracked file is already modified: "before" means before editing any file',
             ]
