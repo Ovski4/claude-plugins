@@ -2,14 +2,15 @@
 // Usage: node scripts/prepare.mjs <owner/repo> <pr-number> [--comment <id>] <file> <caption> [<file> <caption>...]
 // Each <file> is a PNG screenshot or a video (.mp4, .mov, .webm), shown under its caption.
 // Uploads the files to GitHub through the pull request's comment box, without sending any comment,
-// to get their links. Then prepares the change, kept in a pending file, and prints the screenshots
-// block and where it goes:
-// - without --comment, the description with the screenshots placed (rules in
-//   lib/screenshotsBlock.mjs, placeholder from the settings of the repo the script runs from);
+// to get their links. Then prepares the change, kept in a pending file, and prints the block of
+// screenshots and videos, and where it goes:
+// - without --comment, the description with the files placed (rules in
+//   lib/mediaBlock.mjs, placeholder from the settings of the repo the script runs from);
 // - with --comment <id> (the number after `#r` in a review comment's link), the comment with the
-//   screenshots at its end when the signed-in user wrote it, else a reply in its thread.
+//   files at their end when the signed-in user wrote it, else a reply in its thread.
 // Nothing changes on the pull request: apply.mjs writes the change once the user approves.
-// Exit codes: 1 wrong arguments (a missing file, a type or size GitHub refuses), 2 the browser is signed out (run login.mjs), 3 an upload failed.
+// Exit codes: 1 wrong arguments (a missing file, a type or size GitHub refuses), 2 the browser is
+// signed out (run login.mjs), 3 an upload failed.
 import fs from "node:fs"
 import path from "node:path"
 import { openSignedInBrowser, readSignedInGitHubLogin } from "./lib/browser.mjs"
@@ -19,63 +20,60 @@ import {
   readPullRequestDescription,
   readReviewComment,
 } from "./lib/pullRequestText.mjs"
+import { readConfiguredScreenshotsPlaceholder } from "./lib/repositorySettings.mjs"
 import {
-  readConfiguredScreenshotsPlaceholder,
-  REPOSITORY_SETTINGS_FILE,
-} from "./lib/repositorySettings.mjs"
+  buildMediaBlock,
+  placeMediaInComment,
+  placeMediaInDescription,
+} from "./lib/mediaBlock.mjs"
 import {
   ACCEPTED_FILE_EXTENSIONS,
-  buildScreenshotsBlock,
   checkFileSize,
   readFileKind,
-  placeScreenshotsInComment,
-  placeScreenshotsInDescription,
-} from "./lib/screenshotsBlock.mjs"
-import { uploadImagesThroughCommentBox } from "./lib/uploadImages.mjs"
+  uploadFilesThroughCommentBox,
+} from "./lib/uploadFiles.mjs"
 
 const parsedArguments = parsePullRequestTarget(process.argv.slice(2))
-const imagesAndCaptionsCount = parsedArguments?.otherArguments.length ?? 0
+const filesAndCaptionsCount = parsedArguments?.otherArguments.length ?? 0
 if (
   !parsedArguments ||
-  imagesAndCaptionsCount === 0 ||
-  imagesAndCaptionsCount % 2 !== 0
+  filesAndCaptionsCount === 0 ||
+  filesAndCaptionsCount % 2 !== 0
 ) {
   console.error(
     "Usage: node scripts/prepare.mjs <owner/repo> <pr-number> [--comment <id>] <file> <caption> [<file> <caption>...]",
   )
   process.exit(1)
 }
-const { otherArguments: imagesAndCaptions, ...target } = parsedArguments
-const imagesToShow = Array.from(
-  { length: imagesAndCaptions.length / 2 },
+const { otherArguments: filesAndCaptions, ...target } = parsedArguments
+const filesToShow = Array.from(
+  { length: filesAndCaptions.length / 2 },
   (_, index) => ({
-    imageFile: path.resolve(imagesAndCaptions[2 * index]),
-    caption: imagesAndCaptions[2 * index + 1],
+    file: path.resolve(filesAndCaptions[2 * index]),
+    caption: filesAndCaptions[2 * index + 1],
   }),
 )
-const missingImageFiles = imagesToShow.filter(
-  ({ imageFile }) => !fs.existsSync(imageFile),
-)
-if (missingImageFiles.length > 0) {
+const missingFiles = filesToShow.filter(({ file }) => !fs.existsSync(file))
+if (missingFiles.length > 0) {
   console.error(
-    `Missing files: ${missingImageFiles.map(({ imageFile }) => imageFile).join(", ")}`,
+    `Missing files: ${missingFiles.map(({ file }) => file).join(", ")}`,
   )
   process.exit(1)
 }
-const filesOfRefusedType = imagesToShow.filter(
-  ({ imageFile }) => readFileKind(imageFile) === null,
+const filesOfRefusedType = filesToShow.filter(
+  ({ file }) => readFileKind(file) === null,
 )
 if (filesOfRefusedType.length > 0) {
   console.error(
-    `Only ${ACCEPTED_FILE_EXTENSIONS.join(", ")} files can be uploaded: ${filesOfRefusedType.map(({ imageFile }) => imageFile).join(", ")}`,
+    `Only ${ACCEPTED_FILE_EXTENSIONS.join(", ")} files can be uploaded: ${filesOfRefusedType.map(({ file }) => file).join(", ")}`,
   )
   process.exit(1)
 }
-const fileSizeChecks = imagesToShow.map(({ imageFile }) => ({
-  imageFile,
+const fileSizeChecks = filesToShow.map(({ file }) => ({
+  file,
   sizeCheck: checkFileSize(
-    /** @type {"image" | "video"} */ (readFileKind(imageFile)),
-    fs.statSync(imageFile).size,
+    /** @type {"image" | "video"} */ (readFileKind(file)),
+    fs.statSync(file).size,
   ),
 }))
 const tooBigFiles = fileSizeChecks.filter(
@@ -83,14 +81,14 @@ const tooBigFiles = fileSizeChecks.filter(
 )
 if (tooBigFiles.length > 0) {
   console.error(
-    `Too big for GitHub (10 MB for an image, 100 MB for a video): ${tooBigFiles.map(({ imageFile }) => imageFile).join(", ")}`,
+    `Too big for GitHub (10 MB for an image, 100 MB for a video): ${tooBigFiles.map(({ file }) => file).join(", ")}`,
   )
   process.exit(1)
 }
-for (const { imageFile, sizeCheck } of fileSizeChecks) {
+for (const { file, sizeCheck } of fileSizeChecks) {
   if (sizeCheck === "too big on a free plan") {
     console.error(
-      `Warning: ${imageFile} is over 10 MB, GitHub refuses it on a free plan; its upload will then time out.`,
+      `Warning: ${file} is over 10 MB, GitHub refuses it on a free plan; its upload will then time out.`,
     )
   }
 }
@@ -119,32 +117,32 @@ if (!signedInLogin) {
   )
   process.exit(2)
 }
-const uploadResult = await uploadImagesThroughCommentBox(
+const uploadResult = await uploadFilesThroughCommentBox(
   page,
-  imagesToShow.map(({ imageFile }) => imageFile),
+  filesToShow.map(({ file }) => file),
 )
 await browser.close()
-if ("imageFileNotUploaded" in uploadResult) {
+if ("fileNotUploaded" in uploadResult) {
   console.error(
-    `Upload of ${uploadResult.imageFileNotUploaded} didn't finish within ${Math.round(uploadResult.timeLimitMs / 1000)} seconds.`,
+    `Upload of ${uploadResult.fileNotUploaded} didn't finish within ${Math.round(uploadResult.timeLimitMs / 1000)} seconds.`,
   )
   process.exit(3)
 }
 
-const screenshotsBlock = buildScreenshotsBlock(
-  imagesToShow.map(({ caption, imageFile }, index) => ({
+const mediaBlock = buildMediaBlock(
+  filesToShow.map(({ caption, file }, index) => ({
     caption,
-    fileUrl: uploadResult.uploadedImageUrls[index],
-    isVideo: readFileKind(imageFile) === "video",
+    fileUrl: uploadResult.uploadedFileUrls[index],
+    isVideo: readFileKind(file) === "video",
   })),
 )
 /** @type {import("./lib/pullRequestText.mjs").PendingChange} */
 let pendingChange
 let placement
 if (description !== null) {
-  const { text, place } = placeScreenshotsInDescription(
+  const { text, place } = placeMediaInDescription(
     description,
-    screenshotsBlock,
+    mediaBlock,
     configuredPlaceholder,
   )
   pendingChange = {
@@ -156,17 +154,15 @@ if (description !== null) {
   placement = {
     "earlier block":
       "in the description, in place of the screenshots of an earlier run",
-    "configured placeholder": `in the description, in place of the placeholder named in ${REPOSITORY_SETTINGS_FILE}`,
+    "configured placeholder":
+      "in the description, in place of the placeholder named in the repo's settings",
     "start marker":
       "in the description, in place of the <!-- screenshots --> line",
     "end section":
       "in the description, in a new « Screenshots » section at the end",
   }[place]
 } else if (reviewComment?.authorLogin === signedInLogin) {
-  const textAfter = placeScreenshotsInComment(
-    reviewComment.body,
-    screenshotsBlock,
-  )
+  const textAfter = placeMediaInComment(reviewComment.body, mediaBlock)
   pendingChange = {
     ...target,
     kind: "comment edit",
@@ -179,7 +175,7 @@ if (description !== null) {
     ...target,
     kind: "comment reply",
     textBefore: null,
-    textAfter: screenshotsBlock,
+    textAfter: mediaBlock,
   }
   placement = `as a reply to review comment ${target.commentId}, written by ${reviewComment?.authorLogin}`
 }
@@ -188,5 +184,5 @@ const pendingChangeFile = buildPendingChangeFile(target)
 fs.mkdirSync(path.dirname(pendingChangeFile), { recursive: true })
 fs.writeFileSync(pendingChangeFile, JSON.stringify(pendingChange))
 console.log(
-  `Screenshots block, to be written ${placement}:\n\n${screenshotsBlock}`,
+  `Block of screenshots and videos, to be written ${placement}:\n\n${mediaBlock}`,
 )

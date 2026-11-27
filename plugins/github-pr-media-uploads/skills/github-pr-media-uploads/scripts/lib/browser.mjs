@@ -21,7 +21,7 @@ export const PLUGIN_DATA_FOLDER =
     ".claude",
     "plugins",
     "data",
-    "github-pr-screenshots-ovski4",
+    "github-pr-media-uploads-ovski4",
   )
 
 // Holds the GitHub session cookies: whoever copies this folder can act as the signed-in user.
