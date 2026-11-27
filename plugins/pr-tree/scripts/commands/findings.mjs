@@ -44,7 +44,7 @@ export const findingsCommand = {
     print(
       `Findings of ${step} accepted for the leaf ${leaf.id}: ${describeFindingsCounts(counts)}.${
         counts.kept
-          ? " Their commits came after the checks: run pr-tree run checks again before pr-tree gate."
+          ? " If a commit came after the last pr-tree run checks, run it again before pr-tree gate."
           : ""
       }`,
     )

@@ -175,7 +175,7 @@ export function countFindingsByDecision(findingsFile) {
  * @param {{ kept: number, skipped: number, questions: number }} counts
  */
 export const describeFindingsCounts = ({ kept, skipped, questions }) =>
-  `${kept} kept, one commit each; ${skipped} skipped; ${questions} left as a question`
+  `${kept} kept${kept ? ", one commit each" : ""}; ${skipped} skipped; ${questions} left as a question`
 
 /** @param {string} leafFolder @param {FindingsStep} step */
 const locateAcceptedFindings = (leafFolder, step) =>

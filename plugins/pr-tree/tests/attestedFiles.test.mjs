@@ -61,7 +61,7 @@ test("findings accepts a file whose commits are on the branch and keeps it as th
     {
       exitCode: 0,
       output:
-        "Findings of simplify accepted for the leaf 4.2: 1 kept, one commit each; 1 skipped; 0 left as a question. Their commits came after the checks: run pr-tree run checks again before pr-tree gate.\n",
+        "Findings of simplify accepted for the leaf 4.2: 1 kept, one commit each; 1 skipped; 0 left as a question. If a commit came after the last pr-tree run checks, run it again before pr-tree gate.\n",
       errorOutput: "",
     },
   )
@@ -82,7 +82,7 @@ test("findings accepts a file whose commits are on the branch and keeps it as th
       "review",
       "../review.json",
     ).output,
-    "Findings of review accepted for the leaf 4.2: 0 kept, one commit each; 0 skipped; 0 left as a question.\n",
+    "Findings of review accepted for the leaf 4.2: 0 kept; 0 skipped; 0 left as a question.\n",
   )
 })
 
