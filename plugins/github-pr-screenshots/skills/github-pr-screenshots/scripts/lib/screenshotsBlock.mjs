@@ -11,12 +11,59 @@
 export const SCREENSHOTS_START = "<!-- screenshots -->"
 export const SCREENSHOTS_END = "<!-- /screenshots -->"
 
+const IMAGE_FILE_EXTENSIONS = [".png"]
+// GitHub plays these in the page; it does so only for a link alone on its line, not inside ![]().
+const VIDEO_FILE_EXTENSIONS = [".mp4", ".mov", ".webm"]
+export const ACCEPTED_FILE_EXTENSIONS = [
+  ...IMAGE_FILE_EXTENSIONS,
+  ...VIDEO_FILE_EXTENSIONS,
+]
+
+const MEGABYTE = 1024 * 1024
+// GitHub's limits: 10 MB for an image, and for a video on a free plan; 100 MB for a video on a
+// paid plan. The plan can't be read from the page, so a video in between only gets a warning.
+const IMAGE_SIZE_LIMIT = 10 * MEGABYTE
+const FREE_PLAN_VIDEO_SIZE_LIMIT = 10 * MEGABYTE
+const PAID_PLAN_VIDEO_SIZE_LIMIT = 100 * MEGABYTE
+
 /**
- * @param {{ caption: string, imageUrl: string }[]} screenshots in the order they are shown
+ * @param {string} filePath
+ * @returns {"image" | "video" | null} null for a file type the skill doesn't upload
+ */
+export function readFileKind(filePath) {
+  const lowerCasePath = filePath.toLowerCase()
+  const hasExtension = (/** @type {string} */ extension) =>
+    lowerCasePath.endsWith(extension)
+  if (IMAGE_FILE_EXTENSIONS.some(hasExtension)) return "image"
+  if (VIDEO_FILE_EXTENSIONS.some(hasExtension)) return "video"
+  return null
+}
+
+/**
+ * Checked before uploading: GitHub's page shows a refused file in a way the uploader can't read,
+ * so a refused file would otherwise look like a slow upload.
+ * @param {"image" | "video"} fileKind
+ * @param {number} sizeInBytes
+ * @returns {"accepted" | "too big" | "too big on a free plan"}
+ */
+export function checkFileSize(fileKind, sizeInBytes) {
+  if (fileKind === "image") {
+    return sizeInBytes > IMAGE_SIZE_LIMIT ? "too big" : "accepted"
+  }
+  if (sizeInBytes > PAID_PLAN_VIDEO_SIZE_LIMIT) return "too big"
+  if (sizeInBytes > FREE_PLAN_VIDEO_SIZE_LIMIT) return "too big on a free plan"
+  return "accepted"
+}
+
+/**
+ * @param {{ caption: string, fileUrl: string, isVideo: boolean }[]} screenshots in the order they
+ *   are shown: each image or video under its caption
  */
 export function buildScreenshotsBlock(screenshots) {
-  const shownScreenshots = screenshots.map(
-    ({ caption, imageUrl }) => `**${caption}**\n\n![${caption}](${imageUrl})`,
+  const shownScreenshots = screenshots.map(({ caption, fileUrl, isVideo }) =>
+    isVideo
+      ? `**${caption}**\n\n${fileUrl}`
+      : `**${caption}**\n\n![${caption}](${fileUrl})`,
   )
   return [SCREENSHOTS_START, ...shownScreenshots, SCREENSHOTS_END].join("\n\n")
 }

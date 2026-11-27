@@ -1,6 +1,7 @@
 // @ts-check
-// Usage: node scripts/prepare.mjs <owner/repo> <pr-number> [--comment <id>] <png-file> <caption> [<png-file> <caption>...]
-// Uploads the images to GitHub through the pull request's comment box, without sending any comment,
+// Usage: node scripts/prepare.mjs <owner/repo> <pr-number> [--comment <id>] <file> <caption> [<file> <caption>...]
+// Each <file> is a PNG screenshot or a video (.mp4, .mov, .webm), shown under its caption.
+// Uploads the files to GitHub through the pull request's comment box, without sending any comment,
 // to get their links. Then prepares the change, kept in a pending file, and prints the screenshots
 // block and where it goes:
 // - without --comment, the description with the screenshots placed (rules in
@@ -8,7 +9,7 @@
 // - with --comment <id> (the number after `#r` in a review comment's link), the comment with the
 //   screenshots at its end when the signed-in user wrote it, else a reply in its thread.
 // Nothing changes on the pull request: apply.mjs writes the change once the user approves.
-// Exit codes: 1 wrong arguments, 2 the browser is signed out (run login.mjs), 3 an upload failed.
+// Exit codes: 1 wrong arguments (a missing file, a type or size GitHub refuses), 2 the browser is signed out (run login.mjs), 3 an upload failed.
 import fs from "node:fs"
 import path from "node:path"
 import { openSignedInBrowser, readSignedInGitHubLogin } from "./lib/browser.mjs"
@@ -23,7 +24,10 @@ import {
   REPOSITORY_SETTINGS_FILE,
 } from "./lib/repositorySettings.mjs"
 import {
+  ACCEPTED_FILE_EXTENSIONS,
   buildScreenshotsBlock,
+  checkFileSize,
+  readFileKind,
   placeScreenshotsInComment,
   placeScreenshotsInDescription,
 } from "./lib/screenshotsBlock.mjs"
@@ -37,7 +41,7 @@ if (
   imagesAndCaptionsCount % 2 !== 0
 ) {
   console.error(
-    "Usage: node scripts/prepare.mjs <owner/repo> <pr-number> [--comment <id>] <png-file> <caption> [<png-file> <caption>...]",
+    "Usage: node scripts/prepare.mjs <owner/repo> <pr-number> [--comment <id>] <file> <caption> [<file> <caption>...]",
   )
   process.exit(1)
 }
@@ -58,9 +62,41 @@ if (missingImageFiles.length > 0) {
   )
   process.exit(1)
 }
+const filesOfRefusedType = imagesToShow.filter(
+  ({ imageFile }) => readFileKind(imageFile) === null,
+)
+if (filesOfRefusedType.length > 0) {
+  console.error(
+    `Only ${ACCEPTED_FILE_EXTENSIONS.join(", ")} files can be uploaded: ${filesOfRefusedType.map(({ imageFile }) => imageFile).join(", ")}`,
+  )
+  process.exit(1)
+}
+const fileSizeChecks = imagesToShow.map(({ imageFile }) => ({
+  imageFile,
+  sizeCheck: checkFileSize(
+    /** @type {"image" | "video"} */ (readFileKind(imageFile)),
+    fs.statSync(imageFile).size,
+  ),
+}))
+const tooBigFiles = fileSizeChecks.filter(
+  ({ sizeCheck }) => sizeCheck === "too big",
+)
+if (tooBigFiles.length > 0) {
+  console.error(
+    `Too big for GitHub (10 MB for an image, 100 MB for a video): ${tooBigFiles.map(({ imageFile }) => imageFile).join(", ")}`,
+  )
+  process.exit(1)
+}
+for (const { imageFile, sizeCheck } of fileSizeChecks) {
+  if (sizeCheck === "too big on a free plan") {
+    console.error(
+      `Warning: ${imageFile} is over 10 MB, GitHub refuses it on a free plan; its upload will then time out.`,
+    )
+  }
+}
 
 // Read before uploading, so that a wrong pull request, comment or settings file fails before any
-// image is sent.
+// file is sent.
 const configuredPlaceholder = target.commentId
   ? null
   : readConfiguredScreenshotsPlaceholder()
@@ -90,15 +126,16 @@ const uploadResult = await uploadImagesThroughCommentBox(
 await browser.close()
 if ("imageFileNotUploaded" in uploadResult) {
   console.error(
-    `Upload of ${uploadResult.imageFileNotUploaded} didn't finish within a minute.`,
+    `Upload of ${uploadResult.imageFileNotUploaded} didn't finish within ${Math.round(uploadResult.timeLimitMs / 1000)} seconds.`,
   )
   process.exit(3)
 }
 
 const screenshotsBlock = buildScreenshotsBlock(
-  imagesToShow.map(({ caption }, index) => ({
+  imagesToShow.map(({ caption, imageFile }, index) => ({
     caption,
-    imageUrl: uploadResult.uploadedImageUrls[index],
+    fileUrl: uploadResult.uploadedImageUrls[index],
+    isVideo: readFileKind(imageFile) === "video",
   })),
 )
 /** @type {import("./lib/pullRequestText.mjs").PendingChange} */

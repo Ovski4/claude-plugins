@@ -1,7 +1,7 @@
 ---
 name: github-pr-screenshots
-description: Put validation screenshots (PNG captures of the work, taken with Playwright or by hand) in the description of a GitHub pull request or in one of its review comments, uploaded from a browser signed in to the user's GitHub account. Use when the user asks to put screenshots, captures or visual proof on a PR or a review comment. Nothing is written before the user's OK.
-argument-hint: <owner/repo> <pr-number> [--comment <id>] <png-file>...
+description: Put validation screenshots (PNG captures of the work, taken with Playwright or by hand) or videos (.mp4, .mov, .webm) in the description of a GitHub pull request or in one of its review comments, uploaded from a browser signed in to the user's GitHub account. Use when the user asks to put screenshots, captures or visual proof on a PR or a review comment. Nothing is written before the user's OK.
+argument-hint: <owner/repo> <pr-number> [--comment <id>] <file>...
 model: haiku
 ---
 
@@ -30,14 +30,15 @@ print its contents, or put it in a repo.
 
 ## Putting the screenshots in the description
 
-1. Write one short caption per image: what it shows, in the language of the text it goes into,
+1. Write one short caption per file: what it shows, in the language of the text it goes into,
    the description or the comment (`Éditeur, mode Continu`).
-2. From the root of the pull request's repo, run `node ${CLAUDE_SKILL_DIR}/scripts/prepare.mjs <owner/repo> <pr-number> <png-file> "<caption>" [<png-file> "<caption>"...]`,
-   in the order the images should appear.
-   - It uploads the images and prints the screenshots block and where it goes. The script
+2. From the root of the pull request's repo, run `node ${CLAUDE_SKILL_DIR}/scripts/prepare.mjs <owner/repo> <pr-number> <file> "<caption>" [<file> "<caption>"...]`,
+   in the order the files should appear. A file is a PNG screenshot or a video (`.mp4`, `.mov`,
+   `.webm`); GitHub refuses a video over 10 MB on a free plan, 100 MB on a paid one.
+   - It uploads the files and prints the screenshots block and where it goes. The script
      decides the place: don't move the block, don't edit the description yourself.
    - Exit code 2: the browser is signed out. Run `login.mjs` as above, then `prepare.mjs` again.
-3. Show the user the printed block and the paths of the PNG files, and ask whether to write it.
+3. Show the user the printed block and the paths of the files, and ask whether to write it.
 4. On their yes, run `node ${CLAUDE_SKILL_DIR}/scripts/apply.mjs <owner/repo> <pr-number>`.
    Exit code 2: someone changed the description in between. Run `prepare.mjs` again, and ask
    again.
@@ -47,7 +48,7 @@ print its contents, or put it in a repo.
 A review comment is a comment on a line of the changes; its link ends with `#r<id>`. Same steps,
 with `--comment <id>` right after the pull request number, in both scripts:
 
-- `prepare.mjs <owner/repo> <pr-number> --comment <id> <png-file> "<caption>"...` puts the block
+- `prepare.mjs <owner/repo> <pr-number> --comment <id> <file> "<caption>"...` puts the block
   at the end of the comment when the signed-in user wrote it, else in a reply in its thread. It
   prints which one.
 - `apply.mjs <owner/repo> <pr-number> --comment <id>` on the user's yes.
