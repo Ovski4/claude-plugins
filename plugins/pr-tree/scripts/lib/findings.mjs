@@ -89,7 +89,7 @@ export function listKeptCommitProblems(findingsFile, branchCommits) {
   /** @type {Map<string, number>} */
   const findingIndexByCommit = new Map()
   return findingsFile.findings.flatMap((finding, findingIndex) => {
-    if (!finding.commit) return []
+    if (finding.decision !== "kept" || !finding.commit) return []
     const commit = findCommitOfBranch(branchCommits, finding.commit)
     if (!commit)
       return [

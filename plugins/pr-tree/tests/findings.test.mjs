@@ -38,6 +38,25 @@ test("the findings of a real leaf are accepted, and counted by decision", () => 
     skipped: 2,
     questions: 1,
   })
+  // A commit quoted by a finding that is not kept is not held to the rules of a kept one.
+  assert.deepEqual(
+    listProblems(
+      {
+        ...simplify,
+        findings: [
+          ...simplify.findings,
+          {
+            title: "Already covered by the first finding.",
+            decision: "skipped",
+            reason: "Same change.",
+            commit: simplify.findings[0].commit,
+          },
+        ],
+      },
+      "simplify",
+    ),
+    [],
+  )
   // A review that found nothing is a valid review.
   assert.deepEqual(listProblems({ ...simplify, findings: [] }, "simplify"), [])
 })
