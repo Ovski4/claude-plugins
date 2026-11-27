@@ -129,24 +129,30 @@ and its size are measured from the merge base of the branch and that ref.
 
 ## The steps
 
-| #   | Id                   | Proof             | When it is done                                                                                         |
-| --- | -------------------- | ----------------- | ------------------------------------------------------------------------------------------------------- |
-| 1   | `setup`              | command, observed | every command of the last run ended with 0, skipped ones aside                                          |
-| 2   | `captures-before`    | file, observed    | `ui` leaves: at least one capture registered                                                            |
-| 3   | `code`               | git, observed     | a commit, a size not over the limit, and checks run on one of the leaf's commits; failed over the limit |
-| 4   | `checks`             | command, observed | the last run passed **on the branch's last commit**; a later commit makes it wait again                 |
-| 5–6 | `simplify`, `review` | file, attested    | a findings file is accepted; fails if a kept finding's commit leaves the branch                         |
-| 9   | `report`             | file, attested    | a report is accepted                                                                                    |
+| #   | Id                   | Proof             | When it is done                                                                                                                            |
+| --- | -------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | `setup`              | command, observed | every command of the last run ended with 0, skipped ones aside                                                                             |
+| 2   | `captures-before`    | file, observed    | `ui` leaves: at least one capture registered                                                                                               |
+| 3   | `code`               | git, observed     | a commit, a size not over the limit, and checks run on one of the leaf's commits; failed over the limit                                    |
+| 4   | `checks`             | command, observed | the last run passed **on the branch's last commit**; a later commit makes it wait again, and so does a run whose every command was skipped |
+| 5–6 | `simplify`, `review` | file, attested    | a findings file is accepted; fails if a kept finding's commit leaves the branch                                                            |
+| 9   | `report`             | file, attested    | a report is accepted                                                                                                                       |
 
 Steps 7, 8 and 10 to 13 (PR, captures in the PR, CI, orchestrator's check, the developer's
 review, merge) are in the checklist and wait: they are read from GitHub, which is not
 built.
 
+The gate waits for steps 1 to 6. It also refuses the commits no review saw (those that
+came after the last reviewed commit and are no kept finding's commit) and a tracked file
+left with an uncommitted edit; once open, it names the files Git does not track, which
+the PR will not hold.
+
 What `findings` checks: the reviewed diff starts at the leaf's merge base and ends on one
 of its commits (a review run from the main checkout sees nothing of the leaf); each kept
-finding has its own commit on the branch, looked up by its hash, then by its subject,
+finding has its own commit on the branch, that the other findings step did not keep,
+looked up by its hash, then by its subject,
 which survives a branch brought up to date; a skipped finding has a reason. What `report`
-checks: its size equals the computed one; its files are those of the diff; every existing
+checks: its size equals the computed one, and its moved lines do not exceed it; its files are those of the diff; every existing
 file changed outside what the plan gives the leaf is in `sharedFilesTouched`; its
 findings counts equal the accepted files'.
 
