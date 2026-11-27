@@ -1,7 +1,11 @@
 // @ts-check
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { parseSettings, resolvePreferences } from "../scripts/lib/settings.mjs"
+import {
+  listPreferencesProblems,
+  parseSettings,
+  resolvePreferences,
+} from "../scripts/lib/settings.mjs"
 
 const FOLDERS_OF_REPO = ["services/frontend", "services/backend-client"]
 /** @param {string} folder */
@@ -194,5 +198,33 @@ test("a preference comes from this clone, then the developer, then the repo, the
       tool: "claude-code",
       language: "en",
     },
+  )
+})
+
+test("preferences that contradict each other or the settings are problems", () => {
+  const { settings } = parseSettings(
+    JSON.stringify({ tools: { "claude-code": { steps: {} } } }),
+    isFolderOfRepo,
+  )
+  assert.ok(settings)
+  const preferences = resolvePreferences({}, {}, settings)
+  assert.deepEqual(listPreferencesProblems(preferences, settings), [])
+  assert.deepEqual(
+    listPreferencesProblems(
+      { ...preferences, tool: "claude-code", agentsPerWave: 1 },
+      settings,
+    ),
+    [],
+  )
+  assert.deepEqual(
+    listPreferencesProblems(
+      { ...preferences, lineTarget: 500, agentsPerWave: 0, tool: "cursor" },
+      settings,
+    ),
+    [
+      "the line target (500) is over the line limit (400)",
+      "agentsPerWave must be at least 1",
+      'the tool "cursor" is not a key of "tools" in the settings',
+    ],
   )
 })

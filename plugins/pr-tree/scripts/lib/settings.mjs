@@ -310,6 +310,22 @@ export function resolvePreferences(
 }
 
 /**
+ * What the preferences say against each other or against the settings, once each is
+ * taken from the first place that gives it.
+ * @param {Preferences} preferences
+ * @param {Settings} settings
+ */
+export const listPreferencesProblems = (preferences, settings) =>
+  keepProblems([
+    preferences.lineTarget > preferences.lineLimit &&
+      `the line target (${preferences.lineTarget}) is over the line limit (${preferences.lineLimit})`,
+    preferences.agentsPerWave === 0 && "agentsPerWave must be at least 1",
+    preferences.tool !== null &&
+      !Object.hasOwn(settings.tools, preferences.tool) &&
+      `the tool "${preferences.tool}" is not a key of "tools" in the settings`,
+  ])
+
+/**
  * @param {string} preferencesFile
  * @returns {Partial<Preferences>} {} when the developer wrote no such file
  */
@@ -324,9 +340,20 @@ const readPreferencesFile = (preferencesFile) =>
  * @param {Settings} settings
  */
 export function readPreferences(mainCheckout, homeFolder, settings) {
-  return resolvePreferences(
-    readPreferencesFile(path.join(mainCheckout, CLONE_PREFERENCES_PATH)),
-    readPreferencesFile(path.join(homeFolder, DEVELOPER_PREFERENCES_PATH)),
+  const clonePreferencesFile = path.join(mainCheckout, CLONE_PREFERENCES_PATH)
+  const developerPreferencesFile = path.join(
+    homeFolder,
+    DEVELOPER_PREFERENCES_PATH,
+  )
+  const preferences = resolvePreferences(
+    readPreferencesFile(clonePreferencesFile),
+    readPreferencesFile(developerPreferencesFile),
     settings,
   )
+  failOnProblems(
+    `The developer's preferences are refused (${clonePreferencesFile}, then ${developerPreferencesFile}, then ${SETTINGS_PATH})`,
+    listPreferencesProblems(preferences, settings),
+    EXIT_CODE_NOT_USABLE,
+  )
+  return preferences
 }

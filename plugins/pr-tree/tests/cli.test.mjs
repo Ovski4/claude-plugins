@@ -75,6 +75,12 @@ test("settings that cannot be used stop every command with code 2 and every reas
   })
 
   repo.write(".pr-tree/settings.json", {})
+  repo.write(".pr-tree/local/preferences.json", { lineTarget: 500 })
+  assert.deepEqual(repo.runPrTree("", "settings", "check"), {
+    exitCode: 2,
+    output: "",
+    errorOutput: `The developer's preferences are refused (${repo.root}/.pr-tree/local/preferences.json, then ${repo.homeFolder}/.config/pr-tree/preferences.json, then .pr-tree/settings.json):\n- the line target (500) is over the line limit (400)\n`,
+  })
   repo.write(".pr-tree/local/preferences.json", { lineTarget: "small" })
   assert.deepEqual(repo.runPrTree("", "settings", "check"), {
     exitCode: 2,
