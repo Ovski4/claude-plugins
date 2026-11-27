@@ -14,12 +14,14 @@ export const stepCommand = {
   run([stepId], { currentFolder, print }) {
     const { settings, leaf, leafFolder, worktree } =
       openCurrentLeaf(currentFolder)
-    const stepIds = listStepsOfLeafKind(leaf.kind, settings.steps).map(
-      (step) => step.id,
-    )
+    // A start marker only serves a step an agent does and a file proves: the others
+    // show as running from what Git, GitHub or a command run says.
+    const stepIds = listStepsOfLeafKind(leaf.kind, settings.steps)
+      .filter((step) => step.doneBy === "agent" && step.proof === "file")
+      .map((step) => step.id)
     if (!stepIds.includes(stepId))
       throw new CommandFailure(
-        `"${stepId}" is not a step of the leaf ${leaf.id}. Its steps: ${stepIds.join(", ")}.`,
+        `"${stepId}" is not a step the agent of the leaf ${leaf.id} marks the start of. Those are: ${stepIds.join(", ")}.`,
         EXIT_CODE_NOT_USABLE,
       )
     appendStepMarker(leafFolder, stepId, worktree.head)

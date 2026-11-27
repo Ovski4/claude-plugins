@@ -174,7 +174,7 @@ test("run is refused for anything but setup and checks and for a package the set
   )
 })
 
-test("step records the start of a step of the leaf, and refuses any other", (testContext) => {
+test("step records the start of a step the agent does and a file proves, and refuses any other", (testContext) => {
   const { repo, worktree, leafFolder } = createRepoWithLaunchedLeaf(
     testContext,
     {
@@ -203,11 +203,12 @@ test("step records the start of a step of the leaf, and refuses any other", (tes
     output: "",
     errorOutput: "Usage: pr-tree step <step id> start\n",
   })
+  assert.equal(repo.runPrTree(worktree, "step", "merged", "start").exitCode, 2)
   assert.deepEqual(repo.runPrTree(worktree, "step", "simplify", "start"), {
     exitCode: 2,
     output: "",
     errorOutput:
-      '"simplify" is not a step of the leaf 4.2. Its steps: setup, captures-before, code, checks, review, pr, captures-pr, report, ci, orchestrator-check, developer-review, merged.\n',
+      '"simplify" is not a step the agent of the leaf 4.2 marks the start of. Those are: captures-before, review, report.\n',
   })
 })
 
