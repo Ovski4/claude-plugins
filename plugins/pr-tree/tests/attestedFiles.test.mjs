@@ -8,9 +8,9 @@ import { test } from "node:test"
 import { readAcceptedFindings } from "../scripts/lib/findings.mjs"
 import { readAcceptedReport } from "../scripts/lib/report.mjs"
 import { createRepoWithLaunchedLeaf } from "./support/launchedLeaf.mjs"
+import { ISO_TIME } from "./support/temporaryRepo.mjs"
 import { buildReportOfNc1435 } from "./support/sessionFixtures.mjs"
 
-const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
 const FEATURE_SUBJECT = "feat(frontend): compact day timeline | NC-1520"
 const SIMPLIFY_SUBJECT =
   "refactor(frontend): name the number of hours | NC-1520"

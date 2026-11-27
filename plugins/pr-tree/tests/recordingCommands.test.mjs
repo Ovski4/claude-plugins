@@ -8,6 +8,7 @@ import { test } from "node:test"
 import { readBeforeCaptures } from "../scripts/lib/captures.mjs"
 import { readRuns } from "../scripts/lib/runs.mjs"
 import { createRepoWithLaunchedLeaf } from "./support/launchedLeaf.mjs"
+import { ISO_TIME } from "./support/temporaryRepo.mjs"
 import { buildLeaf, buildPlan } from "./support/planFixtures.mjs"
 
 /**
@@ -16,8 +17,6 @@ import { buildLeaf, buildPlan } from "./support/planFixtures.mjs"
  * @returns {any[]}
  */
 const readRecordedRuns = (leafFolder) => readRuns(leafFolder)
-
-const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
 
 test("run setup runs the package's commands from the worktree's root and records the run", (testContext) => {
   const { repo, worktree, leafFolder } = createRepoWithLaunchedLeaf(testContext)

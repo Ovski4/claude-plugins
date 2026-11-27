@@ -5,6 +5,7 @@
 import assert from "node:assert/strict"
 import path from "node:path"
 import { test } from "node:test"
+import { listStateOfEachStep } from "./support/leafFactsFixtures.mjs"
 import { createRepoWithLaunchedLeaf } from "./support/launchedLeaf.mjs"
 import { buildReportOfNc1435 } from "./support/sessionFixtures.mjs"
 
@@ -25,9 +26,7 @@ function readStepStates(repo, folder) {
   const state = JSON.parse(output)
   const leafState = state.leaves.find((leaf) => leaf.id === "4.2")
   assert.ok(leafState)
-  return Object.fromEntries(
-    leafState.steps.map((step) => [step.id, step.state]),
-  )
+  return listStateOfEachStep(leafState)
 }
 
 test("an agent records its steps one by one; the gate opens only when all those before the PR are done", (testContext) => {

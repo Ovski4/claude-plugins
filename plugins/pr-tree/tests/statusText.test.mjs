@@ -1,13 +1,14 @@
 // @ts-check
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { computeLeafState, computeState } from "../scripts/lib/computeState.mjs"
+import { computeState } from "../scripts/lib/computeState.mjs"
 import { listWhatGateWaitsFor } from "../scripts/lib/gate.mjs"
-import { parseSettings } from "../scripts/lib/settings.mjs"
 import { describeLeaf, describeState } from "../scripts/lib/statusText.mjs"
 import { listEnglishStepLabels } from "../scripts/lib/stepCatalog.mjs"
 import {
   buildFactsOfNc1435,
+  buildSettings,
+  computeLeafOfNc1435,
   FACTS_OF_LEAF_NEVER_LAUNCHED,
   NC_1435_CHECKS_RUN,
   NC_1435_LEAF,
@@ -20,25 +21,17 @@ import {
   NC_1435_GIT_FACTS,
 } from "./support/sessionFixtures.mjs"
 
-const settings = /** @type {import("../scripts/lib/settings.mjs").Settings} */ (
-  parseSettings(
-    JSON.stringify({ steps: { checks: { label: { en: "Tests and lint" } } } }),
-    () => true,
-  ).settings
-)
+const settings = buildSettings({
+  steps: { checks: { label: { en: "Tests and lint" } } },
+})
 const STEP_LABELS = listEnglishStepLabels(settings.steps)
 
 /**
  * @param {Partial<import("../scripts/lib/leafFacts.mjs").LeafFacts>} factChanges
  * @param {import("../scripts/lib/plan.mjs").Leaf} [leaf]
  */
-const computeLeaf = (factChanges, leaf = NC_1435_LEAF) =>
-  computeLeafState(
-    leaf,
-    buildFactsOfNc1435(factChanges),
-    buildPlan().settings,
-    settings,
-  )
+const computeLeaf = (factChanges, leaf) =>
+  computeLeafOfNc1435(factChanges, { leaf, settings })
 
 test("a plan is printed leaf by leaf, each step with its state, its proof and what was seen", () => {
   const state = computeState({
@@ -127,30 +120,22 @@ test("a leaf at work says what runs, what failed, what is stale and what the siz
   )
 
   const running = describeLeaf(
-    computeLeafState(
-      NC_1435_LEAF,
-      buildFactsOfNc1435({
-        report: null,
-        runs: [
-          {
-            ...NC_1435_SETUP_RUN,
-            commands: [
-              {
-                command: "pnpm install",
-                exitCode: 1,
-                skipped: false,
-                seconds: 3,
-              },
-            ],
-          },
-        ],
-      }),
-      buildPlan().settings,
-      /** @type {import("../scripts/lib/settings.mjs").Settings} */ (
-        parseSettings('{"lineCap": {"excluded": ["**/*.css"]}}', () => true)
-          .settings
-      ),
-    ),
+    computeLeafOfNc1435({
+      report: null,
+      runs: [
+        {
+          ...NC_1435_SETUP_RUN,
+          commands: [
+            {
+              command: "pnpm install",
+              exitCode: 1,
+              skipped: false,
+              seconds: 3,
+            },
+          ],
+        },
+      ],
+    }),
     STEP_LABELS,
   )
   assert.deepEqual(

@@ -1,7 +1,9 @@
 // @ts-check
 // The facts of a leaf whose agent did everything by the book: the leaf NC-1435 of the
 // real session, with the runs and the accepted files pr-tree would have recorded for it.
-import { buildLeaf } from "./planFixtures.mjs"
+import { computeLeafState } from "../../scripts/lib/computeState.mjs"
+import { parseSettings } from "../../scripts/lib/settings.mjs"
+import { buildLeaf, buildPlan } from "./planFixtures.mjs"
 import {
   buildReportOfNc1435,
   buildReviewFindingsOfNc1435,
@@ -108,3 +110,40 @@ export const FACTS_OF_LEAF_NEVER_LAUNCHED = buildFactsOfNc1435({
   report: null,
   git: null,
 })
+
+/**
+ * The settings a settings file gives, in a repo where every package folder exists.
+ * @param {object} [settingsFile]
+ */
+export const buildSettings = (
+  settingsFile = { lineCap: { excluded: ["**/*.css"] } },
+) =>
+  /** @type {import("../../scripts/lib/settings.mjs").Settings} */ (
+    parseSettings(JSON.stringify(settingsFile), () => true).settings
+  )
+
+/**
+ * The state of a leaf whose facts are those of NC-1435, some of them changed.
+ * @param {Partial<import("../../scripts/lib/leafFacts.mjs").LeafFacts>} factChanges
+ * @param {object} [options]
+ * @param {import("../../scripts/lib/plan.mjs").Leaf} [options.leaf]
+ * @param {import("../../scripts/lib/settings.mjs").Settings} [options.settings]
+ */
+export const computeLeafOfNc1435 = (
+  factChanges,
+  { leaf = NC_1435_LEAF, settings = buildSettings() } = {},
+) =>
+  computeLeafState(
+    leaf,
+    buildFactsOfNc1435(factChanges),
+    buildPlan().settings,
+    settings,
+  )
+
+/**
+ * @param {import("../../scripts/lib/computeState.mjs").LeafState} leafState
+ * @returns {Record<string, import("../../scripts/lib/computeState.mjs").StepStateName>}
+ *   per step id
+ */
+export const listStateOfEachStep = (leafState) =>
+  Object.fromEntries(leafState.steps.map((step) => [step.id, step.state]))

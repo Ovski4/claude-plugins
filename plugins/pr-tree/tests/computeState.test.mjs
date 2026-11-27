@@ -2,9 +2,11 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { computeLeafState, computeState } from "../scripts/lib/computeState.mjs"
-import { parseSettings } from "../scripts/lib/settings.mjs"
 import {
   buildFactsOfNc1435,
+  buildSettings,
+  computeLeafOfNc1435,
+  listStateOfEachStep,
   FACTS_OF_LEAF_NEVER_LAUNCHED,
   NC_1435_CHECKS_RUN,
   NC_1435_LEAF,
@@ -18,31 +20,7 @@ import {
   NC_1435_MERGE_BASE,
 } from "./support/sessionFixtures.mjs"
 
-/** @param {object} [settingsFile] */
-const buildSettings = (
-  settingsFile = { lineCap: { excluded: ["**/*.css"] } },
-) =>
-  /** @type {import("../scripts/lib/settings.mjs").Settings} */ (
-    parseSettings(JSON.stringify(settingsFile), () => true).settings
-  )
-
 const PLAN_SETTINGS = buildPlan().settings
-
-/**
- * @param {Partial<import("../scripts/lib/leafFacts.mjs").LeafFacts>} factChanges
- * @param {import("../scripts/lib/plan.mjs").Leaf} [leaf]
- */
-const computeLeaf = (factChanges, leaf = NC_1435_LEAF) =>
-  computeLeafState(
-    leaf,
-    buildFactsOfNc1435(factChanges),
-    PLAN_SETTINGS,
-    buildSettings(),
-  )
-
-/** @param {import("../scripts/lib/computeState.mjs").LeafState} leafState */
-const statesOf = (leafState) =>
-  Object.fromEntries(leafState.steps.map((step) => [step.id, step.state]))
 
 /**
  * @param {import("../scripts/lib/computeState.mjs").LeafState} leafState
@@ -57,7 +35,7 @@ const stepOf = (leafState, stepId) =>
 const AGENT_AT_WORK = { report: null }
 
 test("a leaf whose agent did every step shows each proof, and waits for what GitHub will say", () => {
-  assert.deepEqual(computeLeaf({}), {
+  assert.deepEqual(computeLeafOfNc1435({}), {
     id: "3",
     title: "History leftovers",
     ticket: "NC-1435",
@@ -223,14 +201,14 @@ test("a leaf that was never launched waits on every step, and has no size yet", 
     limit: 400,
   })
   assert.deepEqual(leafState.launch, { live: false, slot: null, since: null })
-  assert.deepEqual([...new Set(Object.values(statesOf(leafState)))].sort(), [
-    "not-applicable",
-    "waiting",
-  ])
+  assert.deepEqual(
+    [...new Set(Object.values(listStateOfEachStep(leafState)))].sort(),
+    ["not-applicable", "waiting"],
+  )
 })
 
 test("while an agent works, its first step not done is running, and so is a step it marked the start of", () => {
-  const justLaunched = computeLeaf({
+  const justLaunched = computeLeafOfNc1435({
     ...AGENT_AT_WORK,
     runs: [],
     findings: { simplify: null, review: null },
@@ -246,7 +224,7 @@ test("while an agent works, its first step not done is running, and so is a step
     slot: 0,
     since: "2026-11-27T08:02:11.000Z",
   })
-  assert.deepEqual(statesOf(justLaunched), {
+  assert.deepEqual(listStateOfEachStep(justLaunched), {
     setup: "running",
     "captures-before": "not-applicable",
     code: "waiting",
@@ -263,7 +241,7 @@ test("while an agent works, its first step not done is running, and so is a step
   })
 
   // The checks passed; the agent started both reviews and registered neither.
-  const reviewing = computeLeaf({
+  const reviewing = computeLeafOfNc1435({
     ...AGENT_AT_WORK,
     runs: [
       NC_1435_SETUP_RUN,
@@ -280,9 +258,9 @@ test("while an agent works, its first step not done is running, and so is a step
   })
   assert.deepEqual(
     [
-      statesOf(reviewing).simplify,
-      statesOf(reviewing).review,
-      statesOf(reviewing).report,
+      listStateOfEachStep(reviewing).simplify,
+      listStateOfEachStep(reviewing).review,
+      listStateOfEachStep(reviewing).report,
     ],
     ["running", "running", "waiting"],
   )
@@ -296,25 +274,25 @@ test("the code step runs from the moment the setup is done, for a ui leaf too, a
     commits: [],
     changedFiles: [],
   }
-  const afterSetup = computeLeaf(
+  const afterSetup = computeLeafOfNc1435(
     {
       ...AGENT_AT_WORK,
       runs: [NC_1435_SETUP_RUN],
       findings: { simplify: null, review: null },
       git: untouchedBranch,
     },
-    uiLeaf,
+    { leaf: uiLeaf },
   )
   assert.deepEqual(
     [
-      statesOf(afterSetup)["captures-before"],
-      statesOf(afterSetup).code,
-      statesOf(afterSetup).checks,
+      listStateOfEachStep(afterSetup)["captures-before"],
+      listStateOfEachStep(afterSetup).code,
+      listStateOfEachStep(afterSetup).checks,
     ],
     ["running", "running", "waiting"],
   )
 
-  const withCaptures = computeLeaf(
+  const withCaptures = computeLeafOfNc1435(
     {
       ...AGENT_AT_WORK,
       runs: [NC_1435_SETUP_RUN],
@@ -329,7 +307,7 @@ test("the code step runs from the moment the setup is done, for a ui leaf too, a
         ],
       },
     },
-    uiLeaf,
+    { leaf: uiLeaf },
   )
   assert.deepEqual(stepOf(withCaptures, "captures-before"), {
     id: "captures-before",
@@ -340,7 +318,7 @@ test("the code step runs from the moment the setup is done, for a ui leaf too, a
     facts: { captures: ["week.png", "day.png"], head: NC_1435_MERGE_BASE },
   })
   // Captures registered with no image do not make the step done.
-  const withEmptyCaptures = computeLeaf(
+  const withEmptyCaptures = computeLeafOfNc1435(
     {
       ...AGENT_AT_WORK,
       runs: [NC_1435_SETUP_RUN],
@@ -351,11 +329,14 @@ test("the code step runs from the moment the setup is done, for a ui leaf too, a
         captures: [],
       },
     },
-    uiLeaf,
+    { leaf: uiLeaf },
   )
-  assert.equal(statesOf(withEmptyCaptures)["captures-before"], "running")
+  assert.equal(
+    listStateOfEachStep(withEmptyCaptures)["captures-before"],
+    "running",
+  )
 
-  const failedSetup = computeLeaf({
+  const failedSetup = computeLeafOfNc1435({
     ...AGENT_AT_WORK,
     runs: [
       {
@@ -374,7 +355,10 @@ test("the code step runs from the moment the setup is done, for a ui leaf too, a
     failedCommand: "pnpm install",
   })
   assert.deepEqual(
-    [statesOf(failedSetup).setup, statesOf(failedSetup).code],
+    [
+      listStateOfEachStep(failedSetup).setup,
+      listStateOfEachStep(failedSetup).code,
+    ],
     ["failed", "waiting"],
   )
 })
@@ -384,7 +368,7 @@ test("checks that passed are stale once a commit came after them, and failed onl
     ...NC_1435_CHECKS_RUN,
     head: NC_1435_COMMITS[2].sha,
   }
-  const stale = computeLeaf({
+  const stale = computeLeafOfNc1435({
     runs: [NC_1435_SETUP_RUN, checksBeforeTheReviews],
   })
   assert.equal(stepOf(stale, "checks").state, "waiting")
@@ -393,13 +377,13 @@ test("checks that passed are stale once a commit came after them, and failed onl
   assert.equal(stepOf(stale, "code").state, "done")
 
   // A run on a commit that left the branch (the branch was brought up to date).
-  const afterRebase = computeLeaf({
+  const afterRebase = computeLeafOfNc1435({
     runs: [NC_1435_SETUP_RUN, { ...NC_1435_CHECKS_RUN, head: "0".repeat(40) }],
   })
   assert.equal(stepOf(afterRebase, "checks").facts.commitsSince, 5)
   assert.equal(stepOf(afterRebase, "code").state, "waiting")
 
-  const failedOnHead = computeLeaf({
+  const failedOnHead = computeLeafOfNc1435({
     runs: [
       NC_1435_SETUP_RUN,
       {
@@ -422,7 +406,7 @@ test("checks that passed are stale once a commit came after them, and failed onl
   )
 
   // A failure on an older commit asks for a new run, it is not a failure of the leaf as it is.
-  const failedBefore = computeLeaf({
+  const failedBefore = computeLeafOfNc1435({
     runs: [
       NC_1435_SETUP_RUN,
       {
@@ -458,7 +442,7 @@ test("a leaf over the line limit fails its code step, unless the lines over it w
       },
     ],
   }
-  const overLimit = computeLeaf({ git: bigDiff, report: null })
+  const overLimit = computeLeafOfNc1435({ git: bigDiff, report: null })
   assert.equal(stepOf(overLimit, "code").state, "failed")
   assert.deepEqual(
     [
@@ -469,7 +453,7 @@ test("a leaf over the line limit fails its code step, unless the lines over it w
   )
   assert.equal(overLimit.lines.count, 426)
 
-  const withMovedLines = computeLeaf({
+  const withMovedLines = computeLeafOfNc1435({
     git: bigDiff,
     report: {
       report: { ...buildReportOfNc1435(), movedLines: 60 },
@@ -488,7 +472,7 @@ test("a leaf over the line limit fails its code step, unless the lines over it w
 })
 
 test("an accepted findings file fails its step when a kept finding's commit left the branch", () => {
-  const withoutTheLastCommit = computeLeaf({
+  const withoutTheLastCommit = computeLeafOfNc1435({
     git: { ...NC_1435_GIT_FACTS, commits: NC_1435_COMMITS.slice(0, 4) },
   })
   assert.equal(stepOf(withoutTheLastCommit, "simplify").state, "done")
@@ -499,11 +483,11 @@ test("an accepted findings file fails its step when a kept finding's commit left
 })
 
 test("a leaf whose branch is gone keeps the steps its files prove", () => {
-  const withoutBranch = computeLeaf({ git: null })
+  const withoutBranch = computeLeafOfNc1435({ git: null })
   assert.equal(withoutBranch.lines.count, null)
   assert.deepEqual(
     ["setup", "code", "checks", "simplify", "review", "report"].map(
-      (stepId) => statesOf(withoutBranch)[stepId],
+      (stepId) => listStateOfEachStep(withoutBranch)[stepId],
     ),
     ["done", "waiting", "waiting", "done", "done", "done"],
   )
@@ -533,7 +517,7 @@ test("the state of a plan holds every leaf, with the steps the repo turned off a
       leaves: ["3", "4.2"],
     },
   )
-  assert.equal(statesOf(state.leaves[0]).simplify, "not-applicable")
+  assert.equal(listStateOfEachStep(state.leaves[0]).simplify, "not-applicable")
   assert.deepEqual(
     computeState({
       plan: { ...plan, approval: undefined, leaves: [] },

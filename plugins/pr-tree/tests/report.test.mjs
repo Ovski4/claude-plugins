@@ -12,7 +12,7 @@ import {
 } from "./support/sessionFixtures.mjs"
 
 /** @returns {import("../scripts/lib/report.mjs").FactsToCheckReportAgainst} */
-const buildFactsOfNc1435 = () => ({
+const buildReportCheckFactsOfNc1435 = () => ({
   leaf: buildLeaf({ id: "3", kind: "logic", owns: [...NC_1435_OWNED_FILES] }),
   changedFiles: NC_1435_GIT_FACTS.changedFiles,
   lineCount: 176,
@@ -28,14 +28,14 @@ const buildFactsOfNc1435 = () => ({
  */
 const listProblems = (report, factChanges = {}) =>
   checkReportText(JSON.stringify(report), {
-    ...buildFactsOfNc1435(),
+    ...buildReportCheckFactsOfNc1435(),
     ...factChanges,
   }).problems
 
 test("the report of a real leaf is accepted", () => {
   const report = buildReportOfNc1435()
   assert.deepEqual(
-    checkReportText(JSON.stringify(report), buildFactsOfNc1435()),
+    checkReportText(JSON.stringify(report), buildReportCheckFactsOfNc1435()),
     { problems: [], report },
   )
   // A repo that turned the reviews off has no findings file to compare the counts with.
@@ -52,7 +52,7 @@ test("a report of the wrong shape gives its problems and no report", () => {
         regression: { pairs: 34 },
         summary: "all good",
       }),
-      buildFactsOfNc1435(),
+      buildReportCheckFactsOfNc1435(),
     ),
     {
       problems: [

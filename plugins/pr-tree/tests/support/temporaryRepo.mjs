@@ -13,6 +13,9 @@ const PR_TREE_COMMAND = fileURLToPath(
   new URL("../../bin/pr-tree.mjs", import.meta.url),
 )
 
+/** A time as the scripts write it: ISO 8601 in UTC. */
+export const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
+
 /**
  * @typedef {object} TemporaryRepo
  * @property {string} root the main checkout
