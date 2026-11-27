@@ -1,0 +1,22 @@
+{
+  "name": "pr-tree",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/istanbul-lib-instrument": "^1.7.8",
+    "@types/node": "^26.6.11",
+    "istanbul-lib-instrument": "^6.0.3",
+    "nyc": "^18.0.0",
+    "typescript": "^7.0.2"
+  },
+  "description": "Plan a story as a tree of small PRs, then follow the agents that write them",
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\"",
+    "coverage": "node tests/coverage/run.mjs",
+    "typecheck": "tsc -p jsconfig.json"
+  }
+}
