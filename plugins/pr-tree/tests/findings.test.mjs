@@ -197,3 +197,30 @@ test("two commits of a leaf with one subject are refused: the subject could no l
     ],
   )
 })
+
+test("a commit kept by one findings step cannot be kept again by the other", () => {
+  const simplify = buildSimplifyFindingsOfNc1435()
+  const review = buildReviewFindingsOfNc1435()
+  const check = (
+    /** @type {import("../scripts/lib/findings.mjs").FindingsFile} */ reviewFile,
+  ) =>
+    checkFindingsText(
+      JSON.stringify(reviewFile),
+      "review",
+      NC_1435_GIT_FACTS,
+      simplify,
+    ).problems
+  assert.deepEqual(check(review), [])
+  assert.deepEqual(
+    check({
+      ...review,
+      findings: [
+        review.findings[0],
+        { ...review.findings[2], commit: simplify.findings[2].commit },
+      ],
+    }),
+    [
+      '"findings[1].commit" is already the commit of a kept finding of simplify: one commit per kept finding',
+    ],
+  )
+})

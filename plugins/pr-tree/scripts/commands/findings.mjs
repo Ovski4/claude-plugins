@@ -14,6 +14,7 @@ import {
   countFindingsByDecision,
   describeFindingsCounts,
   FINDINGS_STEPS,
+  readAcceptedFindings,
 } from "../lib/findings.mjs"
 import { readFileToRegister } from "../lib/jsonFiles.mjs"
 import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
@@ -35,7 +36,16 @@ export const findingsCommand = {
         EXIT_CODE_NOT_USABLE,
       )
     const fileText = readFileToRegister(path.resolve(currentFolder, file))
-    const { problems, findingsFile } = checkFindingsText(fileText, step, git)
+    const otherStep =
+      /** @type {import("../lib/findings.mjs").FindingsStep} */ (
+        FINDINGS_STEPS.find((each) => each !== step)
+      )
+    const { problems, findingsFile } = checkFindingsText(
+      fileText,
+      step,
+      git,
+      readAcceptedFindings(leafFolder, otherStep)?.findingsFile,
+    )
     failOnProblems(`${file} is refused`, problems, EXIT_CODE_RULE_BROKEN)
     acceptFindings(leafFolder, step, fileText)
     const counts = countFindingsByDecision(

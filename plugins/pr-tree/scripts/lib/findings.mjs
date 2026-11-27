@@ -105,6 +105,20 @@ export function listKeptCommitProblems(findingsFile, branchCommits) {
   })
 }
 
+/**
+ * The commits of the branch that the kept findings of a file name.
+ * @param {FindingsFile} findingsFile
+ * @param {{ sha: string, subject: string }[]} branchCommits
+ * @returns {(string | undefined)[]} per finding, the hash of its commit; undefined for a
+ *   finding that is not kept or whose commit is not on the branch
+ */
+const listCommitOfEachKeptFinding = (findingsFile, branchCommits) =>
+  findingsFile.findings.map((finding) =>
+    finding.decision === "kept" && finding.commit
+      ? findCommitOfBranch(branchCommits, finding.commit)?.sha
+      : undefined,
+  )
+
 /** @type {Record<Finding["decision"], (finding: Finding) => string | false>} */
 const MISSING_FIELD_OF_DECISION = {
   kept: (finding) =>
@@ -122,13 +136,23 @@ const MISSING_FIELD_OF_DECISION = {
  * @param {string} fileText what the agent wrote
  * @param {FindingsStep} registeredStep the step the agent registers the file for
  * @param {import("./gitFacts.mjs").LeafGitFacts} git
+ * @param {FindingsFile | null} [findingsOfOtherStep] what was accepted for the other
+ *   findings step of the leaf, whose kept commits this file may not name again
  * @returns {{ problems: string[], findingsFile: FindingsFile | null }} `findingsFile` is
  *   null when the shape is wrong
  */
-export function checkFindingsText(fileText, registeredStep, git) {
+export function checkFindingsText(
+  fileText,
+  registeredStep,
+  git,
+  findingsOfOtherStep = null,
+) {
   const { problems, content } = checkJsonText(fileText, FINDINGS_SHAPE)
   if (problems.length) return { problems, findingsFile: null }
   const findingsFile = /** @type {FindingsFile} */ (content)
+  const commitsKeptByOtherStep = findingsOfOtherStep
+    ? listCommitOfEachKeptFinding(findingsOfOtherStep, git.commits)
+    : []
   return {
     findingsFile,
     problems: [
@@ -147,6 +171,14 @@ export function checkFindingsText(fileText, registeredStep, git) {
         }),
       ]),
       ...listKeptCommitProblems(findingsFile, git.commits),
+      ...keepProblems(
+        listCommitOfEachKeptFinding(findingsFile, git.commits).map(
+          (commit, findingIndex) =>
+            commit !== undefined &&
+            commitsKeptByOtherStep.includes(commit) &&
+            `"findings[${findingIndex}].commit" is already the commit of a kept finding of ${/** @type {FindingsFile} */ (findingsOfOtherStep).step}: one commit per kept finding`,
+        ),
+      ),
       ...listRepeatedValues(git.commits.map((commit) => commit.subject)).map(
         (subject) =>
           `two commits of the leaf share the subject "${subject}": a commit is found by its subject once its hash changed`,
