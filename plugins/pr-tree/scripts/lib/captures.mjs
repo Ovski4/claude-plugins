@@ -62,6 +62,29 @@ export function listImagesToCapture(filesOrFolders) {
 }
 
 /**
+ * Why "before" captures can no longer be taken: "before" means before the agent edits
+ * any file of the leaf.
+ * @param {number} commitCount the leaf's own commits
+ * @param {boolean} hasUncommittedEdit whether a tracked file of the worktree is modified
+ * @returns {string[]} [] while the leaf is untouched
+ */
+export const listReasonsTooLateForBeforeCaptures = (
+  commitCount,
+  hasUncommittedEdit,
+) => [
+  ...(commitCount
+    ? [
+        `the leaf already has ${commitCount} commit(s): "before" means before editing any file`,
+      ]
+    : []),
+  ...(hasUncommittedEdit
+    ? [
+        'a tracked file is already modified: "before" means before editing any file',
+      ]
+    : []),
+]
+
+/**
  * Copies the images into the leaf's folder, in place of any earlier "before" captures.
  * @param {string} leafFolder
  * @param {string[]} images absolute paths, each with its own name

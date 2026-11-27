@@ -5,6 +5,7 @@
 import path from "node:path"
 import {
   listImagesToCapture,
+  listReasonsTooLateForBeforeCaptures,
   registerBeforeCaptures,
 } from "../lib/captures.mjs"
 import { EXIT_CODE_NOT_USABLE, failOnProblems } from "../lib/commandFailure.mjs"
@@ -26,16 +27,10 @@ export const captureBeforeCommand = {
     failOnProblems(
       '"Before" captures are refused',
       [
-        ...(git.commits.length
-          ? [
-              `the leaf already has ${git.commits.length} commit(s): "before" means before editing any file`,
-            ]
-          : []),
-        ...(hasModifiedTrackedFiles(worktree.root)
-          ? [
-              'a tracked file is already modified: "before" means before editing any file',
-            ]
-          : []),
+        ...listReasonsTooLateForBeforeCaptures(
+          git.commits.length,
+          hasModifiedTrackedFiles(worktree.root),
+        ),
         ...problems,
       ],
       EXIT_CODE_NOT_USABLE,
