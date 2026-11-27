@@ -144,6 +144,9 @@ function listProblemsAgainstFacts(
     ...keepProblems([
       !PULL_REQUEST_URL.test(report.prUrl) &&
         '"prUrl" must be the URL of the leaf\'s pull request',
+      report.movedLines !== undefined &&
+        report.movedLines > report.diffLines &&
+        `"movedLines" is ${report.movedLines}, more than the ${report.diffLines} lines of "diffLines": moved lines are some of the leaf's lines`,
       report.diffLines !== lineCount &&
         `"diffLines" is ${report.diffLines}, and the leaf's diff counts ${lineCount} added or modified lines (pr-tree lines)`,
     ]),

@@ -74,6 +74,7 @@ test("what a script can compute is compared with what the report says", () => {
         ...report,
         prUrl: "https://github.com/example-org/navixis/issues/2105",
         diffLines: 170,
+        movedLines: 171,
         findings: {
           simplify: { kept: 2, skipped: 1 },
           review: { kept: 3, skipped: 2 },
@@ -94,6 +95,7 @@ test("what a script can compute is compared with what the report says", () => {
     ),
     [
       '"prUrl" must be the URL of the leaf\'s pull request',
+      '"movedLines" is 171, more than the 170 lines of "diffLines": moved lines are some of the leaf\'s lines',
       '"diffLines" is 170, and the leaf\'s diff counts 176 added or modified lines (pr-tree lines)',
       '"findings.simplify" says 2 kept and 1 skipped, and the accepted findings file holds 2 kept and 2 skipped',
       '"findings.review" says 3 kept and 2 skipped, and the accepted findings file holds 2 kept and 2 skipped',
@@ -130,6 +132,7 @@ test("the report waits for the findings files, and names the existing files it t
         sharedFilesTouched: [
           { path: sharedFile, why: "Exports the new module." },
         ],
+        movedLines: 60,
       },
       {
         changedFiles: [
