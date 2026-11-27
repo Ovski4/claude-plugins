@@ -63,7 +63,7 @@ const SHORTEST_HASH_LENGTH = 7
  * @param {string} fullHash
  * @param {string} givenHash whole or shortened, as a model copies it from `git log`
  */
-export const isSameCommit = (fullHash, givenHash) =>
+const isSameCommit = (fullHash, givenHash) =>
   givenHash.length >= SHORTEST_HASH_LENGTH && fullHash.startsWith(givenHash)
 
 /**
@@ -73,7 +73,7 @@ export const isSameCommit = (fullHash, givenHash) =>
  * @param {{ sha: string, subject: string }[]} branchCommits
  * @param {{ sha: string, subject: string }} namedCommit
  */
-export const findCommitOfBranch = (branchCommits, namedCommit) =>
+const findCommitOfBranch = (branchCommits, namedCommit) =>
   branchCommits.find((commit) => isSameCommit(commit.sha, namedCommit.sha)) ??
   branchCommits.find((commit) => commit.subject === namedCommit.subject)
 
