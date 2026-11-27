@@ -41,6 +41,7 @@ export function findMainCheckout(currentFolder) {
  * @property {import("./plan.mjs").Plan} plan
  * @property {import("./plan.mjs").Leaf} leaf
  * @property {import("./launches.mjs").Launch} launch the last launch of the leaf
+ * @property {import("./launches.mjs").Launch[]} launchesOfPlan every launch of the plan
  * @property {string} planFolder the folder of the story's plan, in the main checkout
  * @property {string} leafFolder where the leaf's proofs are kept, in the main checkout
  * @property {ReturnType<typeof readWorktreeState>} worktree
@@ -58,7 +59,8 @@ function findCurrentLeaf(mainCheckout, currentFolder) {
   const worktree = readWorktreeState(currentFolder)
   for (const story of listStoriesWithPlan(mainCheckout)) {
     const planFolder = locatePlanFolder(mainCheckout, story)
-    const launch = readLaunches(planFolder).findLast(
+    const launchesOfPlan = readLaunches(planFolder)
+    const launch = launchesOfPlan.findLast(
       (each) => each.branch === worktree.branch,
     )
     if (!launch) continue
@@ -80,6 +82,7 @@ function findCurrentLeaf(mainCheckout, currentFolder) {
       plan,
       leaf: /** @type {import("./plan.mjs").Leaf} */ (leaf),
       launch,
+      launchesOfPlan,
       planFolder,
       leafFolder: locateLeafFolder(planFolder, launch.leaf),
       worktree,

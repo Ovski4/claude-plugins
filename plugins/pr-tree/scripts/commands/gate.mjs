@@ -8,8 +8,7 @@ import {
 import { computeLeafState } from "../lib/computeState.mjs"
 import { listStepsGateWaitsFor } from "../lib/gate.mjs"
 import { hasModifiedTrackedFiles } from "../lib/gitFacts.mjs"
-import { readLaunches } from "../lib/launches.mjs"
-import { readLeafFacts } from "../lib/leafFacts.mjs"
+import { readLeafFolderFacts } from "../lib/leafFacts.mjs"
 import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
 import { listEnglishStepLabels } from "../lib/stepCatalog.mjs"
 
@@ -18,16 +17,11 @@ export const gateCommand = {
   usage: "pr-tree gate",
   argumentCount: 0,
   run(_, { currentFolder, print }) {
-    const { settings, plan, leaf, planFolder, worktree } =
+    const { settings, plan, leaf, planFolder, launchesOfPlan, worktree, git } =
       openCurrentLeaf(currentFolder)
     const leafState = computeLeafState(
       leaf,
-      readLeafFacts(
-        worktree.root,
-        planFolder,
-        leaf.id,
-        readLaunches(planFolder),
-      ),
+      { ...readLeafFolderFacts(planFolder, leaf.id, launchesOfPlan), git },
       plan.settings,
       settings,
     )

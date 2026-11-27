@@ -21,18 +21,16 @@ import { readRuns } from "./runs.mjs"
  */
 
 /**
- * @param {string} repoFolder the main checkout or a worktree
+ * What the leaf's folder holds, and its launches.
  * @param {string} planFolder
  * @param {string} leafId
  * @param {import("./launches.mjs").Launch[]} launchesOfPlan
- * @returns {LeafFacts}
+ * @returns {Omit<LeafFacts, "git">}
  */
-export function readLeafFacts(repoFolder, planFolder, leafId, launchesOfPlan) {
+export function readLeafFolderFacts(planFolder, leafId, launchesOfPlan) {
   const leafFolder = locateLeafFolder(planFolder, leafId)
-  const launches = launchesOfPlan.filter((launch) => launch.leaf === leafId)
-  const lastLaunch = launches.at(-1)
   return {
-    launches,
+    launches: launchesOfPlan.filter((launch) => launch.leaf === leafId),
     runs: readRuns(leafFolder),
     beforeCaptures: readBeforeCaptures(leafFolder),
     findings: {
@@ -40,6 +38,22 @@ export function readLeafFacts(repoFolder, planFolder, leafId, launchesOfPlan) {
       review: readAcceptedFindings(leafFolder, "review"),
     },
     report: readAcceptedReport(leafFolder),
+  }
+}
+
+/**
+ * @param {string} repoFolder the main checkout or a worktree
+ * @param {string} planFolder
+ * @param {string} leafId
+ * @param {import("./launches.mjs").Launch[]} launchesOfPlan
+ * @returns {LeafFacts} the folder's facts, and what Git says of the branch of the leaf's
+ *   last launch
+ */
+export function readLeafFacts(repoFolder, planFolder, leafId, launchesOfPlan) {
+  const folderFacts = readLeafFolderFacts(planFolder, leafId, launchesOfPlan)
+  const lastLaunch = folderFacts.launches.at(-1)
+  return {
+    ...folderFacts,
     git: lastLaunch
       ? readLeafGitFacts(repoFolder, lastLaunch.branch, lastLaunch.base)
       : null,
