@@ -13,7 +13,8 @@ import { UNDECIDED } from "./stepOutcome.mjs"
 
 /**
  * Done when the last run passed on the branch's last commit; failed when it failed
- * there. Waiting, with `commitsSince`, when commits came after the last run.
+ * there. Waiting, with `commitsSince`, when commits came after the last run, and when
+ * every command of the run was skipped.
  * Facts: those of a command run, `head` (the commit it ran on) and `commitsSince`.
  * @type {import("./stepOutcome.mjs").StepRule}
  */
@@ -30,7 +31,11 @@ export function evaluateChecks({ runs, git }) {
     head: lastRun.head,
     commitsSince,
   }
-  if (lastRun.head !== git.head) return { state: "waiting", at: null, facts }
+  // A run whose every command was skipped checked nothing: a skipped command is not a pass.
+  const didNoCommandRun =
+    facts.commands.length === 0 && facts.skippedCommands.length > 0
+  if (lastRun.head !== git.head || didNoCommandRun)
+    return { state: "waiting", at: null, facts }
   return {
     state: facts.failedCommand === undefined ? "done" : "failed",
     at: lastRun.endedAt,

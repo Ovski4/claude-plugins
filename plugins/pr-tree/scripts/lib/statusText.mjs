@@ -27,7 +27,9 @@ const MARK_OF_STATE = {
 function describeCommandStep(facts, state) {
   if (state === "failed") return `failed: ${facts.failedCommand}`
   if (state === "waiting")
-    return `to run again: ${facts.commitsSince} commit(s) since the last run`
+    return facts.commitsSince
+      ? `to run again: ${facts.commitsSince} commit(s) since the last run`
+      : "no command ran: every one was skipped, which is not a pass"
   return `${facts.commands.length} command(s) passed in ${Math.round(facts.seconds)} s${
     facts.skippedCommands.length
       ? `, ${facts.skippedCommands.length} skipped`

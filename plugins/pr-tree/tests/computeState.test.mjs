@@ -405,6 +405,20 @@ test("checks that passed are stale once a commit came after them, and failed onl
     "pnpm exec tsc --noEmit",
   )
 
+  // A run that skipped every command checked nothing.
+  const everyCommandSkipped = computeLeafOfNc1435({
+    runs: [
+      NC_1435_SETUP_RUN,
+      { ...NC_1435_CHECKS_RUN, commands: [NC_1435_CHECKS_RUN.commands[1]] },
+    ],
+  })
+  assert.equal(stepOf(everyCommandSkipped, "checks").state, "waiting")
+  // A package with no check command at all has nothing to wait for.
+  const noCheckConfigured = computeLeafOfNc1435({
+    runs: [NC_1435_SETUP_RUN, { ...NC_1435_CHECKS_RUN, commands: [] }],
+  })
+  assert.equal(stepOf(noCheckConfigured, "checks").state, "done")
+
   // A failure on an older commit asks for a new run, it is not a failure of the leaf as it is.
   const failedBefore = computeLeafOfNc1435({
     runs: [

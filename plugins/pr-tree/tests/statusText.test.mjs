@@ -119,6 +119,19 @@ test("a leaf at work says what runs, what failed, what is stale and what the siz
     ],
   )
 
+  assert.equal(
+    describeLeaf(
+      computeLeaf({
+        runs: [
+          NC_1435_SETUP_RUN,
+          { ...NC_1435_CHECKS_RUN, commands: [NC_1435_CHECKS_RUN.commands[1]] },
+        ],
+      }),
+      STEP_LABELS,
+    )[4],
+    "  [ ] 4. Tests and lint (checks): waiting, observed by command; no command ran: every one was skipped, which is not a pass",
+  )
+
   const running = describeLeaf(
     computeLeafOfNc1435({
       report: null,
