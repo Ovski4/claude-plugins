@@ -20,6 +20,14 @@ export class CommandFailure extends Error {
 }
 
 /**
+ * A list of problems written as one line per rule: `isWrong && "what is wrong"`.
+ * @param {(string | false | null | undefined)[]} problemsOrNot
+ * @returns {string[]} the rules that are broken
+ */
+export const keepProblems = (problemsOrNot) =>
+  problemsOrNot.filter((problem) => typeof problem === "string")
+
+/**
  * Stops the command when something is wrong, with every reason on its own line.
  * @param {string} heading what could not be done: "findings.json is refused"
  * @param {string[]} problems

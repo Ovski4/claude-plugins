@@ -7,6 +7,7 @@ import {
   CommandFailure,
   EXIT_CODE_NOT_USABLE,
   failOnProblems,
+  keepProblems,
 } from "./commandFailure.mjs"
 import { readLeafGitFacts, readWorktreeState, tryGit } from "./gitFacts.mjs"
 import { readLaunches } from "./launches.mjs"
@@ -63,11 +64,11 @@ function findCurrentLeaf(mainCheckout, currentFolder) {
     const plan = readPlan(planFolder)
     const leaf = plan.leaves.find((each) => each.id === launch.leaf)
     const git = readLeafGitFacts(currentFolder, launch.branch, launch.base)
-    const problems = [
+    const problems = keepProblems([
       !plan.approval && `the plan of ${story} is not approved`,
       !leaf && `the plan of ${story} has no leaf "${launch.leaf}"`,
       !git && `the base the branch was launched from is gone: ${launch.base}`,
-    ].filter((problem) => typeof problem === "string")
+    ])
     failOnProblems(
       `The branch ${worktree.branch} cannot be worked on`,
       problems,

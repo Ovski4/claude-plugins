@@ -9,6 +9,7 @@ import {
   CommandFailure,
   EXIT_CODE_NOT_USABLE,
   failOnProblems,
+  keepProblems,
 } from "./commandFailure.mjs"
 import { listUnknownPlaceholders } from "./commandPlaceholders.mjs"
 import { readCheckedJsonFile } from "./jsonFiles.mjs"
@@ -198,21 +199,21 @@ function applyDefaults(fileContent) {
 function listProblemsBetweenFields(settings, isFolderOfRepo) {
   const portNames = Object.keys(settings.agentSlots.ports)
   return [
-    ...(settings.lineCap.target > settings.lineCap.limit
-      ? ['"lineCap.target" must not be over "lineCap.limit"']
-      : []),
-    ...(settings.defaultTool !== null &&
-    !Object.hasOwn(settings.tools, settings.defaultTool)
-      ? [`"defaultTool" must be a key of "tools": ${settings.defaultTool}`]
-      : []),
+    ...keepProblems([
+      settings.lineCap.target > settings.lineCap.limit &&
+        '"lineCap.target" must not be over "lineCap.limit"',
+      settings.defaultTool !== null &&
+        !Object.hasOwn(settings.tools, settings.defaultTool) &&
+        `"defaultTool" must be a key of "tools": ${settings.defaultTool}`,
+      ...Object.entries(settings.packages).map(
+        ([packageName, packageSettings]) =>
+          !isFolderOfRepo(packageSettings.path) &&
+          `"packages.${packageName}.path" is not a folder of the repo: ${packageSettings.path}`,
+      ),
+    ]),
     ...Object.entries(settings.packages).flatMap(
-      ([packageName, packageSettings]) => [
-        ...(isFolderOfRepo(packageSettings.path)
-          ? []
-          : [
-              `"packages.${packageName}.path" is not a folder of the repo: ${packageSettings.path}`,
-            ]),
-        ...COMMAND_STEPS.flatMap((commandsField) =>
+      ([packageName, packageSettings]) =>
+        COMMAND_STEPS.flatMap((commandsField) =>
           packageSettings[commandsField].flatMap((command, commandIndex) =>
             listUnknownPlaceholders(command, portNames).map(
               (placeholder) =>
@@ -220,7 +221,6 @@ function listProblemsBetweenFields(settings, isFolderOfRepo) {
             ),
           ),
         ),
-      ],
     ),
   ]
 }

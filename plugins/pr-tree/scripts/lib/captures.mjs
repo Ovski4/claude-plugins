@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
+import { keepProblems } from "./commandFailure.mjs"
 
 /**
  * @typedef {object} BeforeCaptures the content of captures/before/captures.json
@@ -71,18 +72,13 @@ export function listImagesToCapture(filesOrFolders) {
 export const listReasonsTooLateForBeforeCaptures = (
   commitCount,
   hasUncommittedEdit,
-) => [
-  ...(commitCount
-    ? [
-        `the leaf already has ${commitCount} commit(s): "before" means before editing any file`,
-      ]
-    : []),
-  ...(hasUncommittedEdit
-    ? [
-        'a tracked file is already modified: "before" means before editing any file',
-      ]
-    : []),
-]
+) =>
+  keepProblems([
+    commitCount > 0 &&
+      `the leaf already has ${commitCount} commit(s): "before" means before editing any file`,
+    hasUncommittedEdit &&
+      'a tracked file is already modified: "before" means before editing any file',
+  ])
 
 /**
  * Copies the images into the leaf's folder, in place of any earlier "before" captures.
