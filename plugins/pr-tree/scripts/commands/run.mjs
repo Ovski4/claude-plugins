@@ -3,7 +3,7 @@
 // and records the run. The agent passes no command of its own.
 import { CommandFailure, EXIT_CODE_NOT_USABLE } from "../lib/commandFailure.mjs"
 import { buildPlaceholderValues } from "../lib/commandPlaceholders.mjs"
-import { listTrackedFiles } from "../lib/gitFacts.mjs"
+import { hasModifiedTrackedFiles, listTrackedFiles } from "../lib/gitFacts.mjs"
 import {
   appendRun,
   COMMAND_STEPS,
@@ -29,6 +29,11 @@ export const runCommand = {
     if (!packageSettings)
       throw new CommandFailure(
         `The leaf ${leaf.id} is of the package "${leaf.package}", which the settings do not declare. Packages: ${Object.keys(settings.packages).join(", ") || "none"}.`,
+        EXIT_CODE_NOT_USABLE,
+      )
+    if (step === "checks" && hasModifiedTrackedFiles(worktree.root))
+      throw new CommandFailure(
+        "A tracked file holds an edit that is not committed. The checks are recorded for the commit the worktree is on, so they must run on what that commit holds: commit the edit or discard it, then run pr-tree run checks again.",
         EXIT_CODE_NOT_USABLE,
       )
     const run = runConfiguredCommands({

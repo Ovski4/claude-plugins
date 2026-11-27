@@ -113,6 +113,16 @@ test("run checks fills the placeholders, skips a command whose files are none, a
     `services/frontend/src/dayTimeline.test.tsx ${repo.root} frontend 1 6009\n`,
   )
 
+  // An edit that is not committed is not what the recorded commit holds.
+  repo.write(path.join(source, "dayTimeline.tsx"), "export const hours = 6\n")
+  assert.deepEqual(repo.runPrTree(worktree, "run", "checks"), {
+    exitCode: 2,
+    output: "",
+    errorOutput:
+      "A tracked file holds an edit that is not committed. The checks are recorded for the commit the worktree is on, so they must run on what that commit holds: commit the edit or discard it, then run pr-tree run checks again.\n",
+  })
+  repo.git(worktree, "checkout", "--quiet", ".")
+
   repo.write(path.join(source, "broken.ts"), "oops\n")
   const head = repo.commitAll(worktree, "feat(frontend): break it | NC-1520")
   assert.deepEqual(repo.runPrTree(worktree, "run", "checks"), {
