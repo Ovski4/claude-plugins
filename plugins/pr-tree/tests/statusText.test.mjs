@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { computeLeafState, computeState } from "../scripts/lib/computeState.mjs"
-import { listStepsGateWaitsFor } from "../scripts/lib/gate.mjs"
+import { listWhatGateWaitsFor } from "../scripts/lib/gate.mjs"
 import { parseSettings } from "../scripts/lib/settings.mjs"
 import { describeLeaf, describeState } from "../scripts/lib/statusText.mjs"
 import { listEnglishStepLabels } from "../scripts/lib/stepCatalog.mjs"
@@ -163,10 +163,16 @@ test("a leaf at work says what runs, what failed, what is stale and what the siz
   )
 })
 
-test("the gate waits for every step before the PR that is not done, and says what to do for each", () => {
-  assert.deepEqual(listStepsGateWaitsFor(computeLeaf({}), STEP_LABELS), [])
+test("the gate waits for every step before the PR that is not done and for an uncommitted edit, and says what to do for each", () => {
   assert.deepEqual(
-    listStepsGateWaitsFor(
+    listWhatGateWaitsFor(computeLeaf({}), STEP_LABELS, false),
+    [],
+  )
+  assert.deepEqual(listWhatGateWaitsFor(computeLeaf({}), STEP_LABELS, true), [
+    "A tracked file holds an edit that is not committed: the PR would not hold it. Commit it or discard it, then run pr-tree run checks again.",
+  ])
+  assert.deepEqual(
+    listWhatGateWaitsFor(
       computeLeaf(
         {
           report: null,
@@ -176,6 +182,7 @@ test("the gate waits for every step before the PR that is not done, and says wha
         buildLeaf(),
       ),
       STEP_LABELS,
+      false,
     ),
     [
       "[>] 1. Worktree setup (setup): running, observed by command. To do: run pr-tree run setup.",

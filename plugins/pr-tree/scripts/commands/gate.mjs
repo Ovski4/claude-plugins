@@ -6,7 +6,7 @@ import {
   failOnProblems,
 } from "../lib/commandFailure.mjs"
 import { computeLeafState } from "../lib/computeState.mjs"
-import { listStepsGateWaitsFor } from "../lib/gate.mjs"
+import { listWhatGateWaitsFor } from "../lib/gate.mjs"
 import { hasModifiedTrackedFiles } from "../lib/gitFacts.mjs"
 import { readLeafFolderFacts } from "../lib/leafFacts.mjs"
 import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
@@ -27,17 +27,11 @@ export const gateCommand = {
     )
     failOnProblems(
       `The gate is closed for the leaf ${leaf.id}: do not open the PR`,
-      [
-        ...listStepsGateWaitsFor(
-          leafState,
-          listEnglishStepLabels(settings.steps),
-        ),
-        ...(hasModifiedTrackedFiles(worktree.root)
-          ? [
-              "A tracked file holds an edit that is not committed: the PR would not hold it. Commit it or discard it, then run pr-tree run checks again.",
-            ]
-          : []),
-      ],
+      listWhatGateWaitsFor(
+        leafState,
+        listEnglishStepLabels(settings.steps),
+        hasModifiedTrackedFiles(worktree.root),
+      ),
       EXIT_CODE_RULE_BROKEN,
     )
     print(

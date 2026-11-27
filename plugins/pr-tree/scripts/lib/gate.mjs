@@ -2,6 +2,7 @@
 // The gate an agent passes right before it opens its PR: every step before the PR must
 // be done for the commit the branch is on. It is what makes a skipped step visible to
 // the agent itself.
+import { keepProblems } from "./commandFailure.mjs"
 import { describeStep } from "./statusText.mjs"
 
 /**
@@ -21,16 +22,19 @@ const WAY_TO_GET_STEP_DONE = {
 /**
  * @param {import("./computeState.mjs").LeafState} leaf
  * @param {Record<string, string>} stepLabels per step id
+ * @param {boolean} hasUncommittedEdit whether a tracked file of the worktree is modified
  * @returns {string[]} one entry per step of the leaf that comes before the PR and is not
- *   done; [] when the gate is open
+ *   done, and one for an edit the PR would not hold; [] when the gate is open
  */
-export const listStepsGateWaitsFor = (leaf, stepLabels) =>
-  leaf.steps.flatMap((step, stepIndex) =>
-    Object.hasOwn(WAY_TO_GET_STEP_DONE, step.id) &&
-    step.state !== "done" &&
-    step.state !== "not-applicable"
-      ? [
-          `${describeStep(step, stepIndex + 1, stepLabels[step.id])}. To do: ${WAY_TO_GET_STEP_DONE[step.id]}.`,
-        ]
-      : [],
-  )
+export const listWhatGateWaitsFor = (leaf, stepLabels, hasUncommittedEdit) =>
+  keepProblems([
+    ...leaf.steps.map(
+      (step, stepIndex) =>
+        Object.hasOwn(WAY_TO_GET_STEP_DONE, step.id) &&
+        step.state !== "done" &&
+        step.state !== "not-applicable" &&
+        `${describeStep(step, stepIndex + 1, stepLabels[step.id])}. To do: ${WAY_TO_GET_STEP_DONE[step.id]}.`,
+    ),
+    hasUncommittedEdit &&
+      "A tracked file holds an edit that is not committed: the PR would not hold it. Commit it or discard it, then run pr-tree run checks again.",
+  ])
