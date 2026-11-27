@@ -52,8 +52,8 @@ import {
  * @property {string[]} filesTouched every file of its diff
  * @property {string} [overTarget] why no cut was evident, when the size is between the
  *   target and the limit
- * @property {number} [movedLines] the lines only moved, as the agent counts them: Git
- *   shows them as added
+ * @property {number} [movedLines] the lines only moved, as the agent declared them
+ *   before the gate: Git shows them as added
  * @property {{ choice: string, taken: string, why: string }[]} unsettledChoices what the
  *   brief did not settle and the agent decided
  * @property {string[]} briefProblems what the brief got wrong or what slowed the agent down
@@ -120,6 +120,8 @@ const PULL_REQUEST_URL = /^https:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/pull\/\d+$/
  * @property {import("./plan.mjs").Leaf} leaf
  * @property {import("./gitFacts.mjs").ChangedFile[]} changedFiles the leaf's diff
  * @property {number} lineCount the leaf's size
+ * @property {number} declaredMovedLines the lines the agent declared as only moved
+ *   before the gate; 0 when it declared none
  * @property {Partial<Record<import("./findings.mjs").FindingsStep, import("./findings.mjs").FindingsFile | null>>} acceptedFindings
  *   per findings step of the leaf, the accepted file or null; a step the repo turned
  *   off is absent
@@ -132,7 +134,7 @@ const PULL_REQUEST_URL = /^https:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/pull\/\d+$/
  */
 function listProblemsAgainstFacts(
   report,
-  { leaf, changedFiles, lineCount, acceptedFindings },
+  { leaf, changedFiles, lineCount, declaredMovedLines, acceptedFindings },
 ) {
   const changedPaths = changedFiles.map((changedFile) => changedFile.path)
   const ownedPaths = leaf.owns.map((owned) => owned.path)
@@ -144,9 +146,8 @@ function listProblemsAgainstFacts(
     ...keepProblems([
       !PULL_REQUEST_URL.test(report.prUrl) &&
         '"prUrl" must be the URL of the leaf\'s pull request',
-      report.movedLines !== undefined &&
-        report.movedLines > report.diffLines &&
-        `"movedLines" is ${report.movedLines}, more than the ${report.diffLines} lines of "diffLines": moved lines are some of the leaf's lines`,
+      (report.movedLines ?? 0) !== declaredMovedLines &&
+        `"movedLines" is ${report.movedLines ?? "absent"}, and ${declaredMovedLines} line(s) were declared as only moved before the gate (pr-tree lines --moved <n>)`,
       report.diffLines !== lineCount &&
         `"diffLines" is ${report.diffLines}, and the leaf's diff counts ${lineCount} added or modified lines (pr-tree lines)`,
     ]),

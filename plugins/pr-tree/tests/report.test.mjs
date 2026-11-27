@@ -16,6 +16,7 @@ const buildReportCheckFactsOfNc1435 = () => ({
   leaf: buildLeaf({ id: "3", kind: "logic", owns: [...NC_1435_OWNED_FILES] }),
   changedFiles: NC_1435_GIT_FACTS.changedFiles,
   lineCount: 176,
+  declaredMovedLines: 0,
   acceptedFindings: {
     simplify: buildSimplifyFindingsOfNc1435(),
     review: buildReviewFindingsOfNc1435(),
@@ -95,7 +96,7 @@ test("what a script can compute is compared with what the report says", () => {
     ),
     [
       '"prUrl" must be the URL of the leaf\'s pull request',
-      '"movedLines" is 171, more than the 170 lines of "diffLines": moved lines are some of the leaf\'s lines',
+      '"movedLines" is 171, and 0 line(s) were declared as only moved before the gate (pr-tree lines --moved <n>)',
       '"diffLines" is 170, and the leaf\'s diff counts 176 added or modified lines (pr-tree lines)',
       '"findings.simplify" says 2 kept and 1 skipped, and the accepted findings file holds 2 kept and 2 skipped',
       '"findings.review" says 3 kept and 2 skipped, and the accepted findings file holds 2 kept and 2 skipped',
@@ -112,7 +113,7 @@ test("what a script can compute is compared with what the report says", () => {
   )
 })
 
-test("the report waits for the findings files, and names the existing files it touched outside the plan", () => {
+test("the report waits for the findings files, names the existing files it touched outside the plan, and gives the moved lines the agent declared", () => {
   const report = buildReportOfNc1435()
   assert.deepEqual(
     listProblems(report, {
@@ -135,6 +136,7 @@ test("the report waits for the findings files, and names the existing files it t
         movedLines: 60,
       },
       {
+        declaredMovedLines: 60,
         changedFiles: [
           ...NC_1435_GIT_FACTS.changedFiles,
           { path: sharedFile, change: "modified", addedLines: 0 },
@@ -143,4 +145,8 @@ test("the report waits for the findings files, and names the existing files it t
     ),
     [],
   )
+  // Lines declared as moved before the gate, and left out of the report.
+  assert.deepEqual(listProblems(report, { declaredMovedLines: 60 }), [
+    '"movedLines" is absent, and 60 line(s) were declared as only moved before the gate (pr-tree lines --moved <n>)',
+  ])
 })

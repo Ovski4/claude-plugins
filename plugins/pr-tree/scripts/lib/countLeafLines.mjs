@@ -62,8 +62,8 @@ export function findSizeZone(lineCount, { lineTarget, lineLimit }) {
 /**
  * @typedef {object} LeafSize
  * @property {number} lines the lines the leaf's diff adds or modifies
- * @property {number} movedLines those of them the agent declares, in its report, as only
- *   moved: Git shows a moved line as an added one. Attested, not observed.
+ * @property {number} movedLines those of them the agent declared as only moved
+ *   (movedLines.mjs). Attested, not observed.
  * @property {SizeZone} zone where the size stands once the moved lines are taken off
  */
 

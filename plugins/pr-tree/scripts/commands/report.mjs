@@ -12,6 +12,7 @@ import {
 import { countLeafLines } from "../lib/countLeafLines.mjs"
 import { FINDINGS_STEPS, readAcceptedFindings } from "../lib/findings.mjs"
 import { readFileToRegister } from "../lib/jsonFiles.mjs"
+import { readDeclaredMovedLines } from "../lib/movedLines.mjs"
 import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
 import { acceptReport, checkReportText } from "../lib/report.mjs"
 import { listStepIdsOfLeaf } from "../lib/stepCatalog.mjs"
@@ -29,6 +30,7 @@ export const reportCommand = {
       changedFiles: git.changedFiles,
       lineCount: countLeafLines(git.changedFiles, settings.lineCap.excluded)
         .count,
+      declaredMovedLines: readDeclaredMovedLines(leafFolder),
       acceptedFindings: Object.fromEntries(
         FINDINGS_STEPS.filter((step) => stepIds.includes(step)).map((step) => [
           step,

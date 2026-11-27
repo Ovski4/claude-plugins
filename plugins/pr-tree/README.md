@@ -47,17 +47,17 @@ Exit codes: `0` done; `1` unexpected error; `2` not usable or not allowed now; `
 breaks a rule; `4` a setup or check command of the settings failed. Codes 2 and 3 list
 every reason.
 
-| Command                              | Run by | Does                                                                                            |
-| ------------------------------------ | ------ | ----------------------------------------------------------------------------------------------- |
-| `settings check`                     | anyone | lists every problem of the settings and of the developer's preferences                          |
-| `run <setup\|checks>`                | agent  | runs the commands the settings give for the leaf's package, and records the run with its commit |
-| `capture before <folder or image>…`  | agent  | copies the "before" captures of a `ui` leaf; refused once the leaf changed a file               |
-| `lines`                              | agent  | prints the leaf's size against the plan's target and limit                                      |
-| `step <id> start`                    | agent  | marks the start of a step whose proof is a file, so that it shows as running                    |
-| `findings <simplify\|review> <file>` | agent  | checks a findings file and keeps it as the step's proof                                         |
-| `gate`                               | agent  | exits with 0 only when every step before the PR is done for the current commit                  |
-| `report <file>`                      | agent  | checks the final report against the diff and the findings, and keeps it                         |
-| `status <story> [--json]`            | anyone | prints each leaf with its checklist; `--json` prints the computed state                         |
+| Command                              | Run by | Does                                                                                                                                        |
+| ------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings check`                     | anyone | lists every problem of the settings and of the developer's preferences                                                                      |
+| `run <setup\|checks>`                | agent  | runs the commands the settings give for the leaf's package, and records the run with its commit                                             |
+| `capture before <folder or image>…`  | agent  | copies the "before" captures of a `ui` leaf; refused once the leaf changed a file                                                           |
+| `lines [--moved <n>]`                | agent  | prints the leaf's size against the plan's target and limit; `--moved` declares the lines the agent only moved, which are taken off the size |
+| `step <id> start`                    | agent  | marks the start of a step whose proof is a file, so that it shows as running                                                                |
+| `findings <simplify\|review> <file>` | agent  | checks a findings file and keeps it as the step's proof                                                                                     |
+| `gate`                               | agent  | exits with 0 only when every step before the PR is done for the current commit                                                              |
+| `report <file>`                      | agent  | checks the final report against the diff and the findings, and keeps it                                                                     |
+| `status <story> [--json]`            | anyone | prints each leaf with its checklist; `--json` prints the computed state                                                                     |
 
 Agent commands take no story and no leaf: both come from the current branch, looked up in
 the launch register of each plan. A branch no launch recorded is refused.
@@ -123,6 +123,7 @@ Under `.pr-tree/local/plans/<story>/` of the main checkout:
 | `leaves/<leaf>/captures/before/`     | `capture before`                  | the images, and `captures.json` with their hash and commit        |
 | `leaves/<leaf>/findings-<step>.json` | `findings`, from the agent's file | the accepted findings (type `FindingsFile`)                       |
 | `leaves/<leaf>/report.json`          | `report`, from the agent's file   | the accepted report (type `Report`)                               |
+| `leaves/<leaf>/moved-lines.json`     | `lines --moved`                   | the lines the agent declared as only moved (attested)             |
 
 A launch line carries `base`, the ref the leaf's branch was created from: the leaf's diff
 and its size are measured from the merge base of the branch and that ref.
@@ -152,7 +153,8 @@ of its commits (a review run from the main checkout sees nothing of the leaf); e
 finding has its own commit on the branch, that the other findings step did not keep,
 looked up by its hash, then by its subject,
 which survives a branch brought up to date; a skipped finding has a reason. What `report`
-checks: its size equals the computed one, and its moved lines do not exceed it; its files are those of the diff; every existing
+checks: its size equals the computed one, and its moved lines are those declared with
+`lines --moved`; its files are those of the diff; every existing
 file changed outside what the plan gives the leaf is in `sharedFilesTouched`; its
 findings counts equal the accepted files'.
 

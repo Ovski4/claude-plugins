@@ -4,6 +4,7 @@
 import { readBeforeCaptures } from "./captures.mjs"
 import { readAcceptedFindings } from "./findings.mjs"
 import { readLeafGitFacts } from "./gitFacts.mjs"
+import { readDeclaredMovedLines } from "./movedLines.mjs"
 import { locateLeafFolder } from "./plan.mjs"
 import { readAcceptedReport } from "./report.mjs"
 import { readRuns } from "./runs.mjs"
@@ -16,6 +17,8 @@ import { readRuns } from "./runs.mjs"
  * @property {import("./captures.mjs").BeforeCaptures | null} beforeCaptures
  * @property {Record<import("./findings.mjs").FindingsStep, import("./findings.mjs").AcceptedFindings | null>} findings
  * @property {ReturnType<typeof readAcceptedReport>} report
+ * @property {number} declaredMovedLines the lines the agent declared as only moved; 0
+ *   when it declared none
  * @property {import("./gitFacts.mjs").LeafGitFacts | null} git null for a leaf that was
  *   never launched, or whose branch or base is gone
  */
@@ -38,6 +41,7 @@ export function readLeafFolderFacts(planFolder, leafId, launchesOfPlan) {
       review: readAcceptedFindings(leafFolder, "review"),
     },
     report: readAcceptedReport(leafFolder),
+    declaredMovedLines: readDeclaredMovedLines(leafFolder),
   }
 }
 

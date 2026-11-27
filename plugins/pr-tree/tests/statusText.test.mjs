@@ -16,7 +16,6 @@ import {
 } from "./support/leafFactsFixtures.mjs"
 import { buildLeaf, buildPlan } from "./support/planFixtures.mjs"
 import {
-  buildReportOfNc1435,
   NC_1435_COMMITS,
   NC_1435_GIT_FACTS,
 } from "./support/sessionFixtures.mjs"
@@ -91,10 +90,7 @@ Leaf 4.2: Compact day timeline (ui, NC-1520, lane Week view); about 220 lines ex
 test("a leaf at work says what runs, what failed, what is stale and what the size leaves out", () => {
   const atWork = computeLeaf(
     {
-      report: {
-        report: { ...buildReportOfNc1435(), movedLines: 60 },
-        acceptedAt: "2026-11-27T08:30:00.000Z",
-      },
+      declaredMovedLines: 60,
       runs: [
         NC_1435_SETUP_RUN,
         { ...NC_1435_CHECKS_RUN, head: NC_1435_COMMITS[2].sha },

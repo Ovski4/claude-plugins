@@ -24,6 +24,7 @@ const EXIT_CODE_UNEXPECTED_ERROR = 1
  * @property {(text: string) => void} print writes on the standard output, for the model
  *   or the person who ran the command: what it did, then what to do next
  * @property {string[]} flags the "--name" words of the command line, without the dashes
+ * @property {Record<string, string>} options the "--name value" pairs of the command line
  */
 /**
  * @typedef {object} Command
@@ -34,6 +35,7 @@ const EXIT_CODE_UNEXPECTED_ERROR = 1
  * @property {(readonly string[] | null)[]} [argumentChoices] per argument, the words it
  *   accepts; null for an argument that is free
  * @property {string[]} [flags] the flags it accepts: ["json"]
+ * @property {string[]} [options] the names it accepts followed by a value: ["moved"]
  * @property {(commandArguments: string[], context: CommandContext) => void | Promise<void>} run
  */
 
@@ -52,15 +54,11 @@ const COMMANDS = {
 
 /**
  * @param {string[]} words the command line after "pr-tree"
- * @returns {{ command: Command, commandArguments: string[], flags: string[] }}
+ * @returns {{ command: Command, commandArguments: string[], flags: string[], options: Record<string, string> }}
  */
 function findCommand(words) {
-  const flags = words
-    .filter((word) => word.startsWith("--"))
-    .map((word) => word.slice(2))
-  const plainWords = words.filter((word) => !word.startsWith("--"))
   const commandName = Object.keys(COMMANDS).find((name) =>
-    `${plainWords.join(" ")} `.startsWith(`${name} `),
+    `${words.join(" ")} `.startsWith(`${name} `),
   )
   if (!commandName)
     throw new CommandFailure(
@@ -71,7 +69,24 @@ function findCommand(words) {
       EXIT_CODE_NOT_USABLE,
     )
   const command = COMMANDS[commandName]
-  const commandArguments = plainWords.slice(commandName.split(" ").length)
+  const wordsAfterName = words.slice(commandName.split(" ").length)
+  /** @type {string[]} */
+  const commandArguments = []
+  /** @type {string[]} */
+  const flags = []
+  /** @type {Record<string, string>} */
+  const options = {}
+  for (let index = 0; index < wordsAfterName.length; index += 1) {
+    const word = wordsAfterName[index]
+    const name = word.slice(2)
+    if (!word.startsWith("--")) commandArguments.push(word)
+    else if (
+      command.options?.includes(name) &&
+      index + 1 < wordsAfterName.length
+    )
+      options[name] = wordsAfterName[(index += 1)]
+    else flags.push(name)
+  }
   const hasRightArgumentCount = command.takesSeveralLastArguments
     ? commandArguments.length >= command.argumentCount
     : commandArguments.length === command.argumentCount
@@ -82,18 +97,18 @@ function findCommand(words) {
   )
   if (!hasRightArgumentCount || !hasRightWords || unknownFlag !== undefined)
     throw new CommandFailure(`Usage: ${command.usage}`, EXIT_CODE_NOT_USABLE)
-  return { command, commandArguments, flags }
+  return { command, commandArguments, flags, options }
 }
 
 /**
  * @param {string[]} words the command line after "pr-tree"
- * @param {Omit<CommandContext, "flags"> & { printError: (text: string) => void }} context
+ * @param {Omit<CommandContext, "flags" | "options"> & { printError: (text: string) => void }} context
  * @returns {Promise<number>} the exit code
  */
 export async function runCli(words, { printError, ...context }) {
   try {
-    const { command, commandArguments, flags } = findCommand(words)
-    await command.run(commandArguments, { ...context, flags })
+    const { command, commandArguments, flags, options } = findCommand(words)
+    await command.run(commandArguments, { ...context, flags, options })
     return EXIT_CODE_DONE
   } catch (error) {
     if (error instanceof CommandFailure) {

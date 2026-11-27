@@ -14,7 +14,6 @@ import {
 } from "./support/leafFactsFixtures.mjs"
 import { buildLeaf, buildPlan } from "./support/planFixtures.mjs"
 import {
-  buildReportOfNc1435,
   NC_1435_COMMITS,
   NC_1435_GIT_FACTS,
   NC_1435_MERGE_BASE,
@@ -439,7 +438,7 @@ test("checks that passed are stale once a commit came after them, and failed onl
   assert.equal(stepOf(failedBefore, "checks").state, "waiting")
 })
 
-test("a leaf over the line limit fails its code step, unless the lines over it were only moved", () => {
+test("a leaf over the line limit fails its code step, unless the agent declared the lines over it as only moved", () => {
   const bigDiff = {
     ...NC_1435_GIT_FACTS,
     changedFiles: [
@@ -469,10 +468,7 @@ test("a leaf over the line limit fails its code step, unless the lines over it w
 
   const withMovedLines = computeLeafOfNc1435({
     git: bigDiff,
-    report: {
-      report: { ...buildReportOfNc1435(), movedLines: 60 },
-      acceptedAt: "2026-11-27T08:30:00.000Z",
-    },
+    declaredMovedLines: 60,
   })
   assert.equal(stepOf(withMovedLines, "code").state, "done")
   assert.deepEqual(

@@ -85,7 +85,7 @@ export function computeLeafState(leaf, leafFacts, planSettings, settings) {
   const size = leafFacts.git
     ? measureLeaf(
         leafFacts.git.changedFiles,
-        leafFacts.report?.report.movedLines ?? 0,
+        leafFacts.declaredMovedLines,
         excludedGlobs,
         planSettings,
       )
