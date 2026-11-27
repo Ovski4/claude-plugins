@@ -2,11 +2,7 @@
 // Step "checks": the commands the settings give for the leaf's package (tests, type
 // check, lint), run by `pr-tree run checks`. They must pass on the branch's last commit:
 // the commits a review adds after a first pass make it stale.
-import {
-  describeCommandRun,
-  findFailedCommand,
-  findLastCommandRun,
-} from "../runs.mjs"
+import { describeCommandRun, findLastCommandRun } from "../runs.mjs"
 import { UNDECIDED } from "./stepOutcome.mjs"
 
 /**
@@ -30,7 +26,7 @@ export function evaluateChecks({ runs, git }) {
   }
   if (lastRun.head !== git.head) return { state: "waiting", at: null, facts }
   return {
-    state: findFailedCommand(lastRun) ? "failed" : "done",
+    state: facts.failedCommand === undefined ? "done" : "failed",
     at: lastRun.endedAt,
     facts,
   }

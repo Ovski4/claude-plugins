@@ -1,11 +1,7 @@
 // @ts-check
 // Step "setup": the worktree is prepared by the commands the settings give for the
 // leaf's package, run by `pr-tree run setup`.
-import {
-  describeCommandRun,
-  findFailedCommand,
-  findLastCommandRun,
-} from "../runs.mjs"
+import { describeCommandRun, findLastCommandRun } from "../runs.mjs"
 import { UNDECIDED } from "./stepOutcome.mjs"
 
 /**
@@ -17,9 +13,10 @@ import { UNDECIDED } from "./stepOutcome.mjs"
 export function evaluateSetup({ runs }) {
   const lastRun = findLastCommandRun(runs, "setup")
   if (!lastRun) return UNDECIDED
+  const facts = describeCommandRun(lastRun)
   return {
-    state: findFailedCommand(lastRun) ? "failed" : "done",
+    state: facts.failedCommand === undefined ? "done" : "failed",
     at: lastRun.endedAt,
-    facts: describeCommandRun(lastRun),
+    facts,
   }
 }

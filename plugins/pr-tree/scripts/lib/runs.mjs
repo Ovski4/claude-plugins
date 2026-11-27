@@ -173,22 +173,25 @@ export const hasStartMarker = (runs, stepId) =>
   runs.some((run) => run.kind === "marker" && run.step === stepId)
 
 /**
- * What a command run shows of itself, whatever its step.
+ * What a command run shows of itself, whatever its step: the commands that ran, those
+ * that were skipped, the time they took, and the one that failed when one did.
  * @param {CommandRun} run
+ * @returns {{ commands: string[], skippedCommands: string[], seconds: number, failedCommand?: string }}
  */
-export const describeCommandRun = (run) => ({
-  commands: run.commands
-    .filter((commandRun) => !commandRun.skipped)
-    .map((commandRun) => commandRun.command),
-  skippedCommands: run.commands
-    .filter((commandRun) => commandRun.skipped)
-    .map((commandRun) => commandRun.command),
-  seconds: run.commands.reduce(
-    (sum, commandRun) => sum + commandRun.seconds,
-    0,
-  ),
-  ...(findFailedCommand(run) && {
-    failedCommand: /** @type {RunOfOneCommand} */ (findFailedCommand(run))
-      .command,
-  }),
-})
+export function describeCommandRun(run) {
+  const failedCommand = findFailedCommand(run)
+  return {
+    commands: run.commands
+      .filter((commandRun) => !commandRun.skipped)
+      .map((commandRun) => commandRun.command),
+    skippedCommands: run.commands
+      .filter((commandRun) => commandRun.skipped)
+      .map((commandRun) => commandRun.command),
+    seconds: run.commands.reduce(
+      (sum, commandRun) => sum + commandRun.seconds,
+      0,
+    ),
+    ...(failedCommand && { failedCommand: failedCommand.command }),
+  }
+}
+/** @typedef {ReturnType<typeof describeCommandRun>} CommandRunFacts */
