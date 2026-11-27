@@ -23,9 +23,11 @@ export const linesCommand = {
       [
         `Leaf ${leaf.id} (${launch.branch}): ${count} added or modified lines since ${launch.base}, in ${git.commits.length} commit(s).`,
         `Target ${plan.settings.lineTarget}, limit ${plan.settings.lineLimit}: ${ADVICE_OF_SIZE_ZONE[findSizeZone(count, plan.settings)]}`,
-        excluded.length
-          ? `Left out of the count: ${excluded.join(", ")} (${excludedPaths.join(", ") || "no changed file matches"}). Deleted lines and binary files do not count; uncommitted changes are not counted yet.`
-          : "No file is left out of the count. Deleted lines and binary files do not count; uncommitted changes are not counted yet.",
+        `${
+          excluded.length
+            ? `Left out of the count: ${excluded.join(", ")} (${excludedPaths.join(", ") || "no changed file matches"}).`
+            : "No file is left out of the count."
+        } Deleted lines and binary files do not count; uncommitted changes are not counted yet.`,
       ].join("\n"),
     )
   },
