@@ -2,6 +2,10 @@
 // What the scripts ask Git: the only module that runs it.
 import { execFileSync } from "node:child_process"
 
+// Node stops a command that prints more than 1 MB by default, which the list of the
+// tracked files of a large monorepo passes.
+const LARGEST_GIT_OUTPUT_BYTES = 512 * 1024 * 1024
+
 /**
  * @param {string} folder where Git runs: the main checkout or a worktree
  * @param {string[]} gitArguments
@@ -12,6 +16,7 @@ function runGit(folder, ...gitArguments) {
     cwd: folder,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: LARGEST_GIT_OUTPUT_BYTES,
   }).replace(/\n$/, "")
 }
 
