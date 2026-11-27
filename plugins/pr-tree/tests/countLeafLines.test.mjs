@@ -59,6 +59,21 @@ test("a leaf's size is its added lines, without the excluded files and the binar
       ],
     },
   )
+  // "**" at the end of a glob takes every depth of the folder.
+  assert.deepEqual(
+    countLeafLines(
+      [
+        { path: "generated/api.ts", change: "modified", addedLines: 10 },
+        { path: "generated/v2/types/api.ts", change: "added", addedLines: 20 },
+        { path: "src/generated.ts", change: "added", addedLines: 5 },
+      ],
+      ["generated/**"],
+    ),
+    {
+      count: 5,
+      excludedPaths: ["generated/api.ts", "generated/v2/types/api.ts"],
+    },
+  )
   assert.deepEqual(countLeafLines(changedFiles, []), {
     count: 1183,
     excludedPaths: [],

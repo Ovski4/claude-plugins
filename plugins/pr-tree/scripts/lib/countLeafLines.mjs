@@ -5,17 +5,20 @@
 
 /**
  * A glob of "lineCap.excluded" as a pattern on a whole path from the repo's root.
- * "**\/" is any number of folders, "*" anything but a slash, "?" one such character:
- * "**\/*.css" matches "a.css" and "src/ui/a.css"; "pnpm-lock.yaml" only the root's.
+ * "**\/" is any number of folders, "**" anything at any depth, "*" anything but a
+ * slash, "?" one such character: "**\/*.css" matches "a.css" and "src/ui/a.css",
+ * "generated/**" everything under that folder, "pnpm-lock.yaml" only the root's.
  * @param {string} glob
  */
 function buildGlobPattern(glob) {
   const pattern = glob
     .replaceAll(/[.+^${}()|[\]\\]/g, "\\$&")
     .replaceAll("**/", "\0")
+    .replaceAll("**", "\x01")
     .replaceAll("*", "[^/]*")
     .replaceAll("?", "[^/]")
     .replaceAll("\0", "(?:.*/)?")
+    .replaceAll("\x01", ".*")
   return new RegExp(`^${pattern}$`)
 }
 
