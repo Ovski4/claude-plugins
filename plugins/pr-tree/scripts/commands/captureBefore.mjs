@@ -15,7 +15,7 @@ import {
 } from "../lib/commandFailure.mjs"
 import { hasModifiedTrackedFiles } from "../lib/gitFacts.mjs"
 import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
-import { listStepsOfLeafKind } from "../lib/stepCatalog.mjs"
+import { listStepIdsOfLeaf } from "../lib/stepCatalog.mjs"
 
 /** @type {import("../cli.mjs").Command} */
 export const captureBeforeCommand = {
@@ -25,10 +25,7 @@ export const captureBeforeCommand = {
   run(filesOrFolders, { currentFolder, print }) {
     const { settings, leaf, leafFolder, worktree, git } =
       openCurrentLeaf(currentFolder)
-    const hasCapturesStep = listStepsOfLeafKind(leaf.kind, settings.steps).some(
-      (step) => step.id === "captures-before",
-    )
-    if (!hasCapturesStep)
+    if (!listStepIdsOfLeaf(leaf, settings).includes("captures-before"))
       throw new CommandFailure(
         `The leaf ${leaf.id} has no "before" captures to take: it is a ${leaf.kind} leaf, or the repo turned the step off.`,
         EXIT_CODE_NOT_USABLE,

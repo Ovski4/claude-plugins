@@ -16,7 +16,7 @@ import {
 } from "../lib/findings.mjs"
 import { readFileToRegister } from "../lib/jsonFiles.mjs"
 import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
-import { listStepsOfLeafKind } from "../lib/stepCatalog.mjs"
+import { listStepIdsOfLeaf } from "../lib/stepCatalog.mjs"
 
 /** @type {import("../cli.mjs").Command} */
 export const findingsCommand = {
@@ -28,11 +28,7 @@ export const findingsCommand = {
       stepArgument
     )
     const { settings, leaf, leafFolder, git } = openCurrentLeaf(currentFolder)
-    if (
-      !listStepsOfLeafKind(leaf.kind, settings.steps).some(
-        (each) => each.id === step,
-      )
-    )
+    if (!listStepIdsOfLeaf(leaf, settings).includes(step))
       throw new CommandFailure(
         `The repo turned the step ${step} off: the leaf ${leaf.id} has no findings to register for it.`,
         EXIT_CODE_NOT_USABLE,

@@ -14,7 +14,7 @@ import { FINDINGS_STEPS, readAcceptedFindings } from "../lib/findings.mjs"
 import { readFileToRegister } from "../lib/jsonFiles.mjs"
 import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
 import { acceptReport, checkReportText } from "../lib/report.mjs"
-import { listStepsOfLeafKind } from "../lib/stepCatalog.mjs"
+import { listStepIdsOfLeaf } from "../lib/stepCatalog.mjs"
 
 /** @type {import("../cli.mjs").Command} */
 export const reportCommand = {
@@ -22,9 +22,7 @@ export const reportCommand = {
   argumentCount: 1,
   run([file], { currentFolder, print }) {
     const { settings, leaf, leafFolder, git } = openCurrentLeaf(currentFolder)
-    const stepIds = listStepsOfLeafKind(leaf.kind, settings.steps).map(
-      (step) => step.id,
-    )
+    const stepIds = listStepIdsOfLeaf(leaf, settings)
     const fileText = readFileToRegister(path.resolve(currentFolder, file))
     const { problems, report } = checkReportText(fileText, {
       leaf,

@@ -235,6 +235,14 @@ export function listStepsOfLeafKind(leafKind, stepOverrides) {
 }
 
 /**
+ * The ids of the steps a leaf goes through in this repo, in order.
+ * @param {{ kind: LeafKind }} leaf
+ * @param {{ steps: StepOverrides }} settings
+ */
+export const listStepIdsOfLeaf = (leaf, settings) =>
+  listStepsOfLeafKind(leaf.kind, settings.steps).map((step) => step.id)
+
+/**
  * The name of every step in this repo, for a text written in English.
  * @param {StepOverrides} stepOverrides the "steps" field of the settings
  * @returns {Record<string, string>} per step id

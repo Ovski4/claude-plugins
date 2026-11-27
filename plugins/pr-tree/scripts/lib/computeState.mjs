@@ -6,7 +6,7 @@
 // each: the leaves grouped by target branch (the plan's rules); the steps read from
 // GitHub, the leaf's status word and the drift from the plan (the reading of GitHub);
 // the queues of the developer and of the orchestrator (the inbox and the questions).
-import { LEAF_STEPS, listStepsOfLeafKind } from "./stepCatalog.mjs"
+import { LEAF_STEPS, listStepIdsOfLeaf } from "./stepCatalog.mjs"
 import { evaluateCapturesBefore } from "./steps/capturesBefore.mjs"
 import { evaluateChecks } from "./steps/checks.mjs"
 import { evaluateCode, measureLeaf } from "./steps/code.mjs"
@@ -86,9 +86,7 @@ export function computeLeafState(leaf, leafFacts, planSettings, settings) {
     excludedGlobs: settings.lineCap.excluded,
     isLaunchLive,
   }
-  const applicableStepIds = listStepsOfLeafKind(leaf.kind, settings.steps).map(
-    (step) => step.id,
-  )
+  const applicableStepIds = listStepIdsOfLeaf(leaf, settings)
   let hasMetAgentStepNotDone = false
   const steps = LEAF_STEPS.map((step) => {
     const { id, proof, level } = step
