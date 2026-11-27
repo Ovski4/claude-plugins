@@ -8,7 +8,7 @@ import {
   registerBeforeCaptures,
 } from "../lib/captures.mjs"
 import { EXIT_CODE_NOT_USABLE, failOnProblems } from "../lib/commandFailure.mjs"
-import { openLeafOfCurrentBranch } from "./agentCommand.mjs"
+import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
 
 /** @type {import("../cli.mjs").Command} */
 export const captureBeforeCommand = {
@@ -16,8 +16,7 @@ export const captureBeforeCommand = {
   argumentCount: 1,
   takesSeveralLastArguments: true,
   run(filesOrFolders, { currentFolder, print }) {
-    const { leaf, leafFolder, worktree, git } =
-      openLeafOfCurrentBranch(currentFolder)
+    const { leaf, leafFolder, worktree, git } = openCurrentLeaf(currentFolder)
     const { images, problems } = listImagesToCapture(
       filesOrFolders.map((fileOrFolder) =>
         path.resolve(currentFolder, fileOrFolder),

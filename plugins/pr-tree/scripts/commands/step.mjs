@@ -4,7 +4,7 @@
 import { CommandFailure, EXIT_CODE_NOT_USABLE } from "../lib/commandFailure.mjs"
 import { appendRun } from "../lib/runs.mjs"
 import { listStepsOfLeafKind } from "../lib/stepCatalog.mjs"
-import { openLeafOfCurrentBranch } from "./agentCommand.mjs"
+import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
 
 /** @type {import("../cli.mjs").Command} */
 export const stepCommand = {
@@ -14,7 +14,7 @@ export const stepCommand = {
     if (mark !== "start")
       throw new CommandFailure(`Usage: ${this.usage}`, EXIT_CODE_NOT_USABLE)
     const { settings, leaf, leafFolder, worktree } =
-      openLeafOfCurrentBranch(currentFolder)
+      openCurrentLeaf(currentFolder)
     const stepIds = listStepsOfLeafKind(leaf.kind, settings.steps).map(
       (step) => step.id,
     )

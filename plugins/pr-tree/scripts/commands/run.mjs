@@ -13,7 +13,7 @@ import {
   findFailedCommand,
   runConfiguredCommands,
 } from "../lib/runs.mjs"
-import { openLeafOfCurrentBranch } from "./agentCommand.mjs"
+import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
 
 const COMMAND_STEPS = /** @type {const} */ (["setup", "checks"])
 const EXIT_CODE_A_COMMAND_FAILED = 1
@@ -27,7 +27,7 @@ export const runCommand = {
     if (!step)
       throw new CommandFailure(`Usage: ${this.usage}`, EXIT_CODE_NOT_USABLE)
     const { mainCheckout, settings, leaf, launch, leafFolder, worktree, git } =
-      openLeafOfCurrentBranch(currentFolder)
+      openCurrentLeaf(currentFolder)
     const packageSettings = settings.packages[leaf.package]
     if (!packageSettings)
       throw new CommandFailure(

@@ -1,7 +1,7 @@
 // @ts-check
 // pr-tree lines: the size of the current leaf against the plan's target and limit.
 import { countLeafLines, findSizeZone } from "../lib/countLeafLines.mjs"
-import { openLeafOfCurrentBranch } from "./agentCommand.mjs"
+import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
 
 /** @type {Record<import("../lib/countLeafLines.mjs").SizeZone, string>} */
 const ADVICE_OF_SIZE_ZONE = {
@@ -16,8 +16,7 @@ export const linesCommand = {
   usage: "pr-tree lines",
   argumentCount: 0,
   run(_, { currentFolder, print }) {
-    const { settings, plan, leaf, launch, git } =
-      openLeafOfCurrentBranch(currentFolder)
+    const { settings, plan, leaf, launch, git } = openCurrentLeaf(currentFolder)
     const { excluded } = settings.lineCap
     const { count, excludedPaths } = countLeafLines(git.changedFiles, excluded)
     print(

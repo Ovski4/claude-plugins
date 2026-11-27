@@ -16,6 +16,7 @@ import {
   locatePlanFolder,
   readPlan,
 } from "./plan.mjs"
+import { readSettings } from "./settings.mjs"
 
 /**
  * @param {string} currentFolder the folder the command is run from
@@ -51,7 +52,7 @@ export function findMainCheckout(currentFolder) {
  * @param {string} currentFolder
  * @returns {CurrentLeaf}
  */
-export function findCurrentLeaf(mainCheckout, currentFolder) {
+function findCurrentLeaf(mainCheckout, currentFolder) {
   const worktree = readWorktreeState(currentFolder)
   for (const story of listStoriesWithPlan(mainCheckout)) {
     const planFolder = locatePlanFolder(mainCheckout, story)
@@ -86,4 +87,19 @@ export function findCurrentLeaf(mainCheckout, currentFolder) {
     `The branch "${worktree.branch}" is no leaf's: no launch of a plan recorded it. This command runs from the worktree of a launched leaf.`,
     EXIT_CODE_NOT_USABLE,
   )
+}
+
+/**
+ * What every command an agent runs starts with: the main checkout, its settings, and the
+ * leaf of the branch checked out in the current folder.
+ * @param {string} currentFolder a folder of the leaf's worktree
+ */
+export function openCurrentLeaf(currentFolder) {
+  const mainCheckout = findMainCheckout(currentFolder)
+  const settings = readSettings(mainCheckout)
+  return {
+    mainCheckout,
+    settings,
+    ...findCurrentLeaf(mainCheckout, currentFolder),
+  }
 }
