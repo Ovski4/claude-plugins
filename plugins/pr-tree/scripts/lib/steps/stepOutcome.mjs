@@ -23,6 +23,8 @@
  * @property {import("../countLeafLines.mjs").LeafSize | null} size the leaf's size; null
  *   before the leaf has a branch
  * @property {boolean} isLaunchLive whether an agent is at work on the leaf
+ * @property {Record<string, StepOutcome["state"]>} stateOfEarlierSteps per step id, what
+ *   the rules of the steps before this one in the checklist decided
  */
 /**
  * @typedef {(leafFacts: import("../leafFacts.mjs").LeafFacts, context: StepContext) => StepOutcome} StepRule

@@ -1,7 +1,6 @@
 // @ts-check
 // Step "code": the leaf's commits, and its size against the plan's target and limit.
 import { findLastCommandRun } from "../runs.mjs"
-import { evaluateSetup } from "./setup.mjs"
 import { UNDECIDED } from "./stepOutcome.mjs"
 
 /**
@@ -29,7 +28,7 @@ export function evaluateCode(leafFacts, context) {
   )
   if (git.commits.length && wereChecksRunOnTheLeaf)
     return { state: "done", at: null, facts }
-  const isSetupDone = evaluateSetup(leafFacts, context).state === "done"
+  const isSetupDone = context.stateOfEarlierSteps.setup === "done"
   return {
     state: isSetupDone && context.isLaunchLive ? "running" : null,
     at: null,

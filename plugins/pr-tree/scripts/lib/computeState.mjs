@@ -91,11 +91,29 @@ export function computeLeafState(leaf, leafFacts, planSettings, settings) {
       )
     : null
   const context = { leaf, planSettings, excludedGlobs, isLaunchLive, size }
-  const applicableStepIds = listStepIdsOfLeaf(leaf, settings)
-  let hasMetAgentStepNotDone = false
-  const steps = LEAF_STEPS.map((step) => {
-    const { id, proof, level } = step
-    if (!applicableStepIds.includes(id))
+  const applicableSteps = LEAF_STEPS.filter((step) =>
+    listStepIdsOfLeaf(leaf, settings).includes(step.id),
+  )
+  // The rules run in checklist order: each is told what the earlier ones decided.
+  /** @type {Record<string, import("./steps/stepOutcome.mjs").StepOutcome>} */
+  const outcomeOfStep = {}
+  for (const { id } of applicableSteps)
+    outcomeOfStep[id] = (RULE_OF_STEP[id] ?? (() => UNDECIDED))(leafFacts, {
+      ...context,
+      stateOfEarlierSteps: Object.fromEntries(
+        Object.entries(outcomeOfStep).map(([stepId, { state }]) => [
+          stepId,
+          state,
+        ]),
+      ),
+    })
+  const firstAgentStepNotDone = applicableSteps.find(
+    (step) =>
+      step.doneBy === "agent" && outcomeOfStep[step.id].state !== "done",
+  )
+  const steps = LEAF_STEPS.map(({ id, proof, level }) => {
+    const outcome = outcomeOfStep[id]
+    if (!outcome)
       return {
         id,
         state: /** @type {const} */ ("not-applicable"),
@@ -104,17 +122,11 @@ export function computeLeafState(leaf, leafFacts, planSettings, settings) {
         at: null,
         facts: {},
       }
-    const outcome = (RULE_OF_STEP[id] ?? (() => UNDECIDED))(leafFacts, context)
     // A step its own rule leaves undecided is running when an agent is at work and the
     // step is the first one of the agent that is not done, or the agent marked its start.
-    const isFirstAgentStepNotDone =
-      step.doneBy === "agent" &&
-      outcome.state !== "done" &&
-      !hasMetAgentStepNotDone
-    if (isFirstAgentStepNotDone) hasMetAgentStepNotDone = true
     const isRunningByDefault =
       isLaunchLive &&
-      (isFirstAgentStepNotDone || hasStartMarker(leafFacts.runs, id))
+      (id === firstAgentStepNotDone?.id || hasStartMarker(leafFacts.runs, id))
     return {
       id,
       state:
