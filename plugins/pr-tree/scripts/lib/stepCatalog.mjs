@@ -1,0 +1,235 @@
+// @ts-check
+// The steps of a leaf's checklist, declared once: who does each, which kinds of leaf it
+// applies to, and how it is proven. Everything that shows or decides a step reads it here.
+// A repo may turn a step off or rename it in the "steps" field of its settings.
+import {
+  filledText,
+  listOf,
+  objectOf,
+  oneOf,
+  optional,
+  trueOrFalse,
+} from "./shape.mjs"
+
+/**
+ * @typedef {"contract" | "logic" | "ui"} LeafKind
+ * `contract`: types, props, signatures, written first and alone. `logic`: code without a
+ * screen. `ui`: code with a screen, which needs captures.
+ */
+/** @type {readonly LeafKind[]} */
+export const LEAF_KINDS = ["contract", "logic", "ui"]
+
+/**
+ * @typedef {"git" | "github" | "command" | "file"} ProofKind
+ * What a script reads to decide a step. `git`: the leaf's branch. `github`: the leaf's PR.
+ * `command`: a command the CLI ran itself. `file`: a file in the leaf's folder.
+ */
+/**
+ * @typedef {"observed" | "attested"} ProofLevel
+ * `observed`: a script saw it. `attested`: a model wrote a file whose form a script
+ * checked. The two are never shown alike.
+ */
+
+/**
+ * @typedef {object} StepDefinition
+ * @property {string} id the same for every tool and every plan: "simplify"
+ * @property {{ en: string, fr: string }} label
+ * @property {"agent" | "ci" | "orchestrator" | "developer"} doneBy
+ * @property {readonly LeafKind[]} kinds the kinds of leaf that have this step
+ * @property {ProofKind} proof
+ * @property {ProofLevel} level
+ * @property {boolean} isRequired true when the tree's logic relies on the step: a repo
+ *   cannot turn it off
+ * @property {Record<string, import("./shape.mjs").ShapeCheck>} [options] the fields a
+ *   repo may set for this step beside "enabled" and "label"
+ */
+
+const UI_ONLY = /** @type {const} */ (["ui"])
+
+/**
+ * In checklist order: the nine things an agent does, then what happens after it.
+ * @type {readonly StepDefinition[]}
+ */
+export const LEAF_STEPS = [
+  {
+    id: "setup",
+    label: { en: "Worktree setup", fr: "Préparation du worktree" },
+    doneBy: "agent",
+    kinds: LEAF_KINDS,
+    proof: "command",
+    level: "observed",
+    isRequired: false,
+  },
+  {
+    id: "captures-before",
+    label: { en: '"Before" captures', fr: "Captures « avant »" },
+    doneBy: "agent",
+    kinds: UI_ONLY,
+    proof: "file",
+    level: "observed",
+    isRequired: false,
+  },
+  {
+    id: "code",
+    label: { en: "Code and tests", fr: "Code et tests" },
+    doneBy: "agent",
+    kinds: LEAF_KINDS,
+    proof: "git",
+    level: "observed",
+    isRequired: true,
+    options: {
+      commitPattern: optional(filledText),
+      forbiddenTrailers: optional(listOf(filledText)),
+    },
+  },
+  {
+    id: "checks",
+    label: { en: "Checks", fr: "Vérifications" },
+    doneBy: "agent",
+    kinds: LEAF_KINDS,
+    proof: "command",
+    level: "observed",
+    isRequired: false,
+  },
+  {
+    id: "simplify",
+    label: { en: "Simplification", fr: "Simplification" },
+    doneBy: "agent",
+    kinds: LEAF_KINDS,
+    proof: "file",
+    level: "attested",
+    isRequired: false,
+  },
+  {
+    id: "review",
+    label: { en: "Code review", fr: "Revue de code" },
+    doneBy: "agent",
+    kinds: LEAF_KINDS,
+    proof: "file",
+    level: "attested",
+    isRequired: false,
+    options: { byOrchestrator: optional(trueOrFalse) },
+  },
+  {
+    id: "pr",
+    label: {
+      en: "Draft PR and self-review",
+      fr: "PR brouillon et auto-relecture",
+    },
+    doneBy: "agent",
+    kinds: LEAF_KINDS,
+    proof: "github",
+    level: "observed",
+    isRequired: true,
+    options: { selfReview: optional(oneOf(["required", "off"])) },
+  },
+  {
+    id: "captures-pr",
+    label: { en: "Captures in the PR", fr: "Captures dans la PR" },
+    doneBy: "agent",
+    kinds: UI_ONLY,
+    proof: "github",
+    level: "observed",
+    isRequired: false,
+  },
+  {
+    id: "report",
+    label: { en: "Final report", fr: "Rapport final" },
+    doneBy: "agent",
+    kinds: LEAF_KINDS,
+    proof: "file",
+    level: "attested",
+    isRequired: false,
+  },
+  {
+    id: "ci",
+    label: { en: "PR checks", fr: "CI de la PR" },
+    doneBy: "ci",
+    kinds: LEAF_KINDS,
+    proof: "github",
+    level: "observed",
+    isRequired: false,
+  },
+  {
+    id: "orchestrator-check",
+    label: {
+      en: "Checked by the orchestrator",
+      fr: "Vérifiée par l'orchestrateur",
+    },
+    doneBy: "orchestrator",
+    kinds: LEAF_KINDS,
+    proof: "file",
+    level: "attested",
+    isRequired: false,
+  },
+  {
+    id: "developer-review",
+    label: { en: "Reviewed by you", fr: "Relue par toi" },
+    doneBy: "developer",
+    kinds: LEAF_KINDS,
+    proof: "github",
+    level: "observed",
+    isRequired: true,
+  },
+  {
+    id: "merged",
+    label: { en: "Merged", fr: "Mergée" },
+    doneBy: "developer",
+    kinds: LEAF_KINDS,
+    proof: "github",
+    level: "observed",
+    isRequired: true,
+  },
+]
+
+/** @type {import("./shape.mjs").ShapeCheck} */
+const enabledOfRequiredStep = (value, where) =>
+  value === true
+    ? []
+    : [`"${where}" cannot be turned off: the tree relies on this step`]
+
+/**
+ * The "steps" field of the settings: per step id, what the repo changes.
+ * - `enabled`: false removes the step from every leaf's checklist. Default true.
+ * - `label`: the step's name in the pages, per language.
+ * - the step's own options, as StepDefinition.options names them.
+ */
+export const STEP_OVERRIDES_SHAPE = objectOf(
+  Object.fromEntries(
+    LEAF_STEPS.map((step) => [
+      step.id,
+      optional(
+        objectOf({
+          enabled: optional(
+            step.isRequired ? enabledOfRequiredStep : trueOrFalse,
+          ),
+          label: optional(
+            objectOf({ en: optional(filledText), fr: optional(filledText) }),
+          ),
+          ...step.options,
+        }),
+      ),
+    ]),
+  ),
+)
+
+/**
+ * @typedef {Record<string, { enabled?: boolean, label?: { en?: string, fr?: string } }>} StepOverrides
+ */
+
+/**
+ * The steps a leaf of one kind goes through in this repo, in order.
+ * @param {LeafKind} leafKind
+ * @param {StepOverrides} stepOverrides the "steps" field of the settings
+ * @returns {StepDefinition[]}
+ */
+export function listStepsOfLeafKind(leafKind, stepOverrides) {
+  return LEAF_STEPS.filter(
+    (step) =>
+      step.kinds.includes(leafKind) &&
+      stepOverrides[step.id]?.enabled !== false,
+  ).map((step) => ({
+    ...step,
+    label: { ...step.label, ...stepOverrides[step.id]?.label },
+  }))
+}

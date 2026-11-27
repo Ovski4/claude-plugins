@@ -1,0 +1,339 @@
+// @ts-check
+// The repo's settings (.pr-tree/settings.json, versioned: they describe the code and the
+// team) and the developer's preferences (they describe the person). Both are read from
+// the main checkout, never from a leaf's worktree: an agent that edits its own copy of the
+// settings must not change the commands the CLI runs to prove its work.
+import fs from "node:fs"
+import path from "node:path"
+import {
+  CommandFailure,
+  EXIT_CODE_NOT_USABLE,
+  failOnProblems,
+} from "./commandFailure.mjs"
+import { listUnknownPlaceholders } from "./commandPlaceholders.mjs"
+import {
+  checkJsonText,
+  filledText,
+  listOf,
+  objectOf,
+  oneOf,
+  optional,
+  tableOf,
+  wholeNumber,
+} from "./shape.mjs"
+import { STEP_OVERRIDES_SHAPE } from "./stepCatalog.mjs"
+
+export const SETTINGS_PATH = ".pr-tree/settings.json"
+/** Git-ignored: the plans, their leaves' proofs, this clone's preferences. */
+export const LOCAL_FOLDER = ".pr-tree/local"
+const CLONE_PREFERENCES_PATH = `${LOCAL_FOLDER}/preferences.json`
+const DEVELOPER_PREFERENCES_PATH = ".config/pr-tree/preferences.json"
+
+const PAGE_LANGUAGES = /** @type {const} */ (["fr", "en"])
+
+/**
+ * @typedef {object} PackageSettings
+ * @property {string} path the package's folder, from the repo's root: "services/frontend"
+ * @property {string[]} setup the commands that prepare a new worktree, run in order from
+ *   the worktree's root by `pr-tree run setup`. May hold placeholders
+ *   (commandPlaceholders.mjs).
+ * @property {string[]} checks the commands that check a leaf's code (tests, type check,
+ *   lint), run the same way by `pr-tree run checks`
+ * @property {string[]} ciJobs the CI jobs that cover this package: "lint", "test"
+ */
+
+/**
+ * @typedef {object} ToolSettings
+ * @property {string} [label] the tool's name in the pages: "Claude Code"
+ * @property {{ orchestrator?: string, agent?: string }} [models]
+ * @property {Record<string, string>} steps what an agent types in this tool for a step,
+ *   per step id: { "simplify": "/simplify" }. Only the steps whose name differs per tool.
+ * @property {string} [openPr] the tool's procedure to open a PR
+ * @property {string} [screenshots] the tool's procedure to put captures in a PR
+ */
+
+/**
+ * The settings with every default applied.
+ * @typedef {object} Settings
+ * @property {"fr" | "en"} language the pages' language until the developer picks another
+ * @property {string} mainBranch
+ * @property {string} worktreesFolder where the leaves' worktrees go, from the repo's root
+ * @property {{ feature: string, leaf: string }} branchPatterns "feature/<ticket>",
+ *   "<ticket>-<slug>"
+ * @property {{ target: number, limit: number, excluded: string[] }} lineCap `target`: the
+ *   number of added or modified lines a leaf aims under. `limit`: the number it may never
+ *   pass. Both are used when the developer set no preference. `excluded`: globs of the
+ *   files left out of the count ("**\/*.css").
+ * @property {string[]} exclusiveResources things only one agent may use at a time on
+ *   this machine: "e2e-stack"
+ * @property {Record<string, PackageSettings>} packages what a leaf's `package` can be
+ * @property {string | null} lockfile "pnpm-lock.yaml"; null when the repo has none
+ * @property {"required" | "optional" | "off"} planReview whether a fresh agent must
+ *   review the plan before the developer approves it
+ * @property {{ ports: Record<string, number> }} agentSlots `ports`: per name, the port
+ *   the first agent gets; the second gets the next one, and so on
+ * @property {Record<string, ToolSettings>} tools the AI tools this repo can run a plan with
+ * @property {string | null} defaultTool a key of `tools`
+ * @property {import("./stepCatalog.mjs").StepOverrides} steps
+ * @property {{ baseUrl: string, statuses: Record<string, Record<string, string>> } | null} jira
+ *   null: the repo does not use Jira
+ * @property {{ pollSeconds: number }} github
+ * @property {{ port: number }} server
+ */
+
+const COMMANDS = optional(listOf(filledText))
+
+const SETTINGS_SHAPE = objectOf({
+  language: optional(oneOf(PAGE_LANGUAGES)),
+  mainBranch: optional(filledText),
+  worktreesFolder: optional(filledText),
+  branchPatterns: optional(
+    objectOf({ feature: optional(filledText), leaf: optional(filledText) }),
+  ),
+  lineCap: optional(
+    objectOf({
+      target: optional(wholeNumber),
+      limit: optional(wholeNumber),
+      excluded: optional(listOf(filledText)),
+    }),
+  ),
+  exclusiveResources: optional(listOf(filledText)),
+  packages: optional(
+    tableOf(
+      objectOf({
+        path: filledText,
+        setup: COMMANDS,
+        checks: COMMANDS,
+        ciJobs: optional(listOf(filledText)),
+      }),
+    ),
+  ),
+  lockfile: optional(filledText),
+  planReview: optional(oneOf(["required", "optional", "off"])),
+  agentSlots: optional(objectOf({ ports: optional(tableOf(wholeNumber)) })),
+  tools: optional(
+    tableOf(
+      objectOf({
+        label: optional(filledText),
+        models: optional(
+          objectOf({
+            orchestrator: optional(filledText),
+            agent: optional(filledText),
+          }),
+        ),
+        steps: tableOf(filledText),
+        openPr: optional(filledText),
+        screenshots: optional(filledText),
+      }),
+    ),
+  ),
+  defaultTool: optional(filledText),
+  steps: optional(STEP_OVERRIDES_SHAPE),
+  jira: optional(
+    objectOf({
+      baseUrl: filledText,
+      statuses: optional(tableOf(tableOf(filledText))),
+    }),
+  ),
+  github: optional(objectOf({ pollSeconds: optional(wholeNumber) })),
+  server: optional(objectOf({ port: optional(wholeNumber) })),
+})
+
+const DEFAULT_LINE_TARGET = 300
+const DEFAULT_LINE_LIMIT = 400
+const DEFAULT_AGENTS_PER_WAVE = 2
+const DEFAULT_GITHUB_POLL_SECONDS = 30
+const DEFAULT_SERVER_PORT = 4777
+
+/**
+ * @param {any} fileContent a settings file of the right shape
+ * @returns {Settings}
+ */
+function applyDefaults(fileContent) {
+  return {
+    language: fileContent.language ?? "en",
+    mainBranch: fileContent.mainBranch ?? "main",
+    worktreesFolder: fileContent.worktreesFolder ?? `${LOCAL_FOLDER}/worktrees`,
+    branchPatterns: {
+      feature: "feature/<ticket>",
+      leaf: "<ticket>-<slug>",
+      ...fileContent.branchPatterns,
+    },
+    lineCap: {
+      target: DEFAULT_LINE_TARGET,
+      limit: DEFAULT_LINE_LIMIT,
+      excluded: [],
+      ...fileContent.lineCap,
+    },
+    exclusiveResources: fileContent.exclusiveResources ?? [],
+    packages: Object.fromEntries(
+      Object.entries(fileContent.packages ?? {}).map(
+        ([packageName, packageSettings]) => [
+          packageName,
+          { setup: [], checks: [], ciJobs: [], ...packageSettings },
+        ],
+      ),
+    ),
+    lockfile: fileContent.lockfile ?? null,
+    planReview: fileContent.planReview ?? "required",
+    agentSlots: { ports: {}, ...fileContent.agentSlots },
+    tools: fileContent.tools ?? {},
+    defaultTool: fileContent.defaultTool ?? null,
+    steps: fileContent.steps ?? {},
+    jira: fileContent.jira ? { statuses: {}, ...fileContent.jira } : null,
+    github: { pollSeconds: DEFAULT_GITHUB_POLL_SECONDS, ...fileContent.github },
+    server: { port: DEFAULT_SERVER_PORT, ...fileContent.server },
+  }
+}
+
+/**
+ * What is wrong in settings that have the right shape: what one field says against
+ * another, or against the repo's folders.
+ * @param {Settings} settings
+ * @param {(folder: string) => boolean} isFolderOfRepo says whether a path, from the
+ *   repo's root, is a folder there
+ */
+function listProblemsBetweenFields(settings, isFolderOfRepo) {
+  const portNames = Object.keys(settings.agentSlots.ports)
+  return [
+    ...(settings.lineCap.target > settings.lineCap.limit
+      ? ['"lineCap.target" must not be over "lineCap.limit"']
+      : []),
+    ...(settings.defaultTool !== null &&
+    !Object.hasOwn(settings.tools, settings.defaultTool)
+      ? [`"defaultTool" must be a key of "tools": ${settings.defaultTool}`]
+      : []),
+    ...Object.entries(settings.packages).flatMap(
+      ([packageName, packageSettings]) => [
+        ...(isFolderOfRepo(packageSettings.path)
+          ? []
+          : [
+              `"packages.${packageName}.path" is not a folder of the repo: ${packageSettings.path}`,
+            ]),
+        .../** @type {const} */ (["setup", "checks"]).flatMap((commandsField) =>
+          packageSettings[commandsField].flatMap((command, commandIndex) =>
+            listUnknownPlaceholders(command, portNames).map(
+              (placeholder) =>
+                `"packages.${packageName}.${commandsField}[${commandIndex}]" uses an unknown placeholder: {${placeholder}}`,
+            ),
+          ),
+        ),
+      ],
+    ),
+  ]
+}
+
+/**
+ * @param {string} settingsText the content of the settings file
+ * @param {(folder: string) => boolean} isFolderOfRepo
+ * @returns {{ problems: string[], settings: Settings | null }} `settings` is null when
+ *   the file's shape is wrong
+ */
+export function parseSettings(settingsText, isFolderOfRepo) {
+  const { problems, content } = checkJsonText(settingsText, SETTINGS_SHAPE)
+  if (problems.length) return { problems, settings: null }
+  const settings = applyDefaults(content)
+  return {
+    problems: listProblemsBetweenFields(settings, isFolderOfRepo),
+    settings,
+  }
+}
+
+/**
+ * The repo's settings, or the command stops with every problem of the file.
+ * @param {string} mainCheckout
+ * @returns {Settings}
+ */
+export function readSettings(mainCheckout) {
+  const settingsFile = path.join(mainCheckout, SETTINGS_PATH)
+  if (!fs.existsSync(settingsFile))
+    throw new CommandFailure(
+      `${SETTINGS_PATH} is missing in ${mainCheckout}. Create it: "{}" is enough to start, and the README of pr-tree describes every field.`,
+      EXIT_CODE_NOT_USABLE,
+    )
+  const { problems, settings } = parseSettings(
+    fs.readFileSync(settingsFile, "utf8"),
+    (folder) =>
+      fs
+        .statSync(path.join(mainCheckout, folder), { throwIfNoEntry: false })
+        ?.isDirectory() === true,
+  )
+  failOnProblems(`${SETTINGS_PATH} is refused`, problems, EXIT_CODE_NOT_USABLE)
+  return /** @type {Settings} */ (settings)
+}
+
+/**
+ * What the developer wants by default for a new plan. A preference never changes a plan
+ * that exists.
+ * @typedef {object} Preferences
+ * @property {number} lineTarget the size the developer wants a leaf to stay under, in
+ *   added or modified lines
+ * @property {number} lineLimit the size above which a leaf must be cut
+ * @property {number} agentsPerWave how many agents may run at the same time
+ * @property {string | null} tool a key of the settings' `tools`; null when neither the
+ *   developer nor the repo names one
+ * @property {"fr" | "en"} language the language the developer reads the pages in
+ */
+
+const PREFERENCES_SHAPE = objectOf({
+  lineTarget: optional(wholeNumber),
+  lineLimit: optional(wholeNumber),
+  agentsPerWave: optional(wholeNumber),
+  tool: optional(filledText),
+  language: optional(oneOf(PAGE_LANGUAGES)),
+})
+
+/**
+ * Each preference from the first place that gives it: this clone, then the developer's
+ * own file, then the repo's settings, then the built-in default.
+ * @param {Partial<Preferences>} clonePreferences
+ * @param {Partial<Preferences>} developerPreferences
+ * @param {Settings} settings
+ * @returns {Preferences}
+ */
+export function resolvePreferences(
+  clonePreferences,
+  developerPreferences,
+  settings,
+) {
+  return {
+    lineTarget: settings.lineCap.target,
+    lineLimit: settings.lineCap.limit,
+    agentsPerWave: DEFAULT_AGENTS_PER_WAVE,
+    tool: settings.defaultTool,
+    language: settings.language,
+    ...developerPreferences,
+    ...clonePreferences,
+  }
+}
+
+/**
+ * @param {string} preferencesFile
+ * @returns {Partial<Preferences>} {} when the developer wrote no such file
+ */
+function readPreferencesFile(preferencesFile) {
+  if (!fs.existsSync(preferencesFile)) return {}
+  const { problems, content } = checkJsonText(
+    fs.readFileSync(preferencesFile, "utf8"),
+    PREFERENCES_SHAPE,
+  )
+  failOnProblems(
+    `${preferencesFile} is refused`,
+    problems,
+    EXIT_CODE_NOT_USABLE,
+  )
+  return /** @type {Partial<Preferences>} */ (content)
+}
+
+/**
+ * @param {string} mainCheckout
+ * @param {string} homeFolder the developer's home folder
+ * @param {Settings} settings
+ */
+export function readPreferences(mainCheckout, homeFolder, settings) {
+  return resolvePreferences(
+    readPreferencesFile(path.join(mainCheckout, CLONE_PREFERENCES_PATH)),
+    readPreferencesFile(path.join(homeFolder, DEVELOPER_PREFERENCES_PATH)),
+    settings,
+  )
+}

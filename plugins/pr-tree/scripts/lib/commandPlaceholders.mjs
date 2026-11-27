@@ -1,0 +1,83 @@
+// @ts-check
+// The placeholders a repo may write in the setup and check commands of its settings,
+// "pnpm exec oxlint {files}", and how each is replaced before the command runs.
+
+/**
+ * What each placeholder becomes.
+ * - `mainCheckout`: the absolute path of the main checkout of the repo.
+ * - `package`: the name of the leaf's package, as the settings key it: "frontend".
+ * - `files`: the files the leaf changed that still exist, shell-quoted, space-separated.
+ * - `testFiles`: the test files of the touched area, same format: the changed test files
+ *   and the test files that sit beside a changed file.
+ * - `slot`: the number of the agent's slot, 0 for the first agent running.
+ * A port is written "port.<name>", <name> being a key of "agentSlots.ports".
+ */
+export const FIXED_PLACEHOLDERS = /** @type {const} */ ([
+  "mainCheckout",
+  "package",
+  "files",
+  "testFiles",
+  "slot",
+])
+const PORT_PLACEHOLDER_PREFIX = "port."
+
+// "${HOME}" is the shell's own variable, not a placeholder.
+const PLACEHOLDER_PATTERN = /(?<!\$)\{([A-Za-z][\w.-]*)\}/g
+
+/** @param {string} command */
+const listPlaceholders = (command) =>
+  [...command.matchAll(PLACEHOLDER_PATTERN)].map((match) => match[1])
+
+/**
+ * The placeholders of a command that nothing will replace.
+ * @param {string} command
+ * @param {string[]} portNames the keys of "agentSlots.ports"
+ */
+export function listUnknownPlaceholders(command, portNames) {
+  const knownPlaceholders = [
+    ...FIXED_PLACEHOLDERS,
+    ...portNames.map((portName) => PORT_PLACEHOLDER_PREFIX + portName),
+  ]
+  return listPlaceholders(command).filter(
+    (placeholder) => !knownPlaceholders.includes(placeholder),
+  )
+}
+
+/**
+ * @param {string} command as the settings write it
+ * @param {Record<string, string>} placeholderValues what each placeholder becomes; "" for
+ *   one that resolves to nothing (no file changed yet)
+ * @returns {{ command: string, emptyPlaceholders: string[] }} the command to run, and the
+ *   placeholders of it that resolved to nothing: such a command is skipped, not run
+ */
+export function fillPlaceholders(command, placeholderValues) {
+  return {
+    command: command.replaceAll(
+      PLACEHOLDER_PATTERN,
+      (_, placeholder) => placeholderValues[placeholder],
+    ),
+    emptyPlaceholders: listPlaceholders(command).filter(
+      (placeholder) => placeholderValues[placeholder] === "",
+    ),
+  }
+}
+
+/**
+ * Paths as one shell argument each, so that a space or a quote in a name cannot end it.
+ * @param {string[]} paths
+ */
+export const quoteForShell = (paths) =>
+  paths.map((path) => `'${path.replaceAll("'", `'\\''`)}'`).join(" ")
+
+/**
+ * @param {Record<string, number>} firstPorts "agentSlots.ports": the port of slot 0
+ * @param {number} slot
+ * @returns {Record<string, string>} the value of each "port.<name>" placeholder
+ */
+export const buildPortPlaceholders = (firstPorts, slot) =>
+  Object.fromEntries(
+    Object.entries(firstPorts).map(([portName, firstPort]) => [
+      PORT_PLACEHOLDER_PREFIX + portName,
+      String(firstPort + slot),
+    ]),
+  )

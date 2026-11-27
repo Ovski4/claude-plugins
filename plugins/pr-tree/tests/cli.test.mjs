@@ -1,0 +1,104 @@
+// @ts-check
+// The pr-tree command run as a process: how it is called, how it stops, and where it
+// finds the repo's settings and the developer's preferences.
+import assert from "node:assert/strict"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { test } from "node:test"
+import { createTemporaryRepo } from "./support/temporaryRepo.mjs"
+
+test("a command that does not exist, or is called wrongly, stops with code 2 and says how to call it", (testContext) => {
+  const repo = createTemporaryRepo(testContext)
+  const unknown = repo.runPrTree("", "sing")
+  assert.equal(unknown.exitCode, 2)
+  assert.match(
+    unknown.errorOutput,
+    /^Unknown command\. The commands are:\n {2}pr-tree settings check\n/,
+  )
+  for (const words of [
+    ["settings", "check", "now"],
+    ["settings", "check", "--json"],
+  ])
+    assert.deepEqual(repo.runPrTree("", ...words), {
+      exitCode: 2,
+      output: "",
+      errorOutput: "Usage: pr-tree settings check\n",
+    })
+})
+
+test("settings check reads the main checkout's settings from any folder, and the preferences of the clone and of the developer", (testContext) => {
+  const repo = createTemporaryRepo(testContext)
+  repo.write("services/frontend/package.json", "{}")
+  repo.write(".pr-tree/settings.json", {
+    packages: { frontend: { path: "services/frontend" } },
+  })
+  repo.commitAll("", "chore: settings")
+  assert.deepEqual(repo.runPrTree("services/frontend", "settings", "check"), {
+    exitCode: 0,
+    output: `.pr-tree/settings.json of ${repo.root} has no problem.\nPackages: frontend\nA new plan would start with: line target 300, line limit 400, 2 agents per wave, tool not chosen, pages in en.\n`,
+    errorOutput: "",
+  })
+
+  repo.write(".pr-tree/settings.json", {
+    tools: { "claude-code": { steps: {} } },
+    defaultTool: "claude-code",
+  })
+  repo.write(".pr-tree/local/preferences.json", { agentsPerWave: 1 })
+  repo.write(path.join(repo.homeFolder, ".config/pr-tree/preferences.json"), {
+    agentsPerWave: 3,
+    lineTarget: 250,
+    language: "fr",
+  })
+  // A worktree holds its own copy of the versioned settings: the main checkout's count.
+  repo.git("", "worktree", "add", "--quiet", "../worktree", "-b", "NC-1-leaf")
+  assert.equal(
+    repo.runPrTree("../worktree", "settings", "check").output,
+    `.pr-tree/settings.json of ${repo.root} has no problem.\nPackages: none yet: a leaf needs one, with its setup and check commands\nA new plan would start with: line target 250, line limit 400, 1 agents per wave, tool claude-code, pages in fr.\n`,
+  )
+})
+
+test("settings that cannot be used stop every command with code 2 and every reason", (testContext) => {
+  const repo = createTemporaryRepo(testContext)
+  assert.deepEqual(repo.runPrTree("", "settings", "check"), {
+    exitCode: 2,
+    output: "",
+    errorOutput: `.pr-tree/settings.json is missing in ${repo.root}. Create it: "{}" is enough to start, and the README of pr-tree describes every field.\n`,
+  })
+
+  repo.write(".pr-tree/settings.json", { language: "de", mainBranch: "" })
+  assert.deepEqual(repo.runPrTree("", "settings", "check"), {
+    exitCode: 2,
+    output: "",
+    errorOutput:
+      '.pr-tree/settings.json is refused:\n- "language" must be one of fr, en\n- "mainBranch" must be a non-empty text\n',
+  })
+
+  repo.write(".pr-tree/settings.json", {})
+  repo.write(".pr-tree/local/preferences.json", { lineTarget: "small" })
+  assert.deepEqual(repo.runPrTree("", "settings", "check"), {
+    exitCode: 2,
+    output: "",
+    errorOutput: `${repo.root}/.pr-tree/local/preferences.json is refused:\n- "lineTarget" must be a whole number\n`,
+  })
+})
+
+test("outside a Git repository the command stops with code 2; an error nobody planned stops it with code 1", (testContext) => {
+  const repo = createTemporaryRepo(testContext)
+  const folderOutsideAnyRepo = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "pr-tree-no-repo-")),
+  )
+  testContext.after(() => fs.rmSync(folderOutsideAnyRepo, { recursive: true }))
+  assert.deepEqual(repo.runPrTree(folderOutsideAnyRepo, "settings", "check"), {
+    exitCode: 2,
+    output: "",
+    errorOutput: `${folderOutsideAnyRepo} is not inside a Git repository: run pr-tree from the repo or from one of its worktrees.\n`,
+  })
+
+  fs.mkdirSync(path.join(repo.root, ".pr-tree/settings.json"), {
+    recursive: true,
+  })
+  const unexpected = repo.runPrTree("", "settings", "check")
+  assert.equal(unexpected.exitCode, 1)
+  assert.match(unexpected.errorOutput, /^Error: EISDIR/)
+})

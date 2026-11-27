@@ -1,0 +1,92 @@
+// @ts-check
+// A Git repository built in a temporary folder, for the tests that run pr-tree as a real
+// process. Git ignores the developer's own configuration there, so that a signing key or
+// a commit template of the machine changes nothing.
+import { execFileSync, spawnSync } from "node:child_process"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+
+const PR_TREE_COMMAND = fileURLToPath(
+  new URL("../../bin/pr-tree.mjs", import.meta.url),
+)
+
+/**
+ * @typedef {object} TemporaryRepo
+ * @property {string} root the main checkout
+ * @property {string} homeFolder what the commands take for the developer's home folder
+ * @property {(folder: string, ...gitArguments: string[]) => string} git runs Git in a
+ *   folder given from the root ("" for the root itself) or as an absolute path
+ * @property {(file: string, content: string | object) => void} write writes a file given
+ *   from the root or as an absolute path; an object is written as JSON
+ * @property {(folder: string, message: string) => string} commitAll commits every change
+ *   of a checkout and returns the commit's hash
+ * @property {(folder: string, ...words: string[]) => { exitCode: number | null, output: string, errorOutput: string }} runPrTree
+ *   runs the pr-tree command from a folder
+ */
+
+/**
+ * @param {import("node:test").TestContext} testContext the repo is deleted when the test ends
+ * @returns {TemporaryRepo}
+ */
+export function createTemporaryRepo(testContext) {
+  const temporaryFolder = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "pr-tree-test-")),
+  )
+  testContext.after(() =>
+    fs.rmSync(temporaryFolder, { recursive: true, force: true }),
+  )
+  const root = path.join(temporaryFolder, "repo")
+  const homeFolder = path.join(temporaryFolder, "home")
+  fs.mkdirSync(root)
+  fs.mkdirSync(homeFolder)
+  const environment = {
+    ...process.env,
+    HOME: homeFolder,
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_SYSTEM: "/dev/null",
+    GIT_AUTHOR_NAME: "Test Developer",
+    GIT_AUTHOR_EMAIL: "dev@example.com",
+    GIT_COMMITTER_NAME: "Test Developer",
+    GIT_COMMITTER_EMAIL: "dev@example.com",
+  }
+  /** @type {TemporaryRepo["git"]} */
+  const git = (folder, ...gitArguments) =>
+    execFileSync("git", gitArguments, {
+      cwd: path.resolve(root, folder),
+      env: environment,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim()
+  /** @type {TemporaryRepo["write"]} */
+  const write = (file, content) => {
+    const absoluteFile = path.resolve(root, file)
+    fs.mkdirSync(path.dirname(absoluteFile), { recursive: true })
+    fs.writeFileSync(
+      absoluteFile,
+      typeof content === "string" ? content : JSON.stringify(content, null, 2),
+    )
+  }
+  git("", "init", "--quiet", "--initial-branch=main")
+  write(".gitignore", ".pr-tree/local/\n")
+  return {
+    root,
+    homeFolder,
+    git,
+    write,
+    commitAll(folder, message) {
+      git(folder, "add", "--all")
+      git(folder, "commit", "--quiet", "--message", message)
+      return git(folder, "rev-parse", "HEAD")
+    },
+    runPrTree(folder, ...words) {
+      const { status, stdout, stderr } = spawnSync(
+        process.execPath,
+        [PR_TREE_COMMAND, ...words],
+        { cwd: path.resolve(root, folder), env: environment, encoding: "utf8" },
+      )
+      return { exitCode: status, output: stdout, errorOutput: stderr }
+    },
+  }
+}
