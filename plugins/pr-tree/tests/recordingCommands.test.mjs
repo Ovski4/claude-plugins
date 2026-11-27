@@ -322,3 +322,16 @@ test("capture before is refused for paths that give no usable image, and once th
     },
   )
 })
+
+test("capture before is refused for a leaf that has no such step", (testContext) => {
+  const { repo, worktree } = createRepoWithLaunchedLeaf(testContext, {
+    plan: buildPlan({ leaves: [buildLeaf({ kind: "logic" })] }),
+  })
+  repo.write(path.join(worktree, "week.png"), "week before")
+  assert.deepEqual(repo.runPrTree(worktree, "capture", "before", "week.png"), {
+    exitCode: 2,
+    output: "",
+    errorOutput:
+      'The leaf 4.2 has no "before" captures to take: it is a logic leaf, or the repo turned the step off.\n',
+  })
+})

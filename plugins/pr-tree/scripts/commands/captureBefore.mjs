@@ -8,9 +8,14 @@ import {
   listReasonsTooLateForBeforeCaptures,
   registerBeforeCaptures,
 } from "../lib/captures.mjs"
-import { EXIT_CODE_NOT_USABLE, failOnProblems } from "../lib/commandFailure.mjs"
+import {
+  CommandFailure,
+  EXIT_CODE_NOT_USABLE,
+  failOnProblems,
+} from "../lib/commandFailure.mjs"
 import { hasModifiedTrackedFiles } from "../lib/gitFacts.mjs"
 import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
+import { listStepsOfLeafKind } from "../lib/stepCatalog.mjs"
 
 /** @type {import("../cli.mjs").Command} */
 export const captureBeforeCommand = {
@@ -18,7 +23,16 @@ export const captureBeforeCommand = {
   argumentCount: 1,
   takesSeveralLastArguments: true,
   run(filesOrFolders, { currentFolder, print }) {
-    const { leaf, leafFolder, worktree, git } = openCurrentLeaf(currentFolder)
+    const { settings, leaf, leafFolder, worktree, git } =
+      openCurrentLeaf(currentFolder)
+    const hasCapturesStep = listStepsOfLeafKind(leaf.kind, settings.steps).some(
+      (step) => step.id === "captures-before",
+    )
+    if (!hasCapturesStep)
+      throw new CommandFailure(
+        `The leaf ${leaf.id} has no "before" captures to take: it is a ${leaf.kind} leaf, or the repo turned the step off.`,
+        EXIT_CODE_NOT_USABLE,
+      )
     const { images, problems } = listImagesToCapture(
       filesOrFolders.map((fileOrFolder) =>
         path.resolve(currentFolder, fileOrFolder),
