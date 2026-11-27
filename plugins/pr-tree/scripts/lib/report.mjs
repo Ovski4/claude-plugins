@@ -13,6 +13,7 @@ import {
   checkJsonText,
   filledText,
   listOf,
+  listRepeatedValues,
   objectOf,
   oneOf,
   optional,
@@ -172,9 +173,9 @@ function listProblemsAgainstFacts(
           ),
       ]
     }),
-    ...questionIds
-      .filter((questionId, index) => questionIds.indexOf(questionId) !== index)
-      .map((questionId) => `two questions share the id "${questionId}"`),
+    ...listRepeatedValues(questionIds).map(
+      (questionId) => `two questions share the id "${questionId}"`,
+    ),
     ...report.questions
       .filter(
         (question) =>

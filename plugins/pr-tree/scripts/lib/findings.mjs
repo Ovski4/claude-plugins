@@ -10,6 +10,7 @@ import {
   checkJsonText,
   filledText,
   listOf,
+  listRepeatedValues,
   objectOf,
   oneOf,
   optional,
@@ -128,10 +129,6 @@ export function checkFindingsText(fileText, registeredStep, git) {
   const { problems, content } = checkJsonText(fileText, FINDINGS_SHAPE)
   if (problems.length) return { problems, findingsFile: null }
   const findingsFile = /** @type {FindingsFile} */ (content)
-  const subjects = git.commits.map((commit) => commit.subject)
-  const repeatedSubjects = new Set(
-    subjects.filter((subject, index) => subjects.indexOf(subject) !== index),
-  )
   return {
     findingsFile,
     problems: [
@@ -150,7 +147,7 @@ export function checkFindingsText(fileText, registeredStep, git) {
         }),
       ]),
       ...listKeptCommitProblems(findingsFile, git.commits),
-      ...[...repeatedSubjects].map(
+      ...listRepeatedValues(git.commits.map((commit) => commit.subject)).map(
         (subject) =>
           `two commits of the leaf share the subject "${subject}": a commit is found by its subject once its hash changed`,
       ),

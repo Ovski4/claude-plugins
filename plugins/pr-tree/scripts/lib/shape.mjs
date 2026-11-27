@@ -169,3 +169,12 @@ export function checkJsonText(fileText, shape) {
   }
   return { problems: shape(content, ""), content }
 }
+
+/**
+ * @template Value
+ * @param {Value[]} values
+ * @returns {Value[]} each value that is there more than once, named once
+ */
+export const listRepeatedValues = (values) => [
+  ...new Set(values.filter((value, index) => values.indexOf(value) !== index)),
+]

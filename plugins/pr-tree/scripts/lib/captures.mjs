@@ -6,6 +6,7 @@ import { createHash } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
 import { keepProblems } from "./commandFailure.mjs"
+import { listRepeatedValues } from "./shape.mjs"
 
 /**
  * @typedef {object} BeforeCaptures the content of captures/before/captures.json
@@ -51,13 +52,11 @@ export function listImagesToCapture(filesOrFolders) {
       )
   }
   const imageNames = images.map((image) => path.basename(image))
-  const repeatedNames = imageNames.filter(
-    (imageName, index) => imageNames.indexOf(imageName) !== index,
-  )
+  const repeatedNames = listRepeatedValues(imageNames)
   if (!images.length && !problems.length) problems.push("no image was found")
   if (repeatedNames.length)
     problems.push(
-      `several images share a name, and captures are kept by name: ${[...new Set(repeatedNames)].join(", ")}`,
+      `several images share a name, and captures are kept by name: ${repeatedNames.join(", ")}`,
     )
   return { images, problems }
 }
