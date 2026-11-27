@@ -529,9 +529,12 @@ function drawNotOutlined() {
   getElement("not-outlined-heading").hidden = !inventory.notOutlined.length
   for (const [
     notOutlinedIndex,
-    { name, reason, reviewHash },
+    { name, drawnOnScreens, reason, reviewHash },
   ] of inventory.notOutlined.entries()) {
-    const title = createElement("strong", name)
+    const title = createElement(
+      "strong",
+      drawnOnScreens ? `${name} · ${inPageLanguage(drawnOnScreens)}` : name,
+    )
     title.className = "item-title"
     const item = createElement("li")
     // Its check box takes the focus: what pointing shows, the focus shows too.

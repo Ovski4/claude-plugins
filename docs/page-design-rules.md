@@ -161,7 +161,9 @@ Use the variables of `pageBase.css`, never a raw colour for these roles:
   the capture too, as a dotted line in `--text-muted` with its badge, hidden until a
   setting shows them all. Pointing at its item of the side panel, or focusing it, shows
   its uses in `--text` over a light tint, above the outlines it may share a box with. It
-  picks nothing: a click goes through it.
+  picks nothing: a click goes through it, and it fades with the other outlines while
+  something is picked. An item whose uses are on some screens only names them
+  (« 6 Dot · écran 2 »), as pointing at it shows nothing on the other tabs.
 - Picking something keeps the picture in place. The picked outline stays as it is, the
   other outlines fade to `--faded-opacity`, and a veil of `--veil-opacity` covers what is
   outside the picked thing. Nothing is resized, moved or removed by a click.

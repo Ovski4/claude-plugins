@@ -26,6 +26,12 @@
 .not-outlined-use.pointed {
   display: inline;
 }
+/* While a component is picked, or only the differences are shown, they fade like the
+   other outlines; the uses the developer points at stay clear. */
+.isolating .not-outlined-use:not(.pointed),
+.differences-only .not-outlined-use:not(.pointed) {
+  opacity: var(--faded-opacity);
+}
 .not-outlined-use.pointed {
   --verdict: var(--text);
 }

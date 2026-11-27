@@ -338,6 +338,76 @@ test("the page gets each screen's drawing, with what is the same on every screen
   )
 })
 
+test("each use without an outline is drawn on its screen, and its list item says where when not everywhere", () => {
+  const segment = buildJudgedCandidate(5, "Segment", [
+    { screen: 1, level: 2, box: [0, 0, 100, 20] },
+    { screen: 2, level: 2, box: [0, 0, 100, 20] },
+  ])
+  // Its use on screen 2 is drawn by its parent: an exception named by letter.
+  const [, segmentOnScreen2] = segment.instances
+  segment.instances = [segment.instances[0]]
+  segment.partsNotOutlined = [
+    {
+      instances: [segmentOnScreen2],
+      isNamedByScreens: false,
+      note: "Dessiné par le sélecteur.",
+    },
+  ]
+  const dot = buildJudgedCandidate(
+    6,
+    "Dot",
+    [
+      { screen: 1, level: 3, box: [10, 10, 8, 8] },
+      { screen: 1, level: 3, box: [10, 40, 40, 40] },
+    ],
+    { outlined: false, note: "Dessiné par la ligne." },
+  )
+  /** @param {number} number */
+  const buildScreen = (number) => ({
+    number,
+    name: `Editor · State ${number}`,
+    width: 400,
+    capture: buildBox([0, 0, 400, 300]),
+    figmaUrl: `https://figma.example/${number}`,
+    captureDataUrl: "data:image/png;base64,",
+  })
+
+  const drawing = buildPageDrawing({
+    screens: [buildScreen(1), buildScreen(2)],
+    judgedCandidates: [segment, dot],
+    fingerprint: {
+      createdAt: "2026-11-27",
+      figma: {
+        fileKey: "abc",
+        version: "1",
+        lastModified: "2026-11-25T10:00:00Z",
+      },
+      gitCommit: "c583d83",
+    },
+  })
+
+  assert.deepEqual(
+    drawing.notOutlined.map(({ name, drawnOnScreens }) => [
+      name,
+      drawnOnScreens,
+    ]),
+    [
+      ["5b Segment", { fr: "écran 2", en: "screen 2" }],
+      ["6 Dot", { fr: "écran 1", en: "screen 1" }],
+    ],
+  )
+  // `notOutlinedIndex` points at the list item above; the larger use comes first, so that
+  // the smaller one is drawn over it.
+  assert.deepEqual(
+    drawing.screens.map((screen) =>
+      screen.notOutlinedUses.map(
+        ({ notOutlinedIndex, id }) => `${id} → ${notOutlinedIndex}`,
+      ),
+    ),
+    [["6b → 1", "6a → 1"], ["5b → 0"]],
+  )
+})
+
 test("a rebuilt page keeps the review hash of what did not change", () => {
   /** @param {string} noteOfSettings */
   const drawWith = (noteOfSettings) =>

@@ -142,6 +142,9 @@ const writeInEveryLanguage = buildWriterInEveryLanguage(OWN_PAGE_TEXTS)
  * A Figma component the page draws no outline for, on all or some of its uses.
  * @typedef {object} NotOutlined
  * @property {string} name its number and Figma name, with the uses concerned: "6 Segment", "17 · écrans 1 4 Mode settings"
+ * @property {TextInEveryLanguage | null} drawnOnScreens "écrans 2 3" when its uses are on
+ *   some screens only and its name does not say which: pointing at it shows nothing on the
+ *   other tabs. Null otherwise.
  * @property {string} reason what draws it instead, as the model wrote it
  * @property {string} reviewHash changes when the developer has to check it again: its uses, its reason
  */
@@ -419,8 +422,9 @@ function listPartsNotOutlined(judgedCandidates) {
           ),
           reason: part.note,
           instances: part.instances,
-          // An exception always leaves outlined uses beside it: its uses take a letter,
-          // as the list names them.
+          isNamedByScreens: part.isNamedByScreens,
+          // An exception always leaves outlined uses beside it: each of its uses takes
+          // a letter.
           uses: part.instances.map((instance) => ({
             instance,
             id: `${candidate.number}${instance.letter}`,
@@ -432,6 +436,7 @@ function listPartsNotOutlined(judgedCandidates) {
             // render.mjs refuses a candidate without an outline that has no note.
             reason: candidate.note ?? "",
             instances: candidate.instances,
+            isNamedByScreens: false,
             uses: candidate.instances.map((instance) => ({
               instance,
               id: nameOutline(candidate, instance),
@@ -650,14 +655,26 @@ export function buildPageDrawing({ screens, judgedCandidates, fingerprint }) {
     reviewKey: hashWhatIsReviewed(screens.map((screen) => screen.figmaUrl)),
     commonBox: findCommonBox(drawnScreens.map((screen) => screen.ownBox)),
     explanations,
-    notOutlined: partsNotOutlined.map(({ name, reason, instances }) => ({
-      name,
-      reason,
-      reviewHash: hashWhatIsReviewed({
-        nodeIds: instances.map((instance) => instance.nodeId),
-        reason,
-      }),
-    })),
+    notOutlined: partsNotOutlined.map(
+      ({ name, reason, instances, isNamedByScreens }) => {
+        const screenNumbers = listScreenNumbers(instances)
+        const isOnSomeScreensOnly =
+          !isNamedByScreens && screenNumbers.length < screens.length
+        return {
+          name,
+          drawnOnScreens: isOnSomeScreensOnly
+            ? writeInEveryLanguage((translate) =>
+                nameScreens(screenNumbers, translate),
+              )
+            : null,
+          reason,
+          reviewHash: hashWhatIsReviewed({
+            nodeIds: instances.map((instance) => instance.nodeId),
+            reason,
+          }),
+        }
+      },
+    ),
     correctableCandidates: outlinedCandidates.map((candidate) => ({
       number: candidate.number,
       figmaName: candidate.figmaName,
