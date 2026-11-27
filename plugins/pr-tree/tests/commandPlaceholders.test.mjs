@@ -9,7 +9,7 @@ import {
 
 /** @type {Parameters<typeof buildPlaceholderValues>[0]} */
 const LEAF_FACTS = {
-  mainCheckout: "/home/dev/navixis",
+  mainCheckout: "/home/dev/my projects/navixis",
   packageName: "frontend",
   changedFiles: [
     { path: "src/day timeline.tsx", change: "modified", addedLines: 12 },
@@ -34,8 +34,8 @@ const LEAF_FACTS = {
 
 test("the files are those that still exist, the test files those changed or beside a changed file, each quoted for the shell", () => {
   assert.deepEqual(buildPlaceholderValues(LEAF_FACTS), {
-    mainCheckout: "/home/dev/navixis",
-    package: "frontend",
+    mainCheckout: "'/home/dev/my projects/navixis'",
+    package: "'frontend'",
     files: "'src/day timeline.tsx' 'src/it'\\''s.spec.ts' 'README.md'",
     testFiles: "'src/day timeline.test.tsx' 'src/it'\\''s.spec.ts'",
     slot: "1",
@@ -45,8 +45,8 @@ test("the files are those that still exist, the test files those changed or besi
   assert.deepEqual(
     buildPlaceholderValues({ ...LEAF_FACTS, changedFiles: [], slot: 0 }),
     {
-      mainCheckout: "/home/dev/navixis",
-      package: "frontend",
+      mainCheckout: "'/home/dev/my projects/navixis'",
+      package: "'frontend'",
       files: "",
       testFiles: "",
       slot: "0",

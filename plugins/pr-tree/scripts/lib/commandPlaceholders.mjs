@@ -4,6 +4,7 @@
 
 /**
  * What each placeholder becomes.
+ * Each value is quoted for the shell, so that a space in a path cannot split it.
  * - `mainCheckout`: the absolute path of the main checkout of the repo.
  * - `package`: the name of the leaf's package, as the settings key it: "frontend".
  * - `files`: the files the leaf changed that still exist, shell-quoted, space-separated.
@@ -117,8 +118,8 @@ export function buildPlaceholderValues({
     .filter((changedFile) => changedFile.change !== "deleted")
     .map((changedFile) => changedFile.path)
   return {
-    mainCheckout,
-    package: packageName,
+    mainCheckout: quoteForShell([mainCheckout]),
+    package: quoteForShell([packageName]),
     files: quoteForShell(existingChangedPaths),
     testFiles: quoteForShell(
       findTestFilesOfTouchedArea(existingChangedPaths, trackedFiles),
