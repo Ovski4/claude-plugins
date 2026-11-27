@@ -6,10 +6,11 @@
 // each: the leaves grouped by target branch (the plan's rules); the steps read from
 // GitHub, the leaf's status word and the drift from the plan (the reading of GitHub);
 // the queues of the developer and of the orchestrator (the inbox and the questions).
+import { measureLeaf } from "./countLeafLines.mjs"
 import { LEAF_STEPS, listStepIdsOfLeaf } from "./stepCatalog.mjs"
 import { evaluateCapturesBefore } from "./steps/capturesBefore.mjs"
 import { evaluateChecks } from "./steps/checks.mjs"
-import { evaluateCode, measureLeaf } from "./steps/code.mjs"
+import { evaluateCode } from "./steps/code.mjs"
 import { evaluateFindingsStep } from "./steps/findingsStep.mjs"
 import { evaluateReport } from "./steps/reportStep.mjs"
 import { evaluateSetup } from "./steps/setup.mjs"
@@ -80,12 +81,16 @@ export function computeLeafState(leaf, leafFacts, planSettings, settings) {
   // TODO: a launch the orchestrator ended, and a follow-up launched after a report,
   // are not told apart yet: they come with the command `launch`.
   const isLaunchLive = lastLaunch !== undefined && leafFacts.report === null
-  const context = {
-    leaf,
-    planSettings,
-    excludedGlobs: settings.lineCap.excluded,
-    isLaunchLive,
-  }
+  const excludedGlobs = settings.lineCap.excluded
+  const size = leafFacts.git
+    ? measureLeaf(
+        leafFacts.git.changedFiles,
+        leafFacts.report?.report.movedLines ?? 0,
+        excludedGlobs,
+        planSettings,
+      )
+    : null
+  const context = { leaf, planSettings, excludedGlobs, isLaunchLive, size }
   const applicableStepIds = listStepIdsOfLeaf(leaf, settings)
   let hasMetAgentStepNotDone = false
   const steps = LEAF_STEPS.map((step) => {
@@ -130,9 +135,7 @@ export function computeLeafState(leaf, leafFacts, planSettings, settings) {
     kind: leaf.kind,
     lane: leaf.lane,
     lines: {
-      count: leafFacts.git
-        ? measureLeaf({ ...leafFacts, git: leafFacts.git }, context).lines
-        : null,
+      count: size?.lines ?? null,
       estimate: leaf.estimateLines,
       target: planSettings.lineTarget,
       limit: planSettings.lineLimit,

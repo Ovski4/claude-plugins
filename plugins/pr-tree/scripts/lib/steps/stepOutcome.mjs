@@ -20,6 +20,8 @@
  * @property {import("../plan.mjs").Leaf} leaf
  * @property {import("../plan.mjs").PlanSettings} planSettings
  * @property {string[]} excludedGlobs the files left out of a leaf's size
+ * @property {import("../countLeafLines.mjs").LeafSize | null} size the leaf's size; null
+ *   before the leaf has a branch
  * @property {boolean} isLaunchLive whether an agent is at work on the leaf
  */
 /**

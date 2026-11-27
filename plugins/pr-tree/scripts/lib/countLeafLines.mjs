@@ -58,3 +58,32 @@ export function findSizeZone(lineCount, { lineTarget, lineLimit }) {
   if (lineCount > lineLimit) return "over-limit"
   return lineCount > lineTarget ? "over-target" : "within-target"
 }
+
+/**
+ * @typedef {object} LeafSize
+ * @property {number} lines the lines the leaf's diff adds or modifies
+ * @property {number} movedLines those of them the agent declares, in its report, as only
+ *   moved: Git shows a moved line as an added one. Attested, not observed.
+ * @property {SizeZone} zone where the size stands once the moved lines are taken off
+ */
+
+/**
+ * @param {import("./gitFacts.mjs").ChangedFile[]} changedFiles the leaf's diff
+ * @param {number} movedLines
+ * @param {string[]} excludedGlobs
+ * @param {{ lineTarget: number, lineLimit: number }} planSettings
+ * @returns {LeafSize}
+ */
+export function measureLeaf(
+  changedFiles,
+  movedLines,
+  excludedGlobs,
+  planSettings,
+) {
+  const { count } = countLeafLines(changedFiles, excludedGlobs)
+  return {
+    lines: count,
+    movedLines,
+    zone: findSizeZone(count - movedLines, planSettings),
+  }
+}

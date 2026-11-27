@@ -1,26 +1,8 @@
 // @ts-check
 // Step "code": the leaf's commits, and its size against the plan's target and limit.
-import { countLeafLines, findSizeZone } from "../countLeafLines.mjs"
 import { findLastCommandRun } from "../runs.mjs"
 import { evaluateSetup } from "./setup.mjs"
 import { UNDECIDED } from "./stepOutcome.mjs"
-
-/**
- * The leaf's size and where it stands: the lines the agent declares as only moved
- * (attested, in its report) are taken off before the size is compared with the target
- * and the limit, since Git shows a moved line as an added one.
- * @param {import("../leafFacts.mjs").LeafFacts & { git: import("../gitFacts.mjs").LeafGitFacts }} leafFacts
- * @param {import("./stepOutcome.mjs").StepContext} context
- */
-export function measureLeaf({ git, report }, { planSettings, excludedGlobs }) {
-  const { count } = countLeafLines(git.changedFiles, excludedGlobs)
-  const movedLines = report?.report.movedLines ?? 0
-  return {
-    lines: count,
-    movedLines,
-    zone: findSizeZone(count - movedLines, planSettings),
-  }
-}
 
 /**
  * Failed when the size is over the limit. Done when the leaf has a commit, is not over
@@ -31,8 +13,8 @@ export function measureLeaf({ git, report }, { planSettings, excludedGlobs }) {
  */
 export function evaluateCode(leafFacts, context) {
   const { git, runs } = leafFacts
-  if (!git) return UNDECIDED
-  const size = measureLeaf({ ...leafFacts, git }, context)
+  const { size } = context
+  if (!git || !size) return UNDECIDED
   const facts = {
     commits: git.commits.length,
     ...size,
