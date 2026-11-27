@@ -88,6 +88,12 @@ export const listReasonsTooLateForBeforeCaptures = (
  * @returns {BeforeCaptures}
  */
 export function registerBeforeCaptures(leafFolder, images, head) {
+  // Every image is read before the earlier captures are removed: a failure on one of
+  // them, or images given from the captures folder itself, must not lose the proof.
+  const imagesRead = images.map((image) => ({
+    file: path.basename(image),
+    content: fs.readFileSync(image),
+  }))
   const capturesFolder = path.join(leafFolder, BEFORE_CAPTURES_FOLDER)
   fs.rmSync(capturesFolder, { recursive: true, force: true })
   fs.mkdirSync(capturesFolder, { recursive: true })
@@ -95,13 +101,11 @@ export function registerBeforeCaptures(leafFolder, images, head) {
   const beforeCaptures = {
     takenAt: new Date().toISOString(),
     head,
-    captures: images.map((image) => {
-      const file = path.basename(image)
-      const imageContent = fs.readFileSync(image)
-      fs.writeFileSync(path.join(capturesFolder, file), imageContent)
+    captures: imagesRead.map(({ file, content }) => {
+      fs.writeFileSync(path.join(capturesFolder, file), content)
       return {
         file,
-        sha256: createHash("sha256").update(imageContent).digest("hex"),
+        sha256: createHash("sha256").update(content).digest("hex"),
       }
     }),
   }

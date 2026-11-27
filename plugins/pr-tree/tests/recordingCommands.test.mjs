@@ -230,6 +230,11 @@ test("capture before copies the images into the leaf's folder with their hash, a
     errorOutput: "",
   })
   const capturesFolder = path.join(leafFolder, "captures/before")
+  // Registered again from the folder they were copied to, they are still there.
+  assert.equal(
+    repo.runPrTree(worktree, "capture", "before", capturesFolder).exitCode,
+    0,
+  )
   assert.deepEqual(fs.readdirSync(capturesFolder).sort(), [
     "captures.json",
     "day.PNG",
