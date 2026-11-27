@@ -29,23 +29,26 @@ const isImage = (file) =>
  */
 export function listImagesToCapture(filesOrFolders) {
   /** @type {string[]} */
+  const images = []
+  /** @type {string[]} */
   const problems = []
-  const images = filesOrFolders.flatMap((fileOrFolder) => {
+  for (const fileOrFolder of filesOrFolders) {
     const stats = fs.statSync(fileOrFolder, { throwIfNoEntry: false })
     if (!stats) problems.push(`${fileOrFolder} does not exist`)
     else if (stats.isDirectory())
-      return fs
-        .readdirSync(fileOrFolder, { recursive: true, encoding: "utf8" })
-        .filter(isImage)
-        .sort()
-        .map((image) => path.join(fileOrFolder, image))
-    else if (isImage(fileOrFolder)) return [fileOrFolder]
+      images.push(
+        ...fs
+          .readdirSync(fileOrFolder, { recursive: true, encoding: "utf8" })
+          .filter(isImage)
+          .sort()
+          .map((image) => path.join(fileOrFolder, image)),
+      )
+    else if (isImage(fileOrFolder)) images.push(fileOrFolder)
     else
       problems.push(
         `${fileOrFolder} is not an image (${IMAGE_EXTENSIONS.join(", ")})`,
       )
-    return []
-  })
+  }
   const imageNames = images.map((image) => path.basename(image))
   const repeatedNames = imageNames.filter(
     (imageName, index) => imageNames.indexOf(imageName) !== index,
