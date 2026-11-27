@@ -7,14 +7,10 @@
 // the commands `plan render` and `plan approve`.
 import fs from "node:fs"
 import path from "node:path"
-import {
-  CommandFailure,
-  EXIT_CODE_NOT_USABLE,
-  failOnProblems,
-} from "./commandFailure.mjs"
+import { CommandFailure, EXIT_CODE_NOT_USABLE } from "./commandFailure.mjs"
+import { readCheckedJsonFile } from "./jsonFiles.mjs"
 import { LOCAL_FOLDER } from "./settings.mjs"
 import {
-  checkJsonText,
   filledText,
   listOf,
   objectOf,
@@ -194,15 +190,13 @@ export const locateLeafFolder = (planFolder, leafId) =>
  */
 export function readPlan(planFolder) {
   const planFile = path.join(planFolder, "plan.json")
-  if (!fs.existsSync(planFile))
+  const plan = /** @type {Plan | null} */ (
+    readCheckedJsonFile(planFile, PLAN_SHAPE)
+  )
+  if (!plan)
     throw new CommandFailure(
       `${planFile} is missing: the story has no plan yet.`,
       EXIT_CODE_NOT_USABLE,
     )
-  const { problems, content } = checkJsonText(
-    fs.readFileSync(planFile, "utf8"),
-    PLAN_SHAPE,
-  )
-  failOnProblems(`${planFile} is refused`, problems, EXIT_CODE_NOT_USABLE)
-  return /** @type {Plan} */ (content)
+  return plan
 }

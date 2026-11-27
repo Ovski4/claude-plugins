@@ -11,6 +11,7 @@ import {
   failOnProblems,
 } from "./commandFailure.mjs"
 import { listUnknownPlaceholders } from "./commandPlaceholders.mjs"
+import { readCheckedJsonFile } from "./jsonFiles.mjs"
 import {
   checkJsonText,
   filledText,
@@ -311,19 +312,10 @@ export function resolvePreferences(
  * @param {string} preferencesFile
  * @returns {Partial<Preferences>} {} when the developer wrote no such file
  */
-function readPreferencesFile(preferencesFile) {
-  if (!fs.existsSync(preferencesFile)) return {}
-  const { problems, content } = checkJsonText(
-    fs.readFileSync(preferencesFile, "utf8"),
-    PREFERENCES_SHAPE,
-  )
-  failOnProblems(
-    `${preferencesFile} is refused`,
-    problems,
-    EXIT_CODE_NOT_USABLE,
-  )
-  return /** @type {Partial<Preferences>} */ (content)
-}
+const readPreferencesFile = (preferencesFile) =>
+  /** @type {Partial<Preferences> | null} */ (
+    readCheckedJsonFile(preferencesFile, PREFERENCES_SHAPE)
+  ) ?? {}
 
 /**
  * @param {string} mainCheckout

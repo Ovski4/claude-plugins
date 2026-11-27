@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import { fillPlaceholders } from "./commandPlaceholders.mjs"
+import { readJsonLines } from "./jsonFiles.mjs"
 
 /**
  * @typedef {object} RunOfOneCommand
@@ -55,15 +56,10 @@ export function appendRun(leafFolder, run) {
  * @param {string} leafFolder
  * @returns {Run[]} oldest first; [] when nothing was recorded for the leaf
  */
-export function readRuns(leafFolder) {
-  const runsFile = path.join(leafFolder, RUNS_FILE)
-  if (!fs.existsSync(runsFile)) return []
-  return fs
-    .readFileSync(runsFile, "utf8")
-    .split("\n")
-    .filter((line) => line !== "")
-    .map((line) => JSON.parse(line))
-}
+export const readRuns = (leafFolder) =>
+  readJsonLines(path.join(leafFolder, RUNS_FILE)).map((line) =>
+    JSON.parse(line),
+  )
 
 /** @param {RunOfOneCommand} commandRun */
 export const hasCommandFailed = (commandRun) =>

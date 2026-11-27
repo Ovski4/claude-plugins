@@ -4,9 +4,9 @@
 // parsed.
 // TODO: writing the register, ending a launch that will not report and follow-up
 // launches are missing: they come with the command `launch`.
-import fs from "node:fs"
 import path from "node:path"
 import { EXIT_CODE_NOT_USABLE, failOnProblems } from "./commandFailure.mjs"
+import { readJsonLines } from "./jsonFiles.mjs"
 import {
   checkJsonText,
   filledText,
@@ -48,12 +48,9 @@ const LAUNCH_SHAPE = objectOf({
  */
 export function readLaunches(planFolder) {
   const launchesFile = path.join(planFolder, "launches.jsonl")
-  if (!fs.existsSync(launchesFile)) return []
-  const lines = fs
-    .readFileSync(launchesFile, "utf8")
-    .split("\n")
-    .filter((line) => line.trim() !== "")
-  const checkedLines = lines.map((line) => checkJsonText(line, LAUNCH_SHAPE))
+  const checkedLines = readJsonLines(launchesFile).map((line) =>
+    checkJsonText(line, LAUNCH_SHAPE),
+  )
   failOnProblems(
     `${launchesFile} is refused`,
     checkedLines.flatMap(({ problems }, lineIndex) =>
