@@ -22,11 +22,19 @@ const WAY_TO_GET_STEP_DONE = {
 /**
  * @param {import("./computeState.mjs").LeafState} leaf
  * @param {Record<string, string>} stepLabels per step id
- * @param {boolean} hasUncommittedEdit whether a tracked file of the worktree is modified
+ * @param {object} worktreeFacts
+ * @param {boolean} worktreeFacts.hasUncommittedEdit whether a tracked file of the
+ *   worktree is modified
+ * @param {{ subject: string }[]} worktreeFacts.commitsNoReviewSaw
  * @returns {string[]} one entry per step of the leaf that comes before the PR and is not
- *   done, and one for an edit the PR would not hold; [] when the gate is open
+ *   done, one for commits no review saw, one for an edit the PR would not hold; [] when
+ *   the gate is open
  */
-export const listWhatGateWaitsFor = (leaf, stepLabels, hasUncommittedEdit) =>
+export const listWhatGateWaitsFor = (
+  leaf,
+  stepLabels,
+  { hasUncommittedEdit, commitsNoReviewSaw },
+) =>
   keepProblems([
     ...leaf.steps.map(
       (step, stepIndex) =>
@@ -35,6 +43,8 @@ export const listWhatGateWaitsFor = (leaf, stepLabels, hasUncommittedEdit) =>
         step.state !== "not-applicable" &&
         `${describeStep(step, stepIndex + 1, stepLabels[step.id])}. To do: ${WAY_TO_GET_STEP_DONE[step.id]}.`,
     ),
+    commitsNoReviewSaw.length > 0 &&
+      `${commitsNoReviewSaw.length} commit(s) came after the last reviewed one and are no kept finding's commit, so no review saw them: ${commitsNoReviewSaw.map(({ subject }) => `"${subject}"`).join(", ")}. To do: run the review on the leaf's diff as it is now, and register its findings again.`,
     hasUncommittedEdit &&
       "A tracked file holds an edit that is not committed: the PR would not hold it. Commit it or discard it, then run pr-tree run checks again.",
   ])

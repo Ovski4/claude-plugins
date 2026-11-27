@@ -161,14 +161,28 @@ test("a leaf at work says what runs, what failed, what is stale and what the siz
   )
 })
 
-test("the gate waits for every step before the PR that is not done and for an uncommitted edit, and says what to do for each", () => {
+test("the gate waits for every step before the PR that is not done, for commits no review saw and for an uncommitted edit, and says what to do for each", () => {
+  const NOTHING_IN_THE_WAY = {
+    hasUncommittedEdit: false,
+    commitsNoReviewSaw: [],
+  }
   assert.deepEqual(
-    listWhatGateWaitsFor(computeLeaf({}), STEP_LABELS, false),
+    listWhatGateWaitsFor(computeLeaf({}), STEP_LABELS, NOTHING_IN_THE_WAY),
     [],
   )
-  assert.deepEqual(listWhatGateWaitsFor(computeLeaf({}), STEP_LABELS, true), [
-    "A tracked file holds an edit that is not committed: the PR would not hold it. Commit it or discard it, then run pr-tree run checks again.",
-  ])
+  assert.deepEqual(
+    listWhatGateWaitsFor(computeLeaf({}), STEP_LABELS, {
+      hasUncommittedEdit: true,
+      commitsNoReviewSaw: [
+        { subject: "feat(e2e): one more table | NC-1435" },
+        { subject: "fix(e2e): typo | NC-1435" },
+      ],
+    }),
+    [
+      '2 commit(s) came after the last reviewed one and are no kept finding\'s commit, so no review saw them: "feat(e2e): one more table | NC-1435", "fix(e2e): typo | NC-1435". To do: run the review on the leaf\'s diff as it is now, and register its findings again.',
+      "A tracked file holds an edit that is not committed: the PR would not hold it. Commit it or discard it, then run pr-tree run checks again.",
+    ],
+  )
   assert.deepEqual(
     listWhatGateWaitsFor(
       computeLeaf(
@@ -180,7 +194,7 @@ test("the gate waits for every step before the PR that is not done and for an un
         buildLeaf(),
       ),
       STEP_LABELS,
-      false,
+      NOTHING_IN_THE_WAY,
     ),
     [
       "[>] 1. Worktree setup (setup): running, observed by command. To do: run pr-tree run setup.",

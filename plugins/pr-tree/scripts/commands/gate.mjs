@@ -6,6 +6,7 @@ import {
   failOnProblems,
 } from "../lib/commandFailure.mjs"
 import { computeLeafState } from "../lib/computeState.mjs"
+import { listCommitsNoReviewSaw } from "../lib/findings.mjs"
 import { listWhatGateWaitsFor } from "../lib/gate.mjs"
 import { hasModifiedTrackedFiles } from "../lib/gitFacts.mjs"
 import { readLeafFolderFacts } from "../lib/leafFacts.mjs"
@@ -19,19 +20,22 @@ export const gateCommand = {
   run(_, { currentFolder, print }) {
     const { settings, plan, leaf, planFolder, launchesOfPlan, worktree, git } =
       openCurrentLeaf(currentFolder)
-    const leafState = computeLeafState(
-      leaf,
-      { ...readLeafFolderFacts(planFolder, leaf.id, launchesOfPlan), git },
-      plan.settings,
-      settings,
-    )
+    const leafFacts = {
+      ...readLeafFolderFacts(planFolder, leaf.id, launchesOfPlan),
+      git,
+    }
+    const leafState = computeLeafState(leaf, leafFacts, plan.settings, settings)
     failOnProblems(
       `The gate is closed for the leaf ${leaf.id}: do not open the PR`,
-      listWhatGateWaitsFor(
-        leafState,
-        listEnglishStepLabels(settings.steps),
-        hasModifiedTrackedFiles(worktree.root),
-      ),
+      listWhatGateWaitsFor(leafState, listEnglishStepLabels(settings.steps), {
+        hasUncommittedEdit: hasModifiedTrackedFiles(worktree.root),
+        commitsNoReviewSaw: listCommitsNoReviewSaw(
+          git.commits,
+          Object.values(leafFacts.findings).flatMap((accepted) =>
+            accepted ? [accepted.findingsFile] : [],
+          ),
+        ),
+      }),
       EXIT_CODE_RULE_BROKEN,
     )
     print(

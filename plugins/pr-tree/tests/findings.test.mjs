@@ -4,6 +4,7 @@ import { test } from "node:test"
 import {
   checkFindingsText,
   countFindingsByDecision,
+  listCommitsNoReviewSaw,
 } from "../scripts/lib/findings.mjs"
 import {
   buildReviewFindingsOfNc1435,
@@ -223,4 +224,35 @@ test("a commit kept by one findings step cannot be kept again by the other", () 
       '"findings[1].commit" is already the commit of a kept finding of simplify: one commit per kept finding',
     ],
   )
+})
+
+test("a commit that came after the last reviewed one, and that no kept finding names, was seen by no review", () => {
+  const simplify = buildSimplifyFindingsOfNc1435()
+  const review = buildReviewFindingsOfNc1435()
+  // The review's diff ended on the third commit; the two after it are its kept findings.
+  assert.deepEqual(
+    listCommitsNoReviewSaw(NC_1435_COMMITS, [simplify, review]),
+    [],
+  )
+  const lateCommit = {
+    sha: "f".repeat(40),
+    subject: "feat(e2e): one more table | NC-1435",
+  }
+  assert.deepEqual(
+    listCommitsNoReviewSaw(
+      [...NC_1435_COMMITS, lateCommit],
+      [simplify, review],
+    ),
+    [lateCommit],
+  )
+  // With the simplify step alone, the review's two commits were reviewed by nobody.
+  assert.deepEqual(
+    listCommitsNoReviewSaw(NC_1435_COMMITS, [simplify]).map(
+      (commit) => commit.sha,
+    ),
+    [NC_1435_COMMITS[3].sha, NC_1435_COMMITS[4].sha],
+  )
+  // Nothing tells what was reviewed: no accepted file, or a branch whose hashes changed.
+  assert.deepEqual(listCommitsNoReviewSaw(NC_1435_COMMITS, []), [])
+  assert.deepEqual(listCommitsNoReviewSaw([lateCommit], [simplify, review]), [])
 })

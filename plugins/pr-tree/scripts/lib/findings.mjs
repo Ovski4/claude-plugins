@@ -119,6 +119,32 @@ const listCommitOfEachKeptFinding = (findingsFile, branchCommits) =>
       : undefined,
   )
 
+/**
+ * The commits of a leaf that no review saw: those that came after the last commit a
+ * review had in its diff, and that are not the commit of a kept finding.
+ * @param {{ sha: string, subject: string }[]} branchCommits oldest first
+ * @param {FindingsFile[]} acceptedFindingsFiles those of the leaf's findings steps
+ * @returns {{ sha: string, subject: string }[]} [] too when no accepted file names a
+ *   commit of the branch as the end of its diff: nothing then tells what was reviewed
+ */
+export function listCommitsNoReviewSaw(branchCommits, acceptedFindingsFiles) {
+  const lastReviewedIndex = Math.max(
+    -1,
+    ...acceptedFindingsFiles.map(({ target }) =>
+      branchCommits.findIndex((commit) =>
+        isSameCommit(commit.sha, target.head),
+      ),
+    ),
+  )
+  if (lastReviewedIndex === -1) return []
+  const commitsOfKeptFindings = acceptedFindingsFiles.flatMap((findingsFile) =>
+    listCommitOfEachKeptFinding(findingsFile, branchCommits),
+  )
+  return branchCommits
+    .slice(lastReviewedIndex + 1)
+    .filter((commit) => !commitsOfKeptFindings.includes(commit.sha))
+}
+
 /** @type {Record<Finding["decision"], (finding: Finding) => string | false>} */
 const MISSING_FIELD_OF_DECISION = {
   kept: (finding) =>
