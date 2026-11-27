@@ -15,6 +15,24 @@
   --item-color: var(--text-muted);
   cursor: auto;
 }
+/* Its uses on the captures, in the same grey: hidden until the switch is on or the
+   developer points at the item. They pick nothing, so clicks go through them. */
+.not-outlined-use {
+  --verdict: var(--text-muted);
+  display: none;
+  pointer-events: none;
+}
+.not-outlined-uses .not-outlined-use,
+.not-outlined-use.pointed {
+  display: inline;
+}
+.not-outlined-use.pointed {
+  --verdict: var(--text);
+}
+.not-outlined-use.pointed .outline {
+  fill: var(--text);
+  fill-opacity: 0.12;
+}
 .screens svg {
   display: block;
   max-width: 100%;

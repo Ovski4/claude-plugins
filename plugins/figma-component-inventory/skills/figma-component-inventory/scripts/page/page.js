@@ -101,21 +101,30 @@ function createBadge(box, badgeText, badgeWidth, badgePlace) {
   ]
 }
 
+/**
+ * The dotted line, its halo and its badge, in the colour of `--verdict`.
+ * @param {{ box: Box, id: string, badgeWidth: number }} outlined
+ * @param {boolean} isThickEnoughToOutline false: the badge only
+ */
+function createOutlineShapes(outlined, isThickEnoughToOutline) {
+  return [
+    ...(isThickEnoughToOutline
+      ? [
+          createSvgElement("rect", { class: "outline-halo", ...outlined.box }),
+          createSvgElement("rect", { class: "outline", ...outlined.box }),
+        ]
+      : []),
+    ...createBadge(outlined.box, outlined.id, outlined.badgeWidth, "above"),
+  ]
+}
+
 /** @param {DrawnScreen["outlines"][number]} outline */
 function createOutline(outline) {
   const group = createSvgElement("g", {
     class: classOfPart(outline),
     "data-candidate": outline.candidateNumber,
   })
-  if (outline.isThickEnoughToOutline) {
-    group.append(
-      createSvgElement("rect", { class: "outline-halo", ...outline.box }),
-      createSvgElement("rect", { class: "outline", ...outline.box }),
-    )
-  }
-  group.append(
-    ...createBadge(outline.box, outline.id, outline.badgeWidth, "above"),
-  )
+  group.append(...createOutlineShapes(outline, outline.isThickEnoughToOutline))
   return group
 }
 
@@ -168,6 +177,48 @@ function createLooseText(looseText) {
     ...createBadge(looseText.box, looseText.tag, looseText.tagWidth, "beside"),
   )
   return group
+}
+
+/**
+ * A use of a component without an outline: grey and dotted, shown by its own switch or
+ * while the developer points at its item of the "Not outlined" list.
+ * @param {DrawnScreen["notOutlinedUses"][number]} use
+ */
+function createNotOutlinedUse(use) {
+  const group = createSvgElement("g", {
+    class: "not-outlined-use",
+    "data-not-outlined": use.notOutlinedIndex,
+  })
+  group.append(...createOutlineShapes(use, true))
+  return group
+}
+
+/**
+ * The last layer of each capture's drawing: a copy of the pointed uses goes there, as
+ * their box is often the box of an outlined component (the field inside a select), whose
+ * outline would hide them. The uses themselves keep their order, the largest first.
+ * @type {{ svg: SVGSVGElement, layer: SVGGElement }[]}
+ */
+const pointedUseLayers = []
+
+/**
+ * Shows on the captures the uses of one item of the "Not outlined" list, or none.
+ * @param {number | null} notOutlinedIndex
+ */
+function pointAtNotOutlined(notOutlinedIndex) {
+  for (const { svg, layer } of pointedUseLayers) {
+    layer.replaceChildren(
+      ...[
+        ...svg.querySelectorAll(
+          `.not-outlined-use[data-not-outlined="${notOutlinedIndex}"]`,
+        ),
+      ].map((use) => {
+        const copy = /** @type {Element} */ (use.cloneNode(true))
+        copy.classList.add("pointed")
+        return copy
+      }),
+    )
+  }
 }
 
 /**
@@ -326,10 +377,14 @@ function drawScreen(screen) {
     }),
     ...createVeilOverSameComponents(screen),
     isolationMask,
+    ...screen.notOutlinedUses.map(createNotOutlinedUse),
     ...screen.outlines.map(createOutline),
     ...screen.labels.map(createLabel),
     ...screen.looseTexts.map(createLooseText),
   )
+  const pointedUseLayer = /** @type {SVGGElement} */ (createSvgElement("g", {}))
+  svg.append(pointedUseLayer)
+  pointedUseLayers.push({ svg, layer: pointedUseLayer })
   isolationMasks.push({ screen, isolationMask })
   svg.addEventListener("click", (event) => {
     const label =
@@ -472,10 +527,20 @@ function drawHeader() {
  */
 function drawNotOutlined() {
   getElement("not-outlined-heading").hidden = !inventory.notOutlined.length
-  for (const { name, reason, reviewHash } of inventory.notOutlined) {
+  for (const [
+    notOutlinedIndex,
+    { name, reason, reviewHash },
+  ] of inventory.notOutlined.entries()) {
     const title = createElement("strong", name)
     title.className = "item-title"
     const item = createElement("li")
+    // Its check box takes the focus: what pointing shows, the focus shows too.
+    item.addEventListener("mouseenter", () =>
+      pointAtNotOutlined(notOutlinedIndex),
+    )
+    item.addEventListener("focusin", () => pointAtNotOutlined(notOutlinedIndex))
+    item.addEventListener("mouseleave", () => pointAtNotOutlined(null))
+    item.addEventListener("focusout", () => pointAtNotOutlined(null))
     item.append(
       title,
       reason,
@@ -892,6 +957,7 @@ function copyFeedbackText() {
 drawHeader()
 const drawnScreens = inventory.screens.map(drawScreen)
 wireSettingSwitch("texts-outside-leaves")
+wireSettingSwitch("not-outlined-uses")
 wireSettingSwitch(HIDE_OUT_OF_SCOPE_SWITCH_ID, () => {
   // An isolated component may be one that has just been hidden.
   isolate(null)
