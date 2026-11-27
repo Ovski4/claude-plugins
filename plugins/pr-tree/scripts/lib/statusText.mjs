@@ -3,6 +3,8 @@
 // agent who runs a command: each leaf with its checklist, each step with its state, how
 // it is proven and what was seen.
 
+import { describeFindingsCounts } from "./findings.mjs"
+
 /** @type {Record<import("./computeState.mjs").StepStateName, string>} */
 const MARK_OF_STATE = {
   done: "[x]",
@@ -13,48 +15,49 @@ const MARK_OF_STATE = {
 }
 
 /**
- * @param {import("./steps/stepOutcome.mjs").StepFacts} facts those of a command run
+ * What was seen for a step, composed from its facts. Each step's facts are those its
+ * module declares.
+ * @typedef {(facts: any, state: import("./computeState.mjs").StepStateName) => string} DescribeWhatWasSeen
+ */
+
+/**
+ * @param {import("./runs.mjs").CommandRunFacts & Partial<import("./steps/checks.mjs").ChecksFacts>} facts
  * @param {import("./computeState.mjs").StepStateName} state
  */
 function describeCommandStep(facts, state) {
   if (state === "failed") return `failed: ${facts.failedCommand}`
   if (state === "waiting")
     return `to run again: ${facts.commitsSince} commit(s) since the last run`
-  const commands = /** @type {string[]} */ (facts.commands)
-  const skippedCommands = /** @type {string[]} */ (facts.skippedCommands)
-  return `${commands.length} command(s) passed in ${Math.round(/** @type {number} */ (facts.seconds))} s${
-    skippedCommands.length ? `, ${skippedCommands.length} skipped` : ""
+  return `${facts.commands.length} command(s) passed in ${Math.round(facts.seconds)} s${
+    facts.skippedCommands.length
+      ? `, ${facts.skippedCommands.length} skipped`
+      : ""
   }`
 }
 
-/**
- * @param {import("./steps/stepOutcome.mjs").StepFacts} facts those of a findings step
- */
+/** @param {import("./steps/findingsStep.mjs").FindingsStepFacts} facts */
 const describeFindingsStep = (facts) =>
   facts.problems
-    ? /** @type {string[]} */ (facts.problems).join("; ")
-    : `${facts.kept} kept, one commit each; ${facts.skipped} skipped; ${facts.questions} left as a question; commits cross-checked on the branch`
+    ? facts.problems.join("; ")
+    : `${describeFindingsCounts(facts)}; commits cross-checked on the branch`
 
-/**
- * What was seen for a step, composed from its facts.
- * @type {Record<string, (facts: import("./steps/stepOutcome.mjs").StepFacts, state: import("./computeState.mjs").StepStateName) => string>}
- */
+/** @type {Record<string, DescribeWhatWasSeen>} */
 const WHAT_WAS_SEEN_OF_STEP = {
   setup: describeCommandStep,
   checks: describeCommandStep,
-  "captures-before": (facts) =>
-    `${/** @type {string[]} */ (facts.captures).length} capture(s), taken before the first changed file`,
-  code: (facts) =>
+  "captures-before": (
+    /** @type {import("./steps/capturesBefore.mjs").CapturesBeforeFacts} */ facts,
+  ) =>
+    `${facts.captures.length} capture(s), taken before the first changed file`,
+  code: (/** @type {import("./steps/code.mjs").CodeFacts} */ facts) =>
     `${facts.commits} commit(s), ${facts.lines} added or modified lines${
       facts.movedLines ? `, of which ${facts.movedLines} moved` : ""
     } (target ${facts.target}, limit ${facts.limit}${
-      /** @type {string[]} */ (facts.excluded).length
-        ? `, without ${/** @type {string[]} */ (facts.excluded).join(", ")}`
-        : ""
+      facts.excluded.length ? `, without ${facts.excluded.join(", ")}` : ""
     })`,
   simplify: describeFindingsStep,
   review: describeFindingsStep,
-  report: (facts) =>
+  report: (/** @type {import("./steps/reportStep.mjs").ReportFacts} */ facts) =>
     `${facts.questions} question(s) for the developer, ${facts.diffLines} lines`,
 }
 

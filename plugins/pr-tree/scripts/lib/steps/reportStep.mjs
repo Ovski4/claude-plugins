@@ -4,6 +4,11 @@
 import { UNDECIDED } from "./stepOutcome.mjs"
 
 /**
+ * @typedef {{ prUrl: string, diffLines: number, questions: number }} ReportFacts
+ * `questions`: how many go to the developer.
+ */
+
+/**
  * Done when a report is accepted.
  * Facts: `prUrl`, `diffLines`, `questions` (how many go to the developer).
  * @type {import("./stepOutcome.mjs").StepRule}

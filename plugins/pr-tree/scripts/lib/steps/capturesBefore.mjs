@@ -4,6 +4,11 @@
 import { UNDECIDED } from "./stepOutcome.mjs"
 
 /**
+ * @typedef {{ captures: string[], head: string }} CapturesBeforeFacts
+ * `captures`: the names of the images. `head`: the commit they were taken on.
+ */
+
+/**
  * Done when at least one capture is registered.
  * Facts: `captures` (the image names), `head` (the commit they were taken on).
  * @type {import("./stepOutcome.mjs").StepRule}

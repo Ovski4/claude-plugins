@@ -4,6 +4,12 @@ import { findLastCommandRun } from "../runs.mjs"
 import { UNDECIDED } from "./stepOutcome.mjs"
 
 /**
+ * @typedef {import("../countLeafLines.mjs").LeafSize & { commits: number, target: number, limit: number, excluded: string[] }} CodeFacts
+ * `commits`: the leaf's own commits. `target`, `limit`: the plan's. `excluded`: the
+ * globs of the files left out of the size.
+ */
+
+/**
  * Failed when the size is over the limit. Done when the leaf has a commit, is not over
  * the limit, and the checks were run on one of its commits. Running from the moment the
  * setup is done, while an agent is at work.

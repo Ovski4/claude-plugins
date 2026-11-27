@@ -6,6 +6,12 @@ import { describeCommandRun, findLastCommandRun } from "../runs.mjs"
 import { UNDECIDED } from "./stepOutcome.mjs"
 
 /**
+ * @typedef {import("../runs.mjs").CommandRunFacts & { head: string, commitsSince: number }} ChecksFacts
+ * `head`: the commit the last run was on. `commitsSince`: the commits of the branch that
+ * came after it.
+ */
+
+/**
  * Done when the last run passed on the branch's last commit; failed when it failed
  * there. Waiting, with `commitsSince`, when commits came after the last run.
  * Facts: those of a command run, `head` (the commit it ran on) and `commitsSince`.

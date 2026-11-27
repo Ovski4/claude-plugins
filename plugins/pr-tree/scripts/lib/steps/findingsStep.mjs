@@ -9,6 +9,12 @@ import {
 import { UNDECIDED } from "./stepOutcome.mjs"
 
 /**
+ * @typedef {{ kept: number, skipped: number, questions: number, base: string, head: string, note?: string, problems?: string[] }} FindingsStepFacts
+ * The findings by decision, the two commits of the reviewed diff, the agent's note, and
+ * what no longer holds of the kept findings' commits when the step failed.
+ */
+
+/**
  * Done when a findings file is accepted and each kept finding still has its commit on
  * the branch; failed when a commit is gone.
  * Facts: `kept`, `skipped`, `questions`, `base` and `head` (the reviewed diff), `note`,

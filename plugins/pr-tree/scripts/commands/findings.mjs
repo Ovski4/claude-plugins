@@ -12,6 +12,7 @@ import {
   acceptFindings,
   checkFindingsText,
   countFindingsByDecision,
+  describeFindingsCounts,
   FINDINGS_STEPS,
 } from "../lib/findings.mjs"
 import { readFileToRegister } from "../lib/jsonFiles.mjs"
@@ -37,12 +38,12 @@ export const findingsCommand = {
     const { problems, findingsFile } = checkFindingsText(fileText, step, git)
     failOnProblems(`${file} is refused`, problems, EXIT_CODE_RULE_BROKEN)
     acceptFindings(leafFolder, step, fileText)
-    const { kept, skipped, questions } = countFindingsByDecision(
+    const counts = countFindingsByDecision(
       /** @type {import("../lib/findings.mjs").FindingsFile} */ (findingsFile),
     )
     print(
-      `Findings of ${step} accepted for the leaf ${leaf.id}: ${kept} kept, one commit each; ${skipped} skipped; ${questions} left as a question.${
-        kept
+      `Findings of ${step} accepted for the leaf ${leaf.id}: ${describeFindingsCounts(counts)}.${
+        counts.kept
           ? " Their commits came after the checks: run pr-tree run checks again before pr-tree gate."
           : ""
       }`,
