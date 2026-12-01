@@ -1,0 +1,10 @@
+{
+  "name": "github-pr-media-uploads",
+  "version": "0.2.0",
+  "description": "/github-pr-media-uploads puts validation screenshots and videos in a GitHub pull request description or review comment, uploaded from a browser signed in to your account, after you approve them",
+  "author": {
+    "name": "Baptiste Bouchereau",
+    "url": "https://github.com/ovski4"
+  },
+  "license": "MIT"
+}

@@ -95,6 +95,15 @@ const writeInEveryLanguage = buildWriterInEveryLanguage(OWN_PAGE_TEXTS)
  * @property {number} tagWidth
  */
 /**
+ * A use of a Figma component that is no React component of its own: the page draws it in
+ * grey, under its own switch, or while the developer points at its item of the list.
+ * @typedef {object} DrawnNotOutlinedUse
+ * @property {number} notOutlinedIndex the item of `notOutlined` it belongs to
+ * @property {string} id what its badge says: "6", or "6b" when the candidate has several uses
+ * @property {Box} box
+ * @property {number} badgeWidth
+ */
+/**
  * @typedef {Pick<ScreenToDraw, "number" | "capture" | "figmaUrl" | "captureDataUrl"> & {
  *   linkText: TextInEveryLanguage,
  *   tabName: string,
@@ -102,6 +111,7 @@ const writeInEveryLanguage = buildWriterInEveryLanguage(OWN_PAGE_TEXTS)
  *   outlines: DrawnOutline[],
  *   labels: DrawnLabel[],
  *   looseTexts: DrawnLooseText[],
+ *   notOutlinedUses: DrawnNotOutlinedUse[],
  *   reviewHash: string,
  * }} DrawnScreen
  * `ownBox`: what holds the capture and its labels.
@@ -132,6 +142,9 @@ const writeInEveryLanguage = buildWriterInEveryLanguage(OWN_PAGE_TEXTS)
  * A Figma component the page draws no outline for, on all or some of its uses.
  * @typedef {object} NotOutlined
  * @property {string} name its number and Figma name, with the uses concerned: "6 Segment", "17 · écrans 1 4 Mode settings"
+ * @property {TextInEveryLanguage | null} drawnOnScreens "écrans 2 3" when its uses are on
+ *   some screens only and its name does not say which: pointing at it shows nothing on the
+ *   other tabs. Null otherwise.
  * @property {string} reason what draws it instead, as the model wrote it
  * @property {string} reviewHash changes when the developer has to check it again: its uses, its reason
  */
@@ -393,6 +406,68 @@ function drawScreen(screen, { outlinedCandidates, buildPart }) {
   }
 }
 
+/**
+ * The Figma components the page draws no outline for, one item per candidate, or per
+ * exception of an outlined candidate, with the uses concerned.
+ * @param {JudgedCandidate[]} judgedCandidates
+ */
+function listPartsNotOutlined(judgedCandidates) {
+  return judgedCandidates.flatMap((candidate) =>
+    candidate.outlined
+      ? candidate.partsNotOutlined.map((part) => ({
+          name: namePartNotOutlined(
+            candidate,
+            part,
+            translateForCorrectionTargets,
+          ),
+          reason: part.note,
+          instances: part.instances,
+          isNamedByScreens: part.isNamedByScreens,
+          // An exception always leaves outlined uses beside it: each of its uses takes
+          // a letter.
+          uses: part.instances.map((instance) => ({
+            instance,
+            id: `${candidate.number}${instance.letter}`,
+          })),
+        }))
+      : [
+          {
+            name: `${candidate.number} ${candidate.figmaName}`,
+            // render.mjs refuses a candidate without an outline that has no note.
+            reason: candidate.note ?? "",
+            instances: candidate.instances,
+            isNamedByScreens: false,
+            uses: candidate.instances.map((instance) => ({
+              instance,
+              id: nameOutline(candidate, instance),
+            })),
+          },
+        ],
+  )
+}
+
+/**
+ * The uses of the components without an outline drawn on one screen, the largest first so
+ * that a smaller one stays on top of it.
+ * @param {ReturnType<typeof listPartsNotOutlined>} partsNotOutlined
+ * @param {number} screenNumber
+ * @returns {DrawnNotOutlinedUse[]}
+ */
+function drawNotOutlinedUses(partsNotOutlined, screenNumber) {
+  return partsNotOutlined
+    .flatMap((part, notOutlinedIndex) =>
+      part.uses
+        .filter(({ instance }) => instance.screen === screenNumber)
+        .map(({ instance, id }) => ({
+          notOutlinedIndex,
+          id,
+          box: instance.box,
+          badgeWidth: measureBadge(id),
+        })),
+    )
+    .toSorted((a, b) => measureArea(b.box) - measureArea(a.box))
+}
+
 /** @param {DrawingBox[]} boxes */
 function findCommonBox(boxes) {
   const left = Math.min(...boxes.map((box) => box.left))
@@ -487,6 +562,7 @@ export function buildPageDrawing({ screens, judgedCandidates, fingerprint }) {
     verdict,
     isSameOnEveryScreen: numbersSameOnEveryScreen.has(candidate.number),
   })
+  const partsNotOutlined = listPartsNotOutlined(judgedCandidates)
   const tabNames = nameScreenTabs(screens)
   const drawnScreens = screens.map((screen, screenIndex) => ({
     number: screen.number,
@@ -500,6 +576,7 @@ export function buildPageDrawing({ screens, judgedCandidates, fingerprint }) {
     ),
     tabName: tabNames[screenIndex],
     ...drawScreen(screen, { outlinedCandidates, buildPart }),
+    notOutlinedUses: drawNotOutlinedUses(partsNotOutlined, screen.number),
   }))
 
   const explanations = outlinedCandidates.flatMap((candidate) =>
@@ -578,35 +655,26 @@ export function buildPageDrawing({ screens, judgedCandidates, fingerprint }) {
     reviewKey: hashWhatIsReviewed(screens.map((screen) => screen.figmaUrl)),
     commonBox: findCommonBox(drawnScreens.map((screen) => screen.ownBox)),
     explanations,
-    notOutlined: judgedCandidates
-      .flatMap((candidate) =>
-        candidate.outlined
-          ? candidate.partsNotOutlined.map((part) => ({
-              name: namePartNotOutlined(
-                candidate,
-                part,
-                translateForCorrectionTargets,
-              ),
-              reason: part.note,
-              instances: part.instances,
-            }))
-          : [
-              {
-                name: `${candidate.number} ${candidate.figmaName}`,
-                // render.mjs refuses a candidate without an outline that has no note.
-                reason: candidate.note ?? "",
-                instances: candidate.instances,
-              },
-            ],
-      )
-      .map(({ name, reason, instances }) => ({
-        name,
-        reason,
-        reviewHash: hashWhatIsReviewed({
-          nodeIds: instances.map((instance) => instance.nodeId),
+    notOutlined: partsNotOutlined.map(
+      ({ name, reason, instances, isNamedByScreens }) => {
+        const screenNumbers = listScreenNumbers(instances)
+        const isOnSomeScreensOnly =
+          !isNamedByScreens && screenNumbers.length < screens.length
+        return {
+          name,
+          drawnOnScreens: isOnSomeScreensOnly
+            ? writeInEveryLanguage((translate) =>
+                nameScreens(screenNumbers, translate),
+              )
+            : null,
           reason,
-        }),
-      })),
+          reviewHash: hashWhatIsReviewed({
+            nodeIds: instances.map((instance) => instance.nodeId),
+            reason,
+          }),
+        }
+      },
+    ),
     correctableCandidates: outlinedCandidates.map((candidate) => ({
       number: candidate.number,
       figmaName: candidate.figmaName,

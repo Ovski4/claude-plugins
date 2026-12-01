@@ -2,28 +2,31 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import {
-  buildScreenshotsBlock,
-  placeScreenshotsInComment,
-  placeScreenshotsInDescription,
-} from "../scripts/lib/screenshotsBlock.mjs"
+  buildMediaBlock,
+  chooseSectionHeading,
+  placeMediaInComment,
+  placeMediaInDescription,
+} from "../scripts/lib/mediaBlock.mjs"
 
 const TEMPLATE_PLACEHOLDER =
   "- <!-- SCREENSHOT PLACEHOLDER -->\n  ![screenshot](<!-- url -->)"
 
-const SCREENSHOTS_BLOCK = buildScreenshotsBlock([
+const MEDIA_BLOCK = buildMediaBlock([
   {
     caption: "Editor, Continuous mode",
-    imageUrl: "https://github.com/user-attachments/assets/aaa-111",
+    fileUrl: "https://github.com/user-attachments/assets/aaa-111",
+    isVideo: false,
   },
   {
     caption: "Editor, Period mode",
-    imageUrl: "https://github.com/user-attachments/assets/bbb-222",
+    fileUrl: "https://github.com/user-attachments/assets/bbb-222",
+    isVideo: false,
   },
 ])
 
 test("the block shows each caption above its image, in order, between the markers", () => {
   assert.equal(
-    SCREENSHOTS_BLOCK,
+    MEDIA_BLOCK,
     "<!-- screenshots -->\n\n" +
       "**Editor, Continuous mode**\n\n![Editor, Continuous mode](https://github.com/user-attachments/assets/aaa-111)\n\n" +
       "**Editor, Period mode**\n\n![Editor, Period mode](https://github.com/user-attachments/assets/bbb-222)\n\n" +
@@ -31,29 +34,55 @@ test("the block shows each caption above its image, in order, between the marker
   )
 })
 
+test("a video shows its link alone under its caption, so that GitHub plays it", () => {
+  assert.equal(
+    buildMediaBlock([
+      {
+        caption: "Deleting a floor, before and after the fix",
+        fileUrl: "https://github.com/user-attachments/assets/ccc-333",
+        isVideo: true,
+      },
+    ]),
+    "<!-- screenshots -->\n\n" +
+      "**Deleting a floor, before and after the fix**\n\nhttps://github.com/user-attachments/assets/ccc-333\n\n" +
+      "<!-- /screenshots -->",
+  )
+})
+
 test("a description without marker gets a Screenshots section at the end", () => {
   assert.deepEqual(
-    placeScreenshotsInDescription(
-      "## Summary\n\nText.\n\n",
-      SCREENSHOTS_BLOCK,
-      null,
-    ),
+    placeMediaInDescription("## Summary\n\nText.\n\n", MEDIA_BLOCK, null),
     {
-      text: `## Summary\n\nText.\n\n## Screenshots\n\n${SCREENSHOTS_BLOCK}\n`,
+      text: `## Summary\n\nText.\n\n## Screenshots\n\n${MEDIA_BLOCK}\n`,
       place: "end section",
     },
   )
 })
 
+test("the section added at the end is named after what the block holds", () => {
+  const screenshot = { isVideo: false }
+  const video = { isVideo: true }
+  assert.deepEqual(
+    [[screenshot], [video, video], [screenshot, video]].map(
+      chooseSectionHeading,
+    ),
+    ["Screenshots", "Videos", "Screenshots and videos"],
+  )
+  assert.equal(
+    placeMediaInDescription("Text.", MEDIA_BLOCK, null, "Videos").text,
+    `Text.\n\n## Videos\n\n${MEDIA_BLOCK}\n`,
+  )
+})
+
 test("a lone start marker is replaced where it stands", () => {
   assert.deepEqual(
-    placeScreenshotsInDescription(
+    placeMediaInDescription(
       "## Tests\n\n<!-- screenshots -->\n\n## Notes",
-      SCREENSHOTS_BLOCK,
+      MEDIA_BLOCK,
       null,
     ),
     {
-      text: `## Tests\n\n${SCREENSHOTS_BLOCK}\n\n## Notes`,
+      text: `## Tests\n\n${MEDIA_BLOCK}\n\n## Notes`,
       place: "start marker",
     },
   )
@@ -63,13 +92,13 @@ test("the block of an earlier run is replaced, not added to", () => {
   const earlierBlock =
     "<!-- screenshots -->\n\n![old](https://github.com/user-attachments/assets/old)\n\n<!-- /screenshots -->"
   assert.deepEqual(
-    placeScreenshotsInDescription(
+    placeMediaInDescription(
       `## Tests\n\n${earlierBlock}\n\n## Notes`,
-      SCREENSHOTS_BLOCK,
+      MEDIA_BLOCK,
       TEMPLATE_PLACEHOLDER,
     ),
     {
-      text: `## Tests\n\n${SCREENSHOTS_BLOCK}\n\n## Notes`,
+      text: `## Tests\n\n${MEDIA_BLOCK}\n\n## Notes`,
       place: "earlier block",
     },
   )
@@ -79,7 +108,7 @@ test("the placeholder named in the repo's settings is replaced, and the block ke
   const blockWithDollar =
     "<!-- screenshots -->\n\n**Price in $**\n\n<!-- /screenshots -->"
   assert.deepEqual(
-    placeScreenshotsInDescription(
+    placeMediaInDescription(
       `## Changes\n\n${TEMPLATE_PLACEHOLDER}\n\n## Impacts`,
       blockWithDollar,
       TEMPLATE_PLACEHOLDER,
@@ -93,26 +122,23 @@ test("the placeholder named in the repo's settings is replaced, and the block ke
 
 test("a configured placeholder missing from the description leads to the end section", () => {
   assert.equal(
-    placeScreenshotsInDescription(
-      "## Summary",
-      SCREENSHOTS_BLOCK,
-      TEMPLATE_PLACEHOLDER,
-    ).place,
+    placeMediaInDescription("## Summary", MEDIA_BLOCK, TEMPLATE_PLACEHOLDER)
+      .place,
     "end section",
   )
 })
 
 test("a review comment gets the block at its end without heading, and only once over two runs", () => {
-  const commentWithScreenshots = placeScreenshotsInComment(
+  const commentWithScreenshots = placeMediaInComment(
     "Labels are cut on a phone.\n",
-    SCREENSHOTS_BLOCK,
+    MEDIA_BLOCK,
   )
   assert.equal(
     commentWithScreenshots,
-    `Labels are cut on a phone.\n\n${SCREENSHOTS_BLOCK}`,
+    `Labels are cut on a phone.\n\n${MEDIA_BLOCK}`,
   )
   assert.equal(
-    placeScreenshotsInComment(commentWithScreenshots, SCREENSHOTS_BLOCK),
+    placeMediaInComment(commentWithScreenshots, MEDIA_BLOCK),
     commentWithScreenshots,
   )
 })

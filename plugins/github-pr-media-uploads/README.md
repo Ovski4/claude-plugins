@@ -1,10 +1,11 @@
-# github-pr-screenshots — validation screenshots in a GitHub pull request description
+# github-pr-media-uploads — validation screenshots and videos in a GitHub pull request
 
-Claude puts the screenshots that show its work (PNG captures of a page, a component, a report)
-in the description of a GitHub pull request, each under a short caption.
+Claude puts the screenshots and videos that show its work (PNG captures of a page, a component, a
+report; `.mp4`, `.mov` or `.webm` screen recordings) in the description of a GitHub pull request,
+each under a short caption. GitHub plays the videos in the page.
 
-GitHub's API can't upload images, so the scripts drive a Chromium browser signed in to your
-GitHub account. The images are uploaded by GitHub's page itself, the way you would by dropping
+GitHub's API can't upload files, so the scripts drive a Chromium browser signed in to your
+GitHub account. The files are uploaded by GitHub's page itself, the way you would by dropping
 them in a comment box (no comment is sent): nothing is committed to the repo, and they are
 visible only to people who can see the pull request. The description is then written with
 GitHub's `gh` command.
@@ -12,18 +13,29 @@ GitHub's `gh` command.
 The place is fixed by the scripts, not chosen by the model: the placeholder your pull request
 template leaves (see Settings), else a `<!-- screenshots -->` line in the description, else a
 « Screenshots » section at the end. Running it again on the same pull request replaces the
-earlier screenshots.
+earlier screenshots and videos.
 
-Call it with `/github-pr-screenshots <owner/repo> <pr-number> <png-file>...`, or ask Claude to put
-screenshots on a pull request.
+Call it with `/github-pr-media-uploads <owner/repo> <pr-number> <file>...`, or ask Claude to put
+screenshots or a video on a pull request.
 
-Review comments (on a line of the changes) can get images too, so that a remark about a layout
-or a cut label shows what it talks about: added at the end of the comment when you wrote it,
-else as a reply in its thread.
+GitHub refuses an image over 10 MB, and a video over 10 MB on a free plan or 100 MB on a paid one.
+The scripts stop before uploading a file of another type or over these limits, and warn about a
+video between 10 and 100 MB.
+
+Review comments (on a line of the changes) can get screenshots and videos too, so that a remark
+about a layout or a cut label shows what it talks about: added at the end of the comment when you
+wrote it, else as a reply in its thread.
 
 It runs on Claude Haiku: the scripts do the work, the model only runs them and relays the block to approve.
 In Claude Code, the `model` field of `SKILL.md` selects it; a tool that ignores that field runs
 the skill on its current model.
+
+## Coming from github-pr-screenshots
+
+Up to version 0.1.0, the plugin was called `github-pr-screenshots`. Uninstall it, install
+`github-pr-media-uploads`, and sign in again when Claude asks: the session lived in the old
+plugin's data folder, `~/.claude/plugins/data/github-pr-screenshots-ovski4/`, which you can then
+delete.
 
 ## Before the first use
 
@@ -33,11 +45,11 @@ few weeks; Claude asks you to sign in again then.
 
 ## Your account, your OK
 
-- The description is changed **under your name**. Claude shows you the screenshots block and the
-  PNG files, and writes it only after you say yes. If someone edits the description in between,
+- The description is changed **under your name**. Claude shows you the block and the files it
+  holds, and writes it only after you say yes. If someone edits the description in between,
   nothing is written and Claude prepares the block again.
 - The browser profile holds your GitHub session. It lives in the plugin's data folder
-  (`~/.claude/plugins/data/github-pr-screenshots-ovski4/`), outside any repo. Whoever copies that
+  (`~/.claude/plugins/data/github-pr-media-uploads-ovski4/`), outside any repo. Whoever copies that
   folder can act as you: keep it on your machine. Delete it to sign out for good.
 
 ## What it needs
@@ -52,7 +64,8 @@ few weeks; Claude asks you to sign in again then.
 ## Settings
 
 Optional. A repo whose pull request template leaves a placeholder for screenshots names it in
-`.claude/github-pr-screenshots.json`, at the root of the repo; the screenshots replace it. The
+`.claude/github-pr-media-uploads.json`, at the root of the repo; the screenshots and videos replace
+it. A file under the plugin's former name, `.claude/github-pr-screenshots.json`, is still read. The
 text must match the description exactly, line breaks and indentation included:
 
 ```json

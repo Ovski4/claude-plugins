@@ -43,11 +43,11 @@ jobs:
           node-version: 24
       - run: node --test
 
-  github-pr-screenshots:
+  github-pr-media-uploads:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: plugins/github-pr-screenshots/skills/github-pr-screenshots
+        working-directory: plugins/github-pr-media-uploads/skills/github-pr-media-uploads
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
