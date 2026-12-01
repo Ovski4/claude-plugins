@@ -6,9 +6,8 @@ import { test } from "node:test"
 import { buildTranslate } from "../scripts/page/pageTexts.mjs"
 import {
   describeLeafPlanState,
-  findLeafPlanState,
   findWhyApprovalIsNotOffered,
-  hashWhatIsReadOfLeaf,
+  listChecksLeftToTick,
   listLeafChecks,
 } from "../scripts/page/scripts/compose.mjs"
 import {
@@ -18,29 +17,20 @@ import {
   removeCorrection,
   setCorrection,
 } from "../scripts/page/scripts/corrections.mjs"
-import { buildPageData } from "./support/pageDataFixtures.mjs"
+import {
+  buildPageData,
+  PROBLEM_OF_DAY_TIMELINE,
+  QUESTION_ABOUT_DAY_TIMELINE as QUESTION,
+} from "./support/pageDataFixtures.mjs"
 import { buildPlan } from "./support/planFixtures.mjs"
 
-const QUESTION = {
-  id: "p1",
-  about: ["4.2"],
-  text: "Does the timeline keep its 24 columns on a phone?",
-  options: ["Yes", "No, 12"],
-}
-const PROBLEM_OF_DAY_TIMELINE = {
-  rule: "L3",
-  leafIds: ["4.2"],
-  subject: "500",
-  text: "the leaf 4.2 is estimated at 500 lines, over the target of 300: split it",
-}
 const translate = buildTranslate("fr")
 
 test("a leaf is ready, to decide while a question about it is open, or named after the first rule it breaks", () => {
   const draft = buildPlan({ approval: undefined })
   const ready = buildPageData({ plan: draft })
-  assert.deepEqual(findLeafPlanState(ready.leaves[1], ready.questions), {
-    state: "ready",
-  })
+  assert.deepEqual(ready.leaves[1].planState, { state: "ready" })
+  assert.equal(ready.breaksRule, false)
   const withProblems = buildPageData({
     plan: { ...draft, questions: [{ ...QUESTION, answer: 1 }] },
     problems: [
@@ -48,27 +38,44 @@ test("a leaf is ready, to decide while a question about it is open, or named aft
       { ...PROBLEM_OF_DAY_TIMELINE, rule: "F3" },
     ],
   })
-  const problemState = findLeafPlanState(
-    withProblems.leaves[1],
-    withProblems.questions,
-  )
-  assert.deepEqual(problemState, { state: "problem", rule: "L3" })
-  // An open question comes first: the rule it breaks is that the question is open.
+  assert.deepEqual(withProblems.leaves[1].planState, {
+    state: "problem",
+    rule: "L3",
+  })
+  // An open question comes first, and is not listed among the broken rules: the page
+  // shows the question itself.
+  const openQuestionProblem = {
+    rule: "Q1",
+    leafIds: ["4.2"],
+    subject: "p1",
+    text: "the question p1 waits for the developer's answer",
+  }
   const toDecide = buildPageData({
     plan: { ...draft, questions: [QUESTION] },
-    problems: [{ ...PROBLEM_OF_DAY_TIMELINE, rule: "Q1" }],
+    problems: [
+      openQuestionProblem,
+      { ...openQuestionProblem, leafIds: [] },
+      PROBLEM_OF_DAY_TIMELINE,
+    ],
   })
-  const toDecideState = findLeafPlanState(
-    toDecide.leaves[1],
-    toDecide.questions,
-  )
-  assert.deepEqual(toDecideState, { state: "to-decide" })
+  assert.deepEqual(toDecide.leaves[1].planState, { state: "to-decide" })
+  assert.deepEqual(toDecide.leaves[1].problems, [PROBLEM_OF_DAY_TIMELINE])
+  assert.deepEqual(toDecide.planProblems, [])
+  assert.equal(toDecide.breaksRule, true)
+  // A question answered with an option it does not have breaks the same rule, and is
+  // listed: nothing else on the page says it.
+  const wronglyAnswered = buildPageData({
+    plan: { ...draft, questions: [{ ...QUESTION, answer: 7 }] },
+    problems: [openQuestionProblem],
+  })
+  assert.deepEqual(wronglyAnswered.leaves[1].planState, {
+    state: "problem",
+    rule: "Q1",
+  })
   assert.deepEqual(
-    [
-      { state: /** @type {const} */ ("ready") },
-      toDecideState,
-      problemState,
-    ].map((state) => describeLeafPlanState(state, translate)),
+    [ready, toDecide, withProblems].map((pageData) =>
+      describeLeafPlanState(pageData.leaves[1].planState, translate),
+    ),
     ["Prête", "À décider", "Au-dessus de la cible"],
   )
 })
@@ -83,7 +90,7 @@ test("a leaf's box can be ticked unless it breaks a rule, waits for a decision o
     [contractCheck.leafId, contractCheck.whyNotYet, dayTimelineCheck.whyNotYet],
     ["4.1", null, null],
   )
-  assert.match(dayTimelineCheck.hash, /^4\.2:[0-9a-z]+$/)
+  assert.match(dayTimelineCheck.hash, /^4\.2:[0-9a-f]{12}$/)
   assert.deepEqual(
     [
       listLeafChecks(pageData, [
@@ -114,17 +121,40 @@ test("a leaf's box can be ticked unless it breaks a rule, waits for a decision o
       [null, "to-decide"],
     ],
   )
+  const [, dayTimelineLeftToTick] = listLeafChecks(pageData, [])
+  assert.deepEqual(
+    listChecksLeftToTick(listLeafChecks(pageData, []), [contractCheck.hash]),
+    [dayTimelineLeftToTick],
+  )
 
   // A problem or a warning does not change what was read; a field or the brief does.
-  const leaf = pageData.leaves[1]
-  const hash = hashWhatIsReadOfLeaf(leaf)
+  /** @param {Parameters<typeof buildPageData>[0]} options */
+  const hashOfDayTimeline = (options) =>
+    buildPageData(options).leaves[1].readHash
+  const hash = hashOfDayTimeline({ plan: draft })
   assert.equal(
-    hashWhatIsReadOfLeaf({ ...leaf, problems: [PROBLEM_OF_DAY_TIMELINE] }),
+    hashOfDayTimeline({ plan: draft, problems: [PROBLEM_OF_DAY_TIMELINE] }),
     hash,
   )
-  assert.notEqual(hashWhatIsReadOfLeaf({ ...leaf, estimateLines: 221 }), hash)
+  const [contractLeaf, dayTimelineLeaf, ...otherLeaves] = draft.leaves
   assert.notEqual(
-    hashWhatIsReadOfLeaf({ ...leaf, brief: "Another brief." }),
+    hashOfDayTimeline({
+      plan: {
+        ...draft,
+        leaves: [
+          contractLeaf,
+          { ...dayTimelineLeaf, estimateLines: 221 },
+          ...otherLeaves,
+        ],
+      },
+    }),
+    hash,
+  )
+  assert.notEqual(
+    hashOfDayTimeline({
+      plan: draft,
+      briefOfLeaf: { [dayTimelineLeaf.id]: "Another brief." },
+    }),
     hash,
   )
 })

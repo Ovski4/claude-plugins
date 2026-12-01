@@ -3,17 +3,14 @@
 // what a click, a tick, a word or a key does.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { buildPageData } from "./support/pageDataFixtures.mjs"
+import {
+  buildPageData,
+  QUESTION_ABOUT_DAY_TIMELINE,
+} from "./support/pageDataFixtures.mjs"
 import { openPage } from "./support/pageDom.mjs"
 import { buildLeaf, buildPlan } from "./support/planFixtures.mjs"
 
 const DRAFT = buildPlan({ approval: undefined })
-const QUESTION_ABOUT_DAY_TIMELINE = {
-  id: "p1",
-  about: ["4.2"],
-  text: "Does the timeline keep its 24 columns on a phone?",
-  options: ["Yes", "No, 12"],
-}
 const WEEK_GRID_LEAF = buildLeaf({
   id: "5",
   slug: "week-grid",
@@ -145,7 +142,14 @@ test("picking a leaf shows what it does and what waits about it; Escape goes bac
     page.find('tr[data-leaf="5"] .leaf-pick').getAttribute("aria-current"),
     "true",
   )
-  assert.equal(page.find('tr[data-leaf="5"]').className, "picked")
+  // The row was drawn again: the keyboard stays on the button that was pressed.
+  page.find('tr[data-leaf="4.1"] .leaf-pick').focus()
+  page.find('tr[data-leaf="4.1"] .leaf-pick').click()
+  assert.equal(
+    page.document.activeElement,
+    page.find('tr[data-leaf="4.1"] .leaf-pick'),
+  )
+  page.find('tr[data-leaf="5"] .leaf-pick').click()
   assert.deepEqual(
     page
       .findAll("#leaf-panel > h3, #leaf-panel > p, #leaf-panel li")

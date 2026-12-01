@@ -4,7 +4,7 @@
 import fs from "node:fs"
 import { fileURLToPath } from "node:url"
 
-/** @param {string} file from the folder scripts/page */
+/** @param {string} file from the folder scripts/page: "page.css", "scripts/dom.mjs" */
 const readPageFile = (file) =>
   fs.readFileSync(
     fileURLToPath(new URL(`../page/${file}`, import.meta.url)),
@@ -16,6 +16,7 @@ const readPageFile = (file) =>
  * declare. The last one starts the page.
  */
 const PAGE_SCRIPTS = [
+  "../lib/planRules/ruleCatalog.mjs",
   "pageTexts.mjs",
   "scripts/browserMemory.mjs",
   "scripts/dom.mjs",
@@ -23,6 +24,7 @@ const PAGE_SCRIPTS = [
   "scripts/compose.mjs",
   "scripts/header.mjs",
   "scripts/dialogs.mjs",
+  "scripts/planParts.mjs",
   "scripts/choices.mjs",
   "scripts/breakdown.mjs",
   "scripts/leafPanel.mjs",
@@ -45,13 +47,38 @@ const PLACEHOLDERS_IN_PAGE = {
 /**
  * A module as the page takes it. The scripts of the page are modules, so that the tests
  * can load each of them; pasted one after the other in one plain script, they share
- * their names, and need neither "import" nor "export".
+ * their names, and need neither "import" nor "export". A module of the page imports and
+ * exports by name only: a default export, a name changed on the way or a module imported
+ * for what it does when loaded have no meaning in one plain script.
  * @param {string} moduleText
  */
-export const turnModuleIntoPlainScript = (moduleText) =>
-  moduleText
+export function turnModuleIntoPlainScript(moduleText) {
+  const formWithoutMeaningOncePasted =
+    /^import (\{[^}]*?\bas\b|\* as |")|^export (default|\{|\*)/m.exec(
+      moduleText,
+    )
+  if (formWithoutMeaningOncePasted)
+    throw new Error(
+      `A script of the page imports and exports by name only, not with "${formWithoutMeaningOncePasted[0].split("\n").at(-1)?.trim()}".`,
+    )
+  return moduleText
     .replace(/^import [^;]*? from "[^"]+"\n/gms, "")
     .replace(/^export /gm, "")
+}
+
+/**
+ * @returns {string} the one script of the page: every module, in the order each needs
+ *   the others, then the call that starts the page
+ */
+export const buildPageScript = () =>
+  [
+    // The modules are strict by nature: pasted, they stay so.
+    '"use strict"',
+    ...PAGE_SCRIPTS.map((script) =>
+      turnModuleIntoPlainScript(readPageFile(script)),
+    ),
+    "startPage()",
+  ].join("\n")
 
 /**
  * @param {object} input
@@ -70,13 +97,6 @@ export function buildStandalonePage({ projectLanguage, pageData }) {
       PLACEHOLDERS_IN_PAGE.styles,
       () => `${readPageFile("pageBase.css")}\n${readPageFile("page.css")}`,
     )
-    .replace(PLACEHOLDERS_IN_PAGE.script, () =>
-      [
-        ...PAGE_SCRIPTS.map((script) =>
-          turnModuleIntoPlainScript(readPageFile(script)),
-        ),
-        "startPage()",
-      ].join("\n"),
-    )
+    .replace(PLACEHOLDERS_IN_PAGE.script, buildPageScript)
     .replace(PLACEHOLDERS_IN_PAGE.data, () => pageDataAsJson)
 }

@@ -1,8 +1,15 @@
 // @ts-check
 // The bar at the bottom of the window: how far the developer is in reading the leaves,
 // the corrections that wait to be pasted in the conversation, and the approval.
-import { findWhyApprovalIsNotOffered } from "./compose.mjs"
-import { buildCorrectionsText, findCorrectionSubject } from "./corrections.mjs"
+import {
+  findWhyApprovalIsNotOffered,
+  listChecksLeftToTick,
+} from "./compose.mjs"
+import {
+  buildCorrectionsText,
+  findCorrectionSubject,
+  findPickedOptionText,
+} from "./corrections.mjs"
 import { createElement, getElement } from "./dom.mjs"
 
 /** @typedef {import("./planView.mjs").PlanView} PlanView */
@@ -25,30 +32,27 @@ function describeCorrection({ pageData, translate }, correction) {
       setting: translate(`planSettings.${correction.setting}`),
       value: correction.value,
     })
-  // The corrections are kept for one version of the plan: its questions are all there.
-  const question = /** @type {{ options: string[] }} */ (
-    pageData.questions.find((each) => each.id === correction.question)
-  )
   return translate("correction.answer", {
     question: correction.question,
-    option: question.options[correction.option],
+    option: findPickedOptionText(pageData.questions, correction),
   })
 }
 
 /** @param {PlanView} view */
 export function drawBar(view) {
   const { pageData, translate, corrections } = view
-  const checksToTick = view.leafChecks.filter(
+  const checksLeftToTick = listChecksLeftToTick(
+    view.leafChecks,
+    view.tickedHashes,
+  )
+  const checksThatCanBeTicked = view.leafChecks.filter(
     (check) => check.whyNotYet === null,
   )
-  const tickedCount = checksToTick.filter((check) =>
-    view.tickedHashes.includes(check.hash),
-  ).length
   getElement("review-count").textContent = translate("review.count", {
-    reviewedCount: tickedCount,
+    reviewedCount: checksThatCanBeTicked.length - checksLeftToTick.length,
     totalCount: pageData.leaves.length,
   })
-  getElement("review-next").hidden = tickedCount === checksToTick.length
+  getElement("review-next").hidden = checksLeftToTick.length === 0
 
   getElement("feedback-count").textContent = corrections.length
     ? translate("corrections.count", { count: corrections.length })
@@ -99,8 +103,7 @@ export function drawBar(view) {
  * @param {HTMLElement} [buttonToMark] the button that says "Copié" once the text is copied
  */
 export async function offerTextToPaste(view, text, buttonToMark) {
-  view.textToPaste = text
-  drawBar(view)
+  view.showTextToPaste(text)
   const textToPaste = /** @type {HTMLTextAreaElement} */ (
     getElement("feedback-text")
   )

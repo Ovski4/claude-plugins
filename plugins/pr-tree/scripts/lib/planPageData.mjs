@@ -2,15 +2,34 @@
 // What the page draws of a plan: the plan, the branch each leaf targets, the rules it
 // breaks leaf by leaf, each leaf's brief and what its approval stands on. Pure: the page
 // receives facts and composes its own sentences from them, in the developer's language.
-import { findApprovalState, hashPlan } from "./approval.mjs"
+import { findApprovalState, hashJsonValue, hashPlan } from "./approval.mjs"
 import { PLAN_RULES } from "./planRules/ruleCatalog.mjs"
 import { findTargetBranches } from "./targetBranches.mjs"
 
+/** The rule a question breaks while it waits for the developer's answer. */
+const OPEN_QUESTION_RULE = "Q1"
+// How much of a hash tells what was read of a leaf from what is read of it after a change.
+const READ_HASH_LENGTH = 12
+
 /**
- * @typedef {import("./plan.mjs").Leaf & { brief: string, problems: import("./planRules.mjs").PlanProblem[], warnings: import("./planRules.mjs").PlanProblem[] }} PageLeaf
- * A leaf of the plan with what the page shows beside its fields: its brief as the agent
- * would receive it, the rules it breaks and the warnings about it.
+ * @typedef {{ state: "ready" } | { state: "to-decide" } | { state: "problem", rule: string }} LeafPlanState
+ * Where a leaf stands in the plan. `to-decide`: a question about it waits for the
+ * developer. `problem`: it breaks a rule; `rule` is the first one. `ready`: neither.
  */
+
+/**
+ * @typedef {object} LeafPageFacts what the page shows of a leaf beside its fields
+ * @property {string} brief the brief as the agent would receive it
+ * @property {string} targetBranch the branch the leaf's PR targets
+ * @property {LeafPlanState} planState
+ * @property {import("./planRules.mjs").PlanProblem[]} problems the rules the leaf
+ *   breaks, without the open questions about it: the page shows those as questions
+ * @property {import("./planRules.mjs").PlanProblem[]} warnings
+ * @property {string} readHash a short fingerprint of what the developer reads of the
+ *   leaf, its fields and its brief: "4.2:0f3a9c1e77aa". A page drawn again from a changed
+ *   plan keeps the ticks of the leaves whose fingerprint did not change.
+ */
+/** @typedef {import("./plan.mjs").Leaf & LeafPageFacts} PageLeaf */
 
 /**
  * @typedef {object} PlanPageData
@@ -19,16 +38,18 @@ import { findTargetBranches } from "./targetBranches.mjs"
  *   approves, and what tells their corrections belong to this version
  * @property {{ state: "never-approved" | "approved" | "changed-since-approval", at: string | null }} approval
  *   `at`: the day of the last approval
- * @property {{ gitCommit: string | null, specs: { file: string, approvedOn: string }[], tool: string }} fingerprint
- *   what the plan is built on; `gitCommit` is null until the plan is approved
+ * @property {{ gitCommit: string | null, specs: { file: string, approvedOn: string }[] }} fingerprint
+ *   what the plan is built on, beside its tool; `gitCommit` is null until the plan is
+ *   approved
  * @property {import("./plan.mjs").PlanSettings} settings
  * @property {string[]} toolNames the AI tools of the repo's settings: what the plan's
  *   tool can be
  * @property {import("./targetBranches.mjs").TargetBranch[]} targetBranches the groups of
  *   the breakdown
  * @property {PageLeaf[]} leaves
+ * @property {boolean} breaksRule whether the plan breaks a rule, whatever it concerns
  * @property {import("./planRules.mjs").PlanProblem[]} planProblems the broken rules that
- *   concern no leaf in particular
+ *   concern no leaf in particular, without the open questions
  * @property {import("./plan.mjs").Plan["questions"]} questions
  * @property {string[]} developerDecisions
  * @property {{ group: import("./planRules/ruleCatalog.mjs").RuleGroup, ruleIds: string[], brokenRuleIds: string[] }[]} ruleGroups
@@ -54,6 +75,16 @@ export function buildPlanPageData({
   specsSources,
 }) {
   const brokenRuleIds = new Set(render.problems.map((problem) => problem.rule))
+  const openQuestions = plan.questions.filter(
+    (question) => question.answer === undefined,
+  )
+  // An open question is shown as the question itself, not as the rule it breaks.
+  const problemsToShow = render.problems.filter(
+    (problem) =>
+      problem.rule !== OPEN_QUESTION_RULE ||
+      !openQuestions.some((question) => question.id === problem.subject),
+  )
+  const targetBranches = findTargetBranches(plan, settings)
   /** @type {import("./planRules/ruleCatalog.mjs").RuleGroup[]} */
   const groups = [...new Set(PLAN_RULES.map((rule) => rule.group))]
   return {
@@ -66,22 +97,39 @@ export function buildPlanPageData({
     fingerprint: {
       gitCommit: plan.approval?.fingerprint.gitCommit ?? null,
       specs: specsSources.map(({ file, approvedOn }) => ({ file, approvedOn })),
-      tool: plan.settings.tool,
     },
     settings: plan.settings,
     toolNames: Object.keys(settings.tools),
-    targetBranches: findTargetBranches(plan, settings),
-    leaves: plan.leaves.map((leaf) => ({
-      ...leaf,
-      brief: briefOfLeaf[leaf.id],
-      problems: render.problems.filter((problem) =>
+    targetBranches,
+    leaves: plan.leaves.map((leaf) => {
+      const brief = briefOfLeaf[leaf.id]
+      const problems = problemsToShow.filter((problem) =>
         problem.leafIds.includes(leaf.id),
-      ),
-      warnings: render.warnings.filter((warning) =>
-        warning.leafIds.includes(leaf.id),
-      ),
-    })),
-    planProblems: render.problems.filter(
+      )
+      const waitsForDecision = openQuestions.some((question) =>
+        question.about.includes(leaf.id),
+      )
+      return {
+        ...leaf,
+        brief,
+        targetBranch:
+          /** @type {import("./targetBranches.mjs").TargetBranch} */ (
+            targetBranches.find((each) => each.leafIds.includes(leaf.id))
+          ).branch,
+        planState: waitsForDecision
+          ? { state: "to-decide" }
+          : problems.length
+            ? { state: "problem", rule: problems[0].rule }
+            : { state: "ready" },
+        problems,
+        warnings: render.warnings.filter((warning) =>
+          warning.leafIds.includes(leaf.id),
+        ),
+        readHash: `${leaf.id}:${hashJsonValue({ leaf, brief }).slice(0, READ_HASH_LENGTH)}`,
+      }
+    }),
+    breaksRule: render.problems.length > 0,
+    planProblems: problemsToShow.filter(
       (problem) => problem.leafIds.length === 0,
     ),
     questions: plan.questions,

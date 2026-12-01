@@ -22,15 +22,22 @@ const sortKeys = (value) =>
       : value
 
 /**
+ * @param {unknown} value a JSON value
+ * @returns {string} its SHA-256, the same for two values that say the same thing
+ *   whatever the order of their keys
+ */
+export const hashJsonValue = (value) =>
+  crypto
+    .createHash("sha256")
+    .update(JSON.stringify(sortKeys(value)))
+    .digest("hex")
+
+/**
  * @param {import("./plan.mjs").Plan} plan
  * @returns {string} the SHA-256 of everything in the plan except its approval
  */
-export function hashPlan({ approval: _approval, ...planWithoutApproval }) {
-  return crypto
-    .createHash("sha256")
-    .update(JSON.stringify(sortKeys(planWithoutApproval)))
-    .digest("hex")
-}
+export const hashPlan = ({ approval: _approval, ...planWithoutApproval }) =>
+  hashJsonValue(planWithoutApproval)
 
 /**
  * @param {import("./plan.mjs").Plan} plan

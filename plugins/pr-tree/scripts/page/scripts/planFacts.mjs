@@ -3,8 +3,9 @@
 // questions and the decisions that concern no leaf in particular, the plan's settings,
 // and a field for a correction of the whole plan.
 import { drawQuestion, drawWordsField } from "./choices.mjs"
+import { findCorrectionAbout, nameSubjectOfSetting } from "./corrections.mjs"
 import { createElement, getElement } from "./dom.mjs"
-import { drawProblems } from "./leafPanel.mjs"
+import { drawProblems } from "./planParts.mjs"
 
 /** @typedef {import("./planView.mjs").PlanView} PlanView */
 
@@ -25,9 +26,8 @@ const NUMBER_SETTINGS = /** @type {const} */ ([
 function drawSetting(view, setting, field) {
   const { pageData, translate } = view
   const valueInPlan = pageData.settings[setting]
-  const correction = view.corrections.find(
-    (each) => each.type === "plan-setting" && each.setting === setting,
-  )
+  const subject = nameSubjectOfSetting(setting)
+  const correction = findCorrectionAbout(view.corrections, subject)
   field.value = String(
     correction?.type === "plan-setting" ? correction.value : valueInPlan,
   )
@@ -38,7 +38,7 @@ function drawSetting(view, setting, field) {
   field.addEventListener("change", () => {
     const value =
       typeof valueInPlan === "number" ? Number(field.value) : field.value
-    if (value === valueInPlan) view.removeCorrection(`setting:${setting}`)
+    if (value === valueInPlan) view.removeCorrection(subject)
     else view.setCorrection({ type: "plan-setting", setting, value })
   })
   return createElement("label", { className: "plan-setting" }, [

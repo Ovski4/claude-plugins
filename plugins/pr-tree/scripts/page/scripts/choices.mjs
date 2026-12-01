@@ -1,6 +1,11 @@
 // @ts-check
 // A question of the plan with its options, as a row of choices the developer picks one
 // of. Picking the option the plan already holds asks for nothing.
+import {
+  findCorrectionAbout,
+  nameSubjectOfAnswer,
+  nameSubjectOfWords,
+} from "./corrections.mjs"
 import { createElement } from "./dom.mjs"
 
 /**
@@ -9,9 +14,8 @@ import { createElement } from "./dom.mjs"
  * @returns {HTMLFieldSetElement}
  */
 export function drawQuestion(view, question) {
-  const correction = view.corrections.find(
-    (each) => each.type === "plan-answer" && each.question === question.id,
-  )
+  const subject = nameSubjectOfAnswer(question.id)
+  const correction = findCorrectionAbout(view.corrections, subject)
   const pickedOption =
     correction?.type === "plan-answer" ? correction.option : question.answer
   return createElement(
@@ -27,7 +31,7 @@ export function drawQuestion(view, question) {
         choice.checked = pickedOption === optionIndex
         choice.addEventListener("change", () =>
           optionIndex === question.answer
-            ? view.removeCorrection(`answer:${question.id}`)
+            ? view.removeCorrection(subject)
             : view.setCorrection({
                 type: "plan-answer",
                 question: question.id,
@@ -52,10 +56,8 @@ export function drawQuestion(view, question) {
  * @returns {HTMLLabelElement}
  */
 export function drawWordsField(view, leafId, texts) {
-  const subject = leafId === null ? "plan" : `leaf:${leafId}`
-  const correction = view.corrections.find(
-    (each) => each.type === "plan-correction" && each.leaf === leafId,
-  )
+  const subject = nameSubjectOfWords(leafId)
+  const correction = findCorrectionAbout(view.corrections, subject)
   const field = createElement("textarea", {
     rows: "3",
     placeholder: texts.placeholder,

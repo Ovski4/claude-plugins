@@ -50,7 +50,6 @@ test("snapshot writes the plan as it was last rendered in one page, with each le
         specs: [
           { file: "sources/specs/editor-modes.md", approvedOn: "2026-11-26" },
         ],
-        tool: "claude-code",
       },
       targetBranches: [
         {

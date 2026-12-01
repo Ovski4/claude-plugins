@@ -5,7 +5,7 @@
 import { drawBar, offerTextToPaste, wireBar } from "./bar.mjs"
 import { drawBreakdown } from "./breakdown.mjs"
 import { keep, readKeptList } from "./browserMemory.mjs"
-import { listLeafChecks } from "./compose.mjs"
+import { listChecksLeftToTick, listLeafChecks } from "./compose.mjs"
 import {
   buildApprovalText,
   removeCorrection,
@@ -19,6 +19,7 @@ import {
   wireDialogs,
 } from "./dialogs.mjs"
 import { getElement } from "./dom.mjs"
+import { isPageSettingsOpen, showPageSettings } from "./header.mjs"
 import { drawLeafPanel } from "./leafPanel.mjs"
 import { drawPlanFacts } from "./planFacts.mjs"
 
@@ -34,6 +35,7 @@ import { drawPlanFacts } from "./planFacts.mjs"
  * @property {import("./compose.mjs").LeafCheck[]} leafChecks the box of each leaf, as
  *   the corrections leave it
  * @property {string | null} textToPaste the text shown in the bar for the conversation
+ * @property {(text: string) => void} showTextToPaste
  * @property {(leafId: string | null) => void} pickLeaf
  * @property {(hash: string, isTicked: boolean) => void} tickLeaf
  * @property {() => void} pointNextCheck
@@ -44,6 +46,38 @@ import { drawPlanFacts } from "./planFacts.mjs"
  * @property {(leaf: import("../../lib/planPageData.mjs").PageLeaf) => void} showBrief
  * @property {() => void} openApproval
  */
+
+// The parts of the screen drawn again when what the developer picked, ticked or asked
+// to change changes.
+const PART_IDS = ["breakdown", "leaf-panel", "plan-facts"]
+
+/**
+ * @param {HTMLElement} part
+ * @returns {HTMLElement[]} what the keyboard can reach in a part of the screen
+ */
+const listControls = (part) =>
+  /** @type {HTMLElement[]} */ ([
+    ...part.querySelectorAll("button, input, select, textarea"),
+  ])
+
+/**
+ * @returns {{ element: Element, part: HTMLElement, position: number } | null} the control
+ *   the keyboard is on, with its place among the controls of its part of the screen;
+ *   null when the keyboard is elsewhere
+ */
+function findFocusedControl() {
+  const element = document.activeElement
+  const part = PART_IDS.map(getElement).find((each) => each.contains(element))
+  return element && part
+    ? {
+        element,
+        part,
+        position: listControls(part).indexOf(
+          /** @type {HTMLElement} */ (element),
+        ),
+      }
+    : null
+}
 
 /**
  * @param {import("../../lib/planPageData.mjs").PlanPageData} pageData
@@ -58,11 +92,16 @@ export function showPlanView(pageData, translate) {
   /** @param {{ whileTyping?: boolean }} [options] */
   function draw({ whileTyping = false } = {}) {
     view.leafChecks = listLeafChecks(pageData, view.corrections)
+    const focusedControl = findFocusedControl()
     drawBreakdown(view)
     drawBar(view)
-    if (whileTyping) return
-    drawLeafPanel(view)
-    drawPlanFacts(view)
+    if (!whileTyping) {
+      drawLeafPanel(view)
+      drawPlanFacts(view)
+    }
+    // The control the developer just used was drawn again: the keyboard stays on it.
+    if (focusedControl && !focusedControl.element.isConnected)
+      listControls(focusedControl.part)[focusedControl.position]?.focus()
   }
 
   /**
@@ -87,6 +126,10 @@ export function showPlanView(pageData, translate) {
     tickedHashes: readKeptList(tickedKey),
     leafChecks: [],
     textToPaste: null,
+    showTextToPaste(text) {
+      view.textToPaste = text
+      drawBar(view)
+    },
     pickLeaf(leafId) {
       view.pickedLeafId = leafId
       view.pointedLeafId = null
@@ -102,9 +145,9 @@ export function showPlanView(pageData, translate) {
       draw()
     },
     pointNextCheck() {
-      const nextCheck = view.leafChecks.find(
-        (check) =>
-          check.whyNotYet === null && !view.tickedHashes.includes(check.hash),
+      const [nextCheck] = listChecksLeftToTick(
+        view.leafChecks,
+        view.tickedHashes,
       )
       // The button is hidden when nothing is left to tick.
       if (!nextCheck) return
@@ -138,12 +181,13 @@ export function showPlanView(pageData, translate) {
       buildApprovalText(pageData, translate("approve.sentence")),
     ),
   )
-  // Escape closes what is open, innermost first: a dialog, then the field the caret is
-  // in, then the picked leaf.
+  // Escape closes what is open, innermost first: a dialog, then the page's settings,
+  // then the field the caret is in, then the picked leaf.
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return
     const focused = /** @type {HTMLElement | null} */ (document.activeElement)
     if (isDialogOpen()) closeDialogs()
+    else if (isPageSettingsOpen()) showPageSettings(false)
     else if (focused?.matches("input, textarea, select")) focused.blur()
     else view.pickLeaf(null)
   })

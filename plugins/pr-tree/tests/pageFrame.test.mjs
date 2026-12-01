@@ -4,8 +4,10 @@
 import assert from "node:assert/strict"
 import fs from "node:fs"
 import { test } from "node:test"
+import { JSDOM, VirtualConsole } from "jsdom"
 import { fileURLToPath } from "node:url"
 import {
+  buildPageScript,
   buildStandalonePage,
   turnModuleIntoPlainScript,
 } from "../scripts/lib/standalonePage.mjs"
@@ -104,24 +106,76 @@ test("the page is one file: its scripts are pasted without their imports and exp
   assert.doesNotMatch(pageScript, /^(import|export) /m)
   assert.match(pageScript, /\nstartPage\(\)\n/)
   assert.doesNotMatch(page, /\/\*PAGE_|<!--PAGE_/)
+  for (const moduleText of [
+    'import { a as b } from "./a.mjs"\n',
+    'import "./a.mjs"\n',
+    "export default function a() {}\n",
+    "const a = 1\nexport { a }\n",
+    'export * from "./a.mjs"\n',
+  ])
+    assert.throws(
+      () => turnModuleIntoPlainScript(moduleText),
+      /imports and exports by name only/,
+    )
+})
+
+test("the scripts pasted one after the other run as the page's one script: no name declared twice, each declared before it is used", () => {
+  // In one script, a function declared a second time silently takes the place of the
+  // first; a constant declared twice keeps the script from running at all.
+  const declaredNames = [
+    ...buildPageScript().matchAll(
+      /^(?:async )?(?:function|const|let|class) (\w+)/gm,
+    ),
+  ].map(([, name]) => name)
+  assert.deepEqual(
+    declaredNames.filter(
+      (name, position) => declaredNames.indexOf(name) !== position,
+    ),
+    [],
+  )
+  /** @type {string[]} */
+  const scriptErrors = []
+  const virtualConsole = new VirtualConsole()
+  virtualConsole.on("jsdomError", (error) => scriptErrors.push(error.message))
+  const { window } = new JSDOM(
+    buildStandalonePage({
+      projectLanguage: "fr",
+      pageData: buildPageData(),
+    }),
+    {
+      runScripts: "dangerously",
+      virtualConsole,
+      beforeParse(pageWindow) {
+        // What jsdom does not have.
+        pageWindow.ResizeObserver = class {
+          observe() {}
+        }
+      },
+    },
+  )
+  assert.deepEqual(scriptErrors, [])
+  assert.equal(window.document.title, "Arbre des PRs — NC-1499")
+  assert.equal(
+    window.document.querySelectorAll("#breakdown tr[data-leaf]").length,
+    2,
+  )
 })
 
 test("the header names the story, says where the approval stands and what the plan is built on", async () => {
-  const { document } = await openPage({ pageData: buildPageData() })
+  const page = await openPage({ pageData: buildPageData() })
+  const { document } = page
   assert.equal(document.title, "Arbre des PRs — NC-1499")
   assert.equal(document.documentElement.lang, "fr")
   assert.equal(document.querySelector("h1")?.textContent, "Arbre des PRs")
   assert.equal(
-    document.getElementById("story")?.textContent,
+    page.get("story").textContent,
     "NC-1499 — FLOW regulation editor: planning mode",
   )
-  const approval = /** @type {HTMLElement} */ (
-    document.getElementById("approval")
-  )
+  const approval = page.get("approval")
   assert.equal(approval.textContent, "Plan approuvé le 2026-11-26")
-  assert.equal(approval.classList.contains("given"), true)
+  assert.equal(approval.classList.contains("approved"), true)
   assert.equal(
-    document.getElementById("fingerprint")?.textContent,
+    page.get("fingerprint").textContent,
     "commit 34ee98aa6 · specs sources/specs/editor-modes.md, approuvées le 2026-11-26 · outil claude-code",
   )
   assert.equal(
@@ -134,15 +188,11 @@ test("a draft says so, and a plan changed since its approval says when it was ap
   const draft = await openPage({
     pageData: buildPageData({ plan: buildPlan({ approval: undefined }) }),
   })
-  const approval = /** @type {HTMLElement} */ (
-    draft.document.getElementById("approval")
-  )
+  const approval = draft.get("approval")
   assert.equal(approval.textContent, "Brouillon")
-  assert.equal(approval.classList.contains("given"), false)
+  assert.equal(approval.classList.contains("approved"), false)
   assert.match(
-    /** @type {string} */ (
-      draft.document.getElementById("fingerprint")?.textContent
-    ),
+    draft.get("fingerprint").textContent ?? "",
     /^pas encore approuvé : aucun commit de référence · /,
   )
 
@@ -152,30 +202,23 @@ test("a draft says so, and a plan changed since its approval says when it was ap
     }),
   })
   assert.equal(
-    changed.document.getElementById("approval")?.textContent,
+    changed.get("approval").textContent,
     "Brouillon — modifié depuis son approbation du 2026-11-26",
   )
 })
 
 test("the settings open on the cog and close on Escape or a click elsewhere; the language picked there is kept and the page drawn again", async () => {
-  const { document, window, reloads } = await openPage({
+  const page = await openPage({
     pageData: buildPageData(),
     kept: { "pr-tree.language": "en" },
   })
+  const { document, window } = page
   // The language the developer picked on an earlier visit wins over the repo's.
   assert.equal(document.documentElement.lang, "en")
-  assert.equal(document.querySelector("h1")?.textContent, "PR tree")
+  assert.equal(page.find("h1").textContent, "PR tree")
 
-  const cog = /** @type {HTMLElement} */ (
-    document.getElementById("settings-button")
-  )
-  const settings = /** @type {HTMLElement} */ (
-    document.getElementById("page-settings")
-  )
-  const pressEscape = () =>
-    document.dispatchEvent(
-      new window.KeyboardEvent("keydown", { key: "Escape" }),
-    )
+  const cog = page.get("settings-button")
+  const settings = page.get("page-settings")
   assert.equal(settings.hidden, true)
   cog.click()
   assert.deepEqual(
@@ -185,22 +228,22 @@ test("the settings open on the cog and close on Escape or a click elsewhere; the
   cog.click()
   assert.equal(settings.hidden, true)
   cog.click()
-  document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "a" }))
+  page.press("a")
   assert.equal(settings.hidden, false)
-  pressEscape()
-  assert.equal(settings.hidden, true)
+  // Escape closes the settings alone: the leaf picked behind them stays picked.
+  page.find(".leaf-pick").click()
   cog.click()
-  settings
-    .querySelector("h2")
-    ?.dispatchEvent(new window.MouseEvent("click", { bubbles: true }))
+  page.press("Escape")
+  assert.equal(settings.hidden, true)
+  assert.equal(page.findAll("#breakdown [aria-current]").length, 1)
+  cog.click()
+  page.find("#page-settings h2").click()
   assert.equal(settings.hidden, false)
-  document
-    .querySelector("h1")
-    ?.dispatchEvent(new window.MouseEvent("click", { bubbles: true }))
+  page.find("h1").click()
   assert.equal(settings.hidden, true)
 
   const languageChoice = /** @type {HTMLSelectElement} */ (
-    document.getElementById("language-choice")
+    page.get("language-choice")
   )
   assert.deepEqual(
     [...languageChoice.options].map((option) => [
@@ -213,10 +256,9 @@ test("the settings open on the cog and close on Escape or a click elsewhere; the
       ["en", "English", true],
     ],
   )
-  languageChoice.value = "fr"
-  languageChoice.dispatchEvent(new window.Event("change"))
+  page.fill(languageChoice, "fr", "change")
   assert.equal(window.localStorage.getItem("pr-tree.language"), "fr")
-  assert.equal(reloads.count, 1)
+  assert.equal(page.reloads.count, 1)
 })
 
 test("a browser that keeps nothing for the page, or kept a language the page does not have, leaves it in the repo's language", async () => {

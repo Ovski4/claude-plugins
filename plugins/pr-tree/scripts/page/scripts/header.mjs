@@ -8,6 +8,15 @@ import { getElement } from "./dom.mjs"
 /** The name the browser keeps the developer's language under, for every pr-tree page. */
 export const LANGUAGE_STORAGE_KEY = "pr-tree.language"
 
+/** @returns {boolean} whether the settings panel of the page is shown */
+export const isPageSettingsOpen = () => !getElement("page-settings").hidden
+
+/** @param {boolean} isShown */
+export function showPageSettings(isShown) {
+  getElement("page-settings").hidden = !isShown
+  getElement("settings-button").setAttribute("aria-expanded", String(isShown))
+}
+
 /**
  * @param {import("../../lib/planPageData.mjs").PlanPageData} pageData
  * @param {import("../pageTexts.mjs").PageLanguage} language the one the page is read in
@@ -20,7 +29,7 @@ export function showHeader(pageData, language, translate) {
   approval.textContent = translate(`approval.${pageData.approval.state}`, {
     date: pageData.approval.at ?? "",
   })
-  approval.classList.toggle("given", pageData.approval.state === "approved")
+  approval.classList.toggle("approved", pageData.approval.state === "approved")
   const { fingerprint } = pageData
   getElement("fingerprint").textContent = [
     fingerprint.gitCommit
@@ -32,26 +41,18 @@ export function showHeader(pageData, language, translate) {
         date: specs.approvedOn,
       }),
     ),
-    translate("fingerprint.tool", { tool: fingerprint.tool }),
+    translate("fingerprint.tool", { tool: pageData.settings.tool }),
   ].join(" · ")
 
   const settingsButton = getElement("settings-button")
   const settingsPanel = getElement("page-settings")
-  /** @param {boolean} isShown */
-  const showSettings = (isShown) => {
-    settingsPanel.hidden = !isShown
-    settingsButton.setAttribute("aria-expanded", String(isShown))
-  }
   settingsButton.addEventListener("click", () =>
-    showSettings(settingsPanel.hasAttribute("hidden")),
+    showPageSettings(!isPageSettingsOpen()),
   )
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") showSettings(false)
-  })
   document.addEventListener("click", (event) => {
     const clicked = /** @type {Node} */ (event.target)
     if (!settingsPanel.contains(clicked) && !settingsButton.contains(clicked))
-      showSettings(false)
+      showPageSettings(false)
   })
 
   const languageChoice = /** @type {HTMLSelectElement} */ (

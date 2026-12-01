@@ -2,39 +2,10 @@
 // The panel of the leaf picked in the breakdown: what waits for the developer about it,
 // what it does, its brief, and a field for their correction.
 import { drawQuestion, drawWordsField } from "./choices.mjs"
-import { describeLeafPlanState, findLeafPlanState } from "./compose.mjs"
 import { createElement, getElement, replaceContent } from "./dom.mjs"
+import { drawLeafPlanState, drawProblems } from "./planParts.mjs"
 
 /** @typedef {import("./planView.mjs").PlanView} PlanView */
-
-/** The rule a question without an answer breaks. */
-const OPEN_QUESTION_RULE = "Q1"
-
-/**
- * @param {import("../pageTexts.mjs").Translate} translate
- * @param {string} headingText
- * @param {import("../../lib/planRules.mjs").PlanProblem[]} problems
- * @returns {HTMLElement[]} a heading and a list; nothing for no problem
- */
-export const drawProblems = (translate, headingText, problems) =>
-  problems.length
-    ? [
-        createElement("h3", { text: headingText }),
-        createElement(
-          "ul",
-          { className: "problems" },
-          problems.map((problem) =>
-            createElement("li", {
-              "data-rule": problem.rule,
-              text: translate("problem.about", {
-                sentence: translate(`rule.${problem.rule}.sentence`),
-                subject: problem.subject,
-              }),
-            }),
-          ),
-        ),
-      ]
-    : []
 
 /** @param {PlanView} view */
 export function drawLeafPanel(view) {
@@ -50,18 +21,13 @@ export function drawLeafPanel(view) {
     )
     return
   }
-  const leafPlanState = findLeafPlanState(leaf, pageData.questions)
-  const targetBranch =
-    /** @type {import("../../lib/targetBranches.mjs").TargetBranch} */ (
-      pageData.targetBranches.find((each) => each.leafIds.includes(leaf.id))
-    )
   /** @type {[name: string, value: string][]} */
   const fields = [
     ["ticket", leaf.ticket],
     ["kind", translate(`kind.${leaf.kind}`)],
     ["package", leaf.package],
     ["lane", leaf.lane],
-    ["branch", targetBranch.branch],
+    ["branch", leaf.targetBranch],
     ["needs", leaf.needs.join(", ") || translate("panel.none")],
     ["tests", leaf.tests.join(" · ") || translate("panel.none")],
     ["doneWhen", leaf.doneWhen],
@@ -85,10 +51,7 @@ export function drawLeafPanel(view) {
       className: "panel-leaf",
       text: `${leaf.id} · ${leaf.title}`,
     }),
-    createElement("p", {
-      className: `leaf-state ${leafPlanState.state}`,
-      text: describeLeafPlanState(leafPlanState, translate),
-    }),
+    drawLeafPlanState("p", leaf.planState, translate),
     leaf.decidedBy === "developer"
       ? createElement("p", {
           className: "developer-words",
@@ -101,12 +64,7 @@ export function drawLeafPanel(view) {
         createElement("h3", { text: translate("panel.question") }),
         drawQuestion(view, question),
       ]),
-    // An open question is shown as the question itself, not as the rule it breaks.
-    ...drawProblems(
-      translate,
-      translate("panel.problems"),
-      leaf.problems.filter((problem) => problem.rule !== OPEN_QUESTION_RULE),
-    ),
+    ...drawProblems(translate, translate("panel.problems"), leaf.problems),
     ...drawProblems(translate, translate("panel.warnings"), leaf.warnings),
     createElement("h3", { text: translate("panel.fields") }),
     createElement("p", { text: leaf.purpose }),

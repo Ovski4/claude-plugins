@@ -1,7 +1,7 @@
 // @ts-check
 // The breakdown of the plan: one row per leaf, grouped by the branch its PR targets.
-import { describeLeafPlanState, findLeafPlanState } from "./compose.mjs"
 import { createElement, getElement } from "./dom.mjs"
+import { drawLeafPlanState } from "./planParts.mjs"
 
 /** @typedef {import("./planView.mjs").PlanView} PlanView */
 
@@ -13,8 +13,7 @@ const COLUMNS = ["leaf", "owns", "needs", "lines", "wave", "state", "checked"]
  * @returns {HTMLTableRowElement}
  */
 function drawLeafRow(view, leaf) {
-  const { pageData, translate } = view
-  const leafPlanState = findLeafPlanState(leaf, pageData.questions)
+  const { translate } = view
   const check = /** @type {import("./compose.mjs").LeafCheck} */ (
     view.leafChecks.find((each) => each.leafId === leaf.id)
   )
@@ -40,57 +39,50 @@ function drawLeafRow(view, leaf) {
     view.tickLeaf(check.hash, checkBox.checked),
   )
   const [firstOwned, ...otherOwned] = leaf.owns
-  return createElement(
-    "tr",
-    { className: isPicked ? "picked" : undefined, "data-leaf": leaf.id },
-    [
-      createElement("td", {}, [
-        pickButton,
-        createElement("span", { className: "leaf-detail", text: leaf.lane }),
-        leaf.stackedOn === undefined
-          ? null
-          : createElement("span", {
-              className: "leaf-detail",
-              text: translate("breakdown.stackedOn", { leaf: leaf.stackedOn }),
+  return createElement("tr", { "data-leaf": leaf.id }, [
+    createElement("td", {}, [
+      pickButton,
+      createElement("span", { className: "leaf-detail", text: leaf.lane }),
+      leaf.stackedOn === undefined
+        ? null
+        : createElement("span", {
+            className: "leaf-detail",
+            text: translate("breakdown.stackedOn", { leaf: leaf.stackedOn }),
+          }),
+      leaf.writtenBy === "orchestrator"
+        ? createElement("span", {
+            className: "leaf-detail",
+            text: translate("breakdown.writtenByOrchestrator"),
+          })
+        : null,
+    ]),
+    createElement("td", {}, [
+      createElement("code", { text: firstOwned?.path }),
+      otherOwned.length
+        ? createElement("span", {
+            className: "leaf-detail",
+            text: translate("breakdown.moreFiles", {
+              count: otherOwned.length,
             }),
-        leaf.writtenBy === "orchestrator"
-          ? createElement("span", {
-              className: "leaf-detail",
-              text: translate("breakdown.writtenByOrchestrator"),
-            })
-          : null,
-      ]),
-      createElement("td", {}, [
-        createElement("code", { text: firstOwned?.path }),
-        otherOwned.length
-          ? createElement("span", {
-              className: "leaf-detail",
-              text: translate("breakdown.moreFiles", {
-                count: otherOwned.length,
-              }),
-            })
-          : null,
-      ]),
-      createElement("td", {
-        text: leaf.needs.join(", ") || translate("breakdown.noNeed"),
-      }),
-      createElement("td", { text: String(leaf.estimateLines) }),
-      createElement("td", { text: String(leaf.wave) }),
-      createElement("td", {
-        className: `leaf-state ${leafPlanState.state}`,
-        text: describeLeafPlanState(leafPlanState, translate),
-      }),
-      createElement("td", {}, [
-        createElement(
-          "label",
-          {
-            className: `review-check${view.pointedLeafId === leaf.id ? " pointed" : ""}`,
-          },
-          [checkBox],
-        ),
-      ]),
-    ],
-  )
+          })
+        : null,
+    ]),
+    createElement("td", {
+      text: leaf.needs.join(", ") || translate("breakdown.noNeed"),
+    }),
+    createElement("td", { text: String(leaf.estimateLines) }),
+    createElement("td", { text: String(leaf.wave) }),
+    drawLeafPlanState("td", leaf.planState, translate),
+    createElement("td", {}, [
+      createElement(
+        "label",
+        {
+          className: `review-check${view.pointedLeafId === leaf.id ? " pointed" : ""}`,
+        },
+        [checkBox],
+      ),
+    ]),
+  ])
 }
 
 /** @param {PlanView} view */

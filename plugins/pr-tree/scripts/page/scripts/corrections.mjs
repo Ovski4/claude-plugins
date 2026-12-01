@@ -14,16 +14,58 @@
 /** @typedef {"tool" | "lineTarget" | "lineLimit" | "agentsPerWave"} PlanSettingName */
 
 /**
+ * @param {string | null} leafId null for the whole plan
+ * @returns {string} what the developer's own words are about: "leaf:4.2", "plan"
+ */
+export const nameSubjectOfWords = (leafId) =>
+  leafId === null ? "plan" : `leaf:${leafId}`
+
+/**
+ * @param {string} questionId
+ * @returns {string} what the answer to a question is about: "answer:p1"
+ */
+export const nameSubjectOfAnswer = (questionId) => `answer:${questionId}`
+
+/**
+ * @param {PlanSettingName} setting
+ * @returns {string} what a change of a setting is about: "setting:lineTarget"
+ */
+export const nameSubjectOfSetting = (setting) => `setting:${setting}`
+
+/**
  * What a correction is about. Two corrections about the same thing do not add up: the
  * later one replaces the earlier.
  * @param {Correction} correction
  * @returns {string} "leaf:4.2", "plan", "answer:p1", "setting:lineTarget"
  */
 export function findCorrectionSubject(correction) {
-  if (correction.type === "plan-answer") return `answer:${correction.question}`
-  if (correction.type === "plan-setting") return `setting:${correction.setting}`
-  return correction.leaf === null ? "plan" : `leaf:${correction.leaf}`
+  if (correction.type === "plan-answer")
+    return nameSubjectOfAnswer(correction.question)
+  if (correction.type === "plan-setting")
+    return nameSubjectOfSetting(correction.setting)
+  return nameSubjectOfWords(correction.leaf)
 }
+
+/**
+ * @param {Correction[]} corrections
+ * @param {string} subject as findCorrectionSubject gives it
+ * @returns {Correction | undefined} the correction about that subject
+ */
+export const findCorrectionAbout = (corrections, subject) =>
+  corrections.find(
+    (correction) => findCorrectionSubject(correction) === subject,
+  )
+
+/**
+ * @param {{ id: string, options: string[] }[]} questions the questions of the plan
+ * @param {Extract<Correction, { type: "plan-answer" }>} answer
+ * @returns {string} the option the developer picked, in the plan's words
+ */
+export const findPickedOptionText = (questions, answer) =>
+  // The corrections are kept for one version of the plan: its questions are all there.
+  /** @type {{ options: string[] }} */ (
+    questions.find((question) => question.id === answer.question)
+  ).options[answer.option]
 
 /**
  * @param {Correction[]} corrections
@@ -84,10 +126,7 @@ export function buildCorrectionsText(pageData, corrections) {
         : `- leaf ${correction.leaf}: ${correction.words}`
     if (correction.type === "plan-setting")
       return `- setting ${correction.setting}: ${correction.value}`
-    const question = pageData.questions.find(
-      (each) => each.id === correction.question,
-    )
-    return `- question ${correction.question}: option ${correction.option}, "${question?.options[correction.option]}"`
+    return `- question ${correction.question}: option ${correction.option}, "${findPickedOptionText(pageData.questions, correction)}"`
   })
   return [
     `Corrections to the plan of ${pageData.story.key} (plan ${pageData.planHash.slice(0, SHORT_HASH_LENGTH)}):`,

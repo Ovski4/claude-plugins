@@ -7,6 +7,8 @@
 // something has two forms, "<name>.one" and "<name>.several".
 // The length of this file is not complexity: it is a dictionary.
 
+import { PLAN_RULES } from "../lib/planRules/ruleCatalog.mjs"
+
 /** The languages of the page, each under the name its own speakers give it. */
 export const PAGE_LANGUAGES = { fr: "Français", en: "English" }
 /** @typedef {keyof typeof PAGE_LANGUAGES} PageLanguage */
@@ -342,73 +344,37 @@ export const PAGE_TEXTS = {
     "approve.paste":
       "Paste this text in the conversation: your message is what approves, not this page.",
     "rule.L1.short": "Name used twice or ill-formed",
-    "rule.L1.sentence":
-      "Leaf ids are unique, made of numbers and dots (4.2). Slugs are unique, made of lowercase words joined by hyphens.",
     "rule.L2.short": "Purpose, package or ticket",
-    "rule.L2.sentence":
-      "Each leaf has a purpose of one sentence, a package of the settings and a ticket of the story.",
     "rule.L3.short": "Over the target",
-    "rule.L3.sentence":
-      "A leaf's estimate is not over the plan's line target: over it, the leaf is split.",
     "rule.L4.short": "Specs missing",
-    "rule.L4.sentence":
-      "A ui leaf names an approved specs file of the plan's sources, and the sections of it that it implements.",
     "rule.L5.short": "No test expected",
-    "rule.L5.sentence":
-      "A leaf expects at least one test, except a contract leaf.",
     "rule.L6.short": "Smoke command",
-    "rule.L6.sentence":
-      "A smoke command uses only the placeholders the settings' commands may use.",
     "rule.O1.short": "Too big for the orchestrator",
-    "rule.O1.sentence":
-      "Only a leaf estimated under the plan's orchestratorLeafUnder is written by the orchestrator.",
     "rule.F1.short": "File created twice",
-    "rule.F1.sentence":
-      "No path is created by two leaves, nor listed twice by one leaf.",
     "rule.F2.short": "File shared",
-    "rule.F2.sentence":
-      "No path is owned by two leaves of the same wave, nor by two leaves that do not need one another.",
     "rule.F3.short": "File missing or already there",
-    "rule.F3.sentence":
-      "A modified path exists, or is created by a leaf the leaf needs. A created path does not exist.",
     "rule.N1.short": "Need unknown or in a loop",
-    "rule.N1.sentence": "Needs name leaves of the plan and form no cycle.",
     "rule.N2.short": "Contract first",
-    "rule.N2.sentence":
-      "When the plan has contract leaves, every other leaf needs one of them, directly or not, and a contract leaf is alone in its wave.",
     "rule.N3.short": "Wave too early",
-    "rule.N3.sentence":
-      "A leaf's wave is after the wave of each leaf it needs; when the needed leaf is on another feature branch, one more wave after the last leaf of that branch.",
     "rule.S1.short": "Stacking",
-    "rule.S1.sentence":
-      "A leaf may be stacked on one leaf it needs, of the same target branch, which is not stacked itself.",
     "rule.W1.short": "Wave too full",
-    "rule.W1.sentence":
-      "A wave has at most agentsPerWave leaves written by an agent.",
     "rule.X1.short": "Exclusive resource",
-    "rule.X1.sentence":
-      "A leaf uses only exclusive resources of the settings, and no two leaves of a wave use the same one.",
     "rule.P1.short": "Settings of the plan",
-    "rule.P1.sentence":
-      "The plan's line target is not over its line limit, and it allows at least one agent at a time.",
     "rule.T1.short": "Tool",
-    "rule.T1.sentence":
-      "The plan's tool is one of the settings, and names each step a tool names its own way, unless the repo gives a prompt for the step.",
     "rule.Q1.short": "Question without an answer",
-    "rule.Q1.sentence":
-      "No question of the plan waits for the developer's answer.",
     "rule.K1.short": "Developer's decision changed",
-    "rule.K1.sentence":
-      "A leaf the developer decided stays as they decided it, until a new correction of theirs.",
     "rule.K2.short": "Launched leaf changed",
-    "rule.K2.sentence":
-      "A launched leaf keeps its id, slug, ticket, files, needs, kind and package: what is left to do goes to a new leaf.",
     "rule.small-leaf.sentence":
       "A very small leaf: it may be merged with another leaf.",
     "rule.lane-with-one-leaf.sentence": "This lane has a single leaf.",
     "rule.modify-outside-package.sentence":
       "It modifies a file outside its package.",
     "problem.about": "{sentence} ({subject})",
+    // The rules in one sentence are the catalog's own: the orchestrator and the developer
+    // read the same words.
+    ...Object.fromEntries(
+      PLAN_RULES.map((rule) => [`rule.${rule.id}.sentence`, rule.sentence]),
+    ),
   },
 }
 
