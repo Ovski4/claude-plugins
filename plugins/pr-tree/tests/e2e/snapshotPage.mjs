@@ -4,24 +4,17 @@
 import { firefox } from "playwright"
 import { createRepoWithFilledPlan } from "../support/repoWithPlan.mjs"
 
-/**
- * @param {import("node:test").TestContext} testContext
- * @param {object} [options]
- * @param {(plan: import("../../scripts/lib/plan.mjs").Plan) => import("../../scripts/lib/plan.mjs").Plan} [options.changePlan]
- *   what the orchestrator wrote in plan.json, from the fixtures' plan
- * @param {{ width: number, height: number }} [options.viewport]
- */
-export async function openSnapshotInBrowser(
-  testContext,
-  { changePlan = (plan) => plan, viewport = { width: 1500, height: 900 } } = {},
-) {
+// Wide enough for the breakdown beside the panel of the picked leaf.
+const WINDOW_SIZE = { width: 1500, height: 900 }
+
+/** @param {import("node:test").TestContext} testContext */
+export async function openSnapshotInBrowser(testContext) {
   const repoWithPlan = createRepoWithFilledPlan(testContext)
-  const { repo, planFolder, plan, writePlan, runPlan } = repoWithPlan
-  writePlan(changePlan(plan))
+  const { repo, planFolder, runPlan } = repoWithPlan
   runPlan("render", "NC-1499")
   const browser = await firefox.launch()
   testContext.after(() => browser.close())
-  const page = await browser.newPage({ viewport })
+  const page = await browser.newPage({ viewport: WINDOW_SIZE })
   /** @type {string[]} */
   const scriptErrors = []
   page.on("pageerror", (error) => scriptErrors.push(error.message))

@@ -3,7 +3,7 @@
 :root {
   /* The states of a leaf and of a rule: green for what holds, violet for what waits for a
      decision of the developer, red for what is broken. */
-  --state-ready: #15803d;
+  --state-ready: var(--approval-given);
   --state-to-decide: #7c3aed;
   --state-problem: #b91c1c;
 }
@@ -37,6 +37,7 @@
 }
 .plan-facts {
   padding: 16px;
+  margin-top: 16px;
 }
 /* A window too narrow for the table scrolls it sideways, not the page. */
 .breakdown-scroll {
@@ -65,8 +66,7 @@
   background: var(--page-background);
   font-weight: 600;
 }
-#breakdown code,
-.leaf-fields code {
+#breakdown code {
   font:
     12px ui-monospace,
     monospace;
@@ -172,9 +172,6 @@
   border-radius: 4px;
   color: var(--text);
   font: inherit;
-}
-.plan-facts {
-  margin-top: 16px;
 }
 .rule-groups {
   display: flex;
