@@ -447,6 +447,19 @@ test("checks that passed are stale once a commit came after them, and failed onl
     ],
   })
   assert.equal(stepOf(failedBefore, "checks").state, "waiting")
+
+  // In a repo that turns the checks off, the code step waits for no run of them.
+  const withoutChecksStep = computeLeafOfNc1435(
+    { runs: [NC_1435_SETUP_RUN] },
+    { settings: buildSettings({ steps: { checks: { enabled: false } } }) },
+  )
+  assert.deepEqual(
+    [
+      stepOf(withoutChecksStep, "checks").state,
+      stepOf(withoutChecksStep, "code").state,
+    ],
+    ["not-applicable", "done"],
+  )
 })
 
 test("a leaf whose plan gives a smoke command waits for it to pass on the last commit, as for the checks", () => {

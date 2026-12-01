@@ -91,8 +91,15 @@ export function computeLeafState(leaf, leafFacts, planSettings, settings) {
         planSettings,
       )
     : null
-  const context = { leaf, planSettings, excludedGlobs, isLaunchLive, size }
   const applicableSteps = listStepsOfLeaf(leaf, settings.steps)
+  const context = {
+    leaf,
+    planSettings,
+    excludedGlobs,
+    isLaunchLive,
+    size,
+    stepIds: applicableSteps.map((step) => step.id),
+  }
   // The rules run in checklist order: each is told what the earlier ones decided.
   /** @type {Record<string, import("./steps/stepOutcome.mjs").StepOutcome>} */
   const outcomeOfStep = {}
