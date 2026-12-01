@@ -14,7 +14,7 @@ test("a command that does not exist, or is called wrongly, stops with code 2 and
   assert.equal(unknown.exitCode, 2)
   assert.match(
     unknown.errorOutput,
-    /^Unknown command\. The commands are:\n {2}pr-tree settings check\n/,
+    /^Unknown command\. The commands are:\n {2}pr-tree init\n {2}pr-tree settings check\n/,
   )
   for (const words of [
     ["settings", "check", "now"],
@@ -115,4 +115,52 @@ test("outside a Git repository the command stops with code 2; an error nobody pl
   const unexpected = repo.runPrTree("", "settings", "check")
   assert.equal(unexpected.exitCode, 1)
   assert.match(unexpected.errorOutput, /^Error: EISDIR/)
+})
+
+test("init writes the settings and the fixed brief a repo starts from, keeps what exists, and leaves the plans out of Git", (testContext) => {
+  const repo = createTemporaryRepo(testContext)
+  fs.writeFileSync(path.join(repo.root, ".gitignore"), "node_modules")
+  assert.deepEqual(repo.runPrTree("", "init"), {
+    exitCode: 0,
+    output:
+      "written: .pr-tree/settings.json\nwritten: .pr-tree/brief-fixed.md\nwritten: .gitignore, which leaves .pr-tree/local/ out of Git\nNext: declare each package of the repo in .pr-tree/settings.json, with its setup and check commands; write the repo's own rules in .pr-tree/brief-fixed.md; then run pr-tree settings check.\n",
+    errorOutput: "",
+  })
+  assert.equal(
+    fs.readFileSync(path.join(repo.root, ".gitignore"), "utf8"),
+    "node_modules\n.pr-tree/local/\n",
+  )
+  assert.deepEqual(
+    JSON.parse(
+      fs.readFileSync(path.join(repo.root, ".pr-tree/settings.json"), "utf8"),
+    ).tools["claude-code"].models,
+    { orchestrator: "opus", agent: "sonnet", review: "opus" },
+  )
+  assert.equal(fs.existsSync(path.join(repo.root, ".pr-tree/prompts")), true)
+  // What init wrote is usable as it is.
+  assert.match(
+    repo.runPrTree("", "settings", "check").output,
+    /has no problem\.\nPackages: none yet.*tool claude-code, /s,
+  )
+
+  // A second run changes nothing, neither do the repo's own edits.
+  repo.write(".pr-tree/brief-fixed.md", "Our rules.\n{steps}\n{team}\n")
+  assert.match(
+    repo.runPrTree("", "init").output,
+    /^kept: \.pr-tree\/settings\.json\nkept: \.pr-tree\/brief-fixed\.md\nkept: \.gitignore, /,
+  )
+  assert.deepEqual(repo.runPrTree("", "settings", "check"), {
+    exitCode: 2,
+    output: "",
+    errorOutput:
+      ".pr-tree/brief-fixed.md is refused:\n- the slot {gate} is missing\n- the slot {authorization} is missing\n- the slot {forbidden} is missing\n- the slot {whenInDoubt} is missing\n- the slot {reportFormat} is missing\n- {team} is a slot nothing fills\n",
+  })
+
+  // A repo without a .gitignore gets one.
+  fs.rmSync(path.join(repo.root, ".gitignore"))
+  repo.runPrTree("", "init")
+  assert.equal(
+    fs.readFileSync(path.join(repo.root, ".gitignore"), "utf8"),
+    ".pr-tree/local/\n",
+  )
 })

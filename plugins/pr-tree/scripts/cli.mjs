@@ -7,6 +7,7 @@ import { CommandFailure, EXIT_CODE_NOT_USABLE } from "./lib/commandFailure.mjs"
 import { captureBeforeCommand } from "./commands/captureBefore.mjs"
 import { findingsCommand } from "./commands/findings.mjs"
 import { gateCommand } from "./commands/gate.mjs"
+import { initCommand } from "./commands/init.mjs"
 import { linesCommand } from "./commands/lines.mjs"
 import { planInitCommand } from "./commands/planInit.mjs"
 import { reportCommand } from "./commands/report.mjs"
@@ -46,6 +47,7 @@ const EXIT_CODE_UNEXPECTED_ERROR = 1
 
 /** @type {Record<string, Command>} */
 const COMMANDS = {
+  init: initCommand,
   "settings check": settingsCheckCommand,
   "plan init": planInitCommand,
   run: runCommand,
