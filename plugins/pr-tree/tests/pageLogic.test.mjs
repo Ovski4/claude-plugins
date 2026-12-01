@@ -239,8 +239,22 @@ test("the approval is offered for a draft that breaks no rule and has no correct
         }),
         [],
       ),
+      findWhyApprovalIsNotOffered(
+        buildPageData({
+          plan: { ...draft, questions: [QUESTION] },
+          problems: [
+            {
+              rule: "Q1",
+              leafIds: ["4.2"],
+              subject: "p1",
+              text: "the question p1 waits for the developer's answer",
+            },
+          ],
+        }),
+        [],
+      ),
       findWhyApprovalIsNotOffered(buildPageData(), []),
     ],
-    [null, "corrections", "problems", "problems", "done"],
+    [null, "corrections", "problems", "problems", "questions", "done"],
   )
 })

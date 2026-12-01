@@ -224,6 +224,7 @@ test("the whole brief of a leaf opens in a dialog, closed by its button, a click
   const page = await openPage({ pageData })
   page.find('tr[data-leaf="4.2"] .leaf-pick').click()
   assert.equal(page.get("dialog-veil").hidden, true)
+  page.get("brief-read").focus()
   page.get("brief-read").click()
   assert.deepEqual(
     [
@@ -248,6 +249,8 @@ test("the whole brief of a leaf opens in a dialog, closed by its button, a click
   assert.equal(page.get("dialog-veil").hidden, false)
   page.get("brief-close").click()
   assert.equal(page.get("dialog-veil").hidden, true)
+  // The keyboard goes back to the button that opened the dialog.
+  assert.equal(page.document.activeElement, page.get("brief-read"))
 
   page.get("brief-read").click()
   page.get("dialog-veil").click()
@@ -401,6 +404,22 @@ test("the developer's words, answers and settings add up in the bar as correctio
     /** @type {HTMLInputElement} */ (page.find('[data-setting="tool"]')).value,
     "codex",
   )
+
+  // A number setting emptied, or given less than 1 or a fraction, asks for nothing
+  // and shows again the value that stands.
+  for (const refusedValue of ["", "0", "2.5"]) {
+    page.fill(
+      page.find('[data-setting="agentsPerWave"]'),
+      refusedValue,
+      "change",
+    )
+    assert.equal(
+      /** @type {HTMLInputElement} */ (
+        page.find('[data-setting="agentsPerWave"]')
+      ).value,
+      "3",
+    )
+  }
 
   // Back to what the plan holds, or emptied: the correction goes.
   page.findAll('#plan-facts input[type="radio"]')[0].click()

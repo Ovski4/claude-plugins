@@ -135,6 +135,8 @@ export const PAGE_TEXTS = {
     "approve.button": "Approuver le plan",
     "approve.notOffered.problems":
       "Le plan enfreint des règles : il ne peut pas être approuvé.",
+    "approve.notOffered.questions":
+      "Une question attend ta réponse : le plan ne peut pas être approuvé avant.",
     "approve.notOffered.corrections":
       "Des corrections attendent : les envoyer d'abord.",
     "approve.done": "Le plan est approuvé.",
@@ -333,6 +335,8 @@ export const PAGE_TEXTS = {
     "approve.button": "Approve the plan",
     "approve.notOffered.problems":
       "The plan breaks rules: it cannot be approved.",
+    "approve.notOffered.questions":
+      "A question waits for your answer: the plan cannot be approved before.",
     "approve.notOffered.corrections":
       "Corrections are waiting: send them first.",
     "approve.done": "The plan is approved.",

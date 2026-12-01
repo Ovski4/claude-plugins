@@ -28,9 +28,10 @@ function drawSetting(view, setting, field) {
   const valueInPlan = pageData.settings[setting]
   const subject = nameSubjectOfSetting(setting)
   const correction = findCorrectionAbout(view.corrections, subject)
-  field.value = String(
+  const valueShown = String(
     correction?.type === "plan-setting" ? correction.value : valueInPlan,
   )
+  field.value = valueShown
   // An approved plan is frozen: changing a setting is a correction said in the
   // conversation, after which the plan is a draft again.
   field.disabled = pageData.approval.state === "approved"
@@ -38,6 +39,12 @@ function drawSetting(view, setting, field) {
   field.addEventListener("change", () => {
     const value =
       typeof valueInPlan === "number" ? Number(field.value) : field.value
+    // A number of lines or of agents is a whole number from 1: a field emptied or
+    // given anything else asks for nothing, and shows again the value that stands.
+    if (typeof value === "number" && !(Number.isInteger(value) && value >= 1)) {
+      field.value = valueShown
+      return
+    }
     if (value === valueInPlan) view.removeCorrection(subject)
     else view.setCorrection({ type: "plan-setting", setting, value })
   })
@@ -51,7 +58,12 @@ function drawSetting(view, setting, field) {
 export function drawPlanFacts(view) {
   const { pageData, translate } = view
   const toolChoice = createElement("select")
-  for (const toolName of pageData.toolNames)
+  // The plan's tool is offered even when the repo's settings do not have it: the
+  // field shows what the plan holds.
+  for (const toolName of new Set([
+    ...pageData.toolNames,
+    pageData.settings.tool,
+  ]))
     toolChoice.append(new Option(toolName, toolName))
   getElement("plan-facts").replaceChildren(
     createElement("h2", {

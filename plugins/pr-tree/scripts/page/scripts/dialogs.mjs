@@ -8,9 +8,19 @@ const DIALOG_IDS = ["brief-dialog", "approval-dialog"]
 /** @returns {boolean} whether a dialog is shown */
 export const isDialogOpen = () => !getElement("dialog-veil").hidden
 
+/**
+ * What the keyboard was on when the dialog shown opened: it goes back there when the
+ * dialog closes.
+ * @type {HTMLElement | null}
+ */
+let focusedBeforeDialog = null
+
+/** Closes the dialog shown. */
 export function closeDialogs() {
   getElement("dialog-veil").hidden = true
   for (const dialogId of DIALOG_IDS) getElement(dialogId).hidden = true
+  ;/** @type {HTMLElement} */ (focusedBeforeDialog).focus()
+  focusedBeforeDialog = null
 }
 
 /**
@@ -18,7 +28,8 @@ export function closeDialogs() {
  * @param {string} idOfElementToFocus where the keyboard goes when the dialog opens
  */
 function openDialog(dialogId, idOfElementToFocus) {
-  closeDialogs()
+  // A dialog opens from the page, never from another dialog: the veil covers the page.
+  focusedBeforeDialog = /** @type {HTMLElement} */ (document.activeElement)
   getElement("dialog-veil").hidden = false
   getElement(dialogId).hidden = false
   getElement(idOfElementToFocus).focus()

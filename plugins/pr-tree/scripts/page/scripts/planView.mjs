@@ -155,9 +155,12 @@ export function showPlanView(pageData, translate) {
       view.pickedLeafId = null
       view.pointedLeafId = nextCheck.leafId
       draw()
-      document
-        .querySelector(`tr[data-leaf="${nextCheck.leafId}"]`)
-        ?.scrollIntoView({ block: "center" })
+      const rowOfLeaf = /** @type {Element} */ (
+        [...document.querySelectorAll("tr[data-leaf]")].find(
+          (row) => row.getAttribute("data-leaf") === nextCheck.leafId,
+        )
+      )
+      rowOfLeaf.scrollIntoView({ block: "center" })
     },
     setCorrection: (correction, options) =>
       changeCorrections(setCorrection(view.corrections, correction), options),
