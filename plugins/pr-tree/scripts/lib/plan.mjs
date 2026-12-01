@@ -9,6 +9,7 @@ import { CommandFailure, EXIT_CODE_NOT_USABLE } from "./commandFailure.mjs"
 import { readCheckedJsonFile } from "./jsonFiles.mjs"
 import { LOCAL_FOLDER } from "./settings.mjs"
 import {
+  checkJsonText,
   filledText,
   listOf,
   objectOf,
@@ -226,6 +227,21 @@ export function readPlan(planFolder) {
       EXIT_CODE_NOT_USABLE,
     )
   return plan
+}
+
+/**
+ * @param {string} planFolder
+ * @returns {Plan | null} the plan as written; null when plan.json is missing or of the
+ *   wrong shape, for what lists several plans and must not stop on one of them
+ */
+export function readPlanIfUsable(planFolder) {
+  const planFile = path.join(planFolder, "plan.json")
+  if (!fs.existsSync(planFile)) return null
+  const { problems, content } = checkJsonText(
+    fs.readFileSync(planFile, "utf8"),
+    PLAN_SHAPE,
+  )
+  return problems.length ? null : /** @type {Plan} */ (content)
 }
 
 /**

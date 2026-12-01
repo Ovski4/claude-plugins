@@ -5,47 +5,8 @@ import fs from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
 import { buildPlan } from "./support/planFixtures.mjs"
-import {
-  APPROVED_SPECS_TEXT,
-  DRAFT_SPECS_TEXT,
-} from "./support/specsFixtures.mjs"
-import { createTemporaryRepo } from "./support/temporaryRepo.mjs"
-
-/**
- * A repo whose settings declare a package and a tool, with one approved specs file and
- * one draft beside it.
- * @param {import("node:test").TestContext} testContext
- */
-function createRepoToPlan(testContext) {
-  const repo = createTemporaryRepo(testContext)
-  repo.write(
-    "services/frontend/src/dayTimeline.tsx",
-    "export const hours = 24\n",
-  )
-  repo.write(".pr-tree/settings.json", {
-    packages: { frontend: { path: "services/frontend" } },
-    exclusiveResources: ["e2e-stack"],
-    tools: {
-      "claude-code": {
-        steps: { simplify: "/simplify", review: "/code-review medium" },
-      },
-    },
-    defaultTool: "claude-code",
-  })
-  repo.commitAll("", "chore: the repo before the story")
-  const specsFolder = path.join(path.dirname(repo.root), "specs")
-  repo.write(
-    path.join(specsFolder, "editor-modes/specs.md"),
-    APPROVED_SPECS_TEXT,
-  )
-  repo.write(path.join(specsFolder, "week-view/specs.md"), DRAFT_SPECS_TEXT)
-  return {
-    repo,
-    approvedSpecs: path.join(specsFolder, "editor-modes/specs.md"),
-    draftSpecs: path.join(specsFolder, "week-view/specs.md"),
-    planFolder: path.join(repo.root, ".pr-tree/local/plans/NC-1499"),
-  }
-}
+import { createRepoToPlan } from "./support/repoToPlan.mjs"
+import { APPROVED_SPECS_TEXT } from "./support/specsFixtures.mjs"
 
 /** @param {string} file */
 const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"))

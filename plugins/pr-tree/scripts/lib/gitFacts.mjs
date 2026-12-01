@@ -168,3 +168,31 @@ export const listUntrackedFiles = (worktree) =>
   runGit(worktree, "ls-files", "--others", "--exclude-standard", "-z")
     .split("\0")
     .filter(Boolean)
+
+/**
+ * What the repo holds at the commit a folder is on.
+ * @param {string} repoFolder
+ * @returns {{ commit: string | null, paths: Set<string> }} `commit` is null, and `paths`
+ *   empty, in a repo that has no commit yet; `paths` are from the repo's root
+ */
+export function readRepoAtHead(repoFolder) {
+  const commit = tryGit(repoFolder, "rev-parse", "--verify", "--quiet", "HEAD")
+  return {
+    commit,
+    paths: new Set(
+      commit === null
+        ? []
+        : runGit(
+            repoFolder,
+            "ls-tree",
+            "-r",
+            "-z",
+            "--name-only",
+            "--full-tree",
+            "HEAD",
+          )
+            .split("\0")
+            .filter(Boolean),
+    ),
+  }
+}

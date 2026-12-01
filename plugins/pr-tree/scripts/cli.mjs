@@ -9,7 +9,9 @@ import { findingsCommand } from "./commands/findings.mjs"
 import { gateCommand } from "./commands/gate.mjs"
 import { initCommand } from "./commands/init.mjs"
 import { linesCommand } from "./commands/lines.mjs"
+import { planApproveCommand } from "./commands/planApprove.mjs"
 import { planInitCommand } from "./commands/planInit.mjs"
+import { planRenderCommand } from "./commands/planRender.mjs"
 import { reportCommand } from "./commands/report.mjs"
 import { runCommand } from "./commands/run.mjs"
 import { settingsCheckCommand } from "./commands/settingsCheck.mjs"
@@ -50,6 +52,8 @@ const COMMANDS = {
   init: initCommand,
   "settings check": settingsCheckCommand,
   "plan init": planInitCommand,
+  "plan render": planRenderCommand,
+  "plan approve": planApproveCommand,
   run: runCommand,
   "capture before": captureBeforeCommand,
   lines: linesCommand,

@@ -109,3 +109,23 @@ export function openCurrentLeaf(currentFolder) {
     ...findCurrentLeaf(mainCheckout, currentFolder),
   }
 }
+
+/**
+ * What every command that takes a story starts with: the main checkout, its settings,
+ * and the story's plan.
+ * @param {string} currentFolder
+ * @param {string} story as the command line gives it
+ */
+export function openStoryPlan(currentFolder, story) {
+  const mainCheckout = findMainCheckout(currentFolder)
+  const settings = readSettings(mainCheckout)
+  const stories = listStoriesWithPlan(mainCheckout)
+  // The story names a folder: only one that exists is taken.
+  if (!stories.includes(story))
+    throw new CommandFailure(
+      `No plan for the story "${story}". Stories with a plan: ${stories.join(", ") || "none"}.`,
+      EXIT_CODE_NOT_USABLE,
+    )
+  const planFolder = locatePlanFolder(mainCheckout, story)
+  return { mainCheckout, settings, planFolder, plan: readPlan(planFolder) }
+}
