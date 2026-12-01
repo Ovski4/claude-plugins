@@ -40,6 +40,9 @@ export const LEAF_KINDS = ["contract", "logic", "ui"]
  *   for the leaf to have this step
  * @property {ProofKind} proof
  * @property {ProofLevel} level
+ * @property {boolean} [isNamedByTool] true when what the agent types to do the step
+ *   differs per AI tool ("/simplify"): the plan's tool must name it, or the repo must
+ *   give a prompt for it
  * @property {boolean} isRequired true when the tree's logic relies on the step: a repo
  *   cannot turn it off
  * @property {Record<string, import("./shape.mjs").ShapeCheck>} [options] the fields a
@@ -105,6 +108,7 @@ export const LEAF_STEPS = [
   },
   {
     id: "simplify",
+    isNamedByTool: true,
     label: { en: "Simplification", fr: "Simplification" },
     doneBy: "agent",
     kinds: LEAF_KINDS,
@@ -114,6 +118,7 @@ export const LEAF_STEPS = [
   },
   {
     id: "review",
+    isNamedByTool: true,
     label: { en: "Code review", fr: "Revue de code" },
     doneBy: "agent",
     kinds: LEAF_KINDS,
