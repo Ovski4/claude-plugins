@@ -36,6 +36,8 @@ export const LEAF_KINDS = ["contract", "logic", "ui"]
  * @property {{ en: string, fr: string }} label
  * @property {"agent" | "ci" | "orchestrator" | "developer"} doneBy
  * @property {readonly LeafKind[]} kinds the kinds of leaf that have this step
+ * @property {"smokeRun"} [onlyWithLeafField] the field of a leaf that the plan must fill
+ *   for the leaf to have this step
  * @property {ProofKind} proof
  * @property {ProofLevel} level
  * @property {boolean} isRequired true when the tree's logic relies on the step: a repo
@@ -47,7 +49,7 @@ export const LEAF_KINDS = ["contract", "logic", "ui"]
 const UI_ONLY = /** @type {const} */ (["ui"])
 
 /**
- * In checklist order: the nine things an agent does, then what happens after it.
+ * In checklist order: what an agent does, then what happens after it.
  * @type {readonly StepDefinition[]}
  */
 export const LEAF_STEPS = [
@@ -87,6 +89,16 @@ export const LEAF_STEPS = [
     label: { en: "Checks", fr: "Vérifications" },
     doneBy: "agent",
     kinds: LEAF_KINDS,
+    proof: "command",
+    level: "observed",
+    isRequired: false,
+  },
+  {
+    id: "smoke",
+    label: { en: "Smoke run", fr: "Essai réel" },
+    doneBy: "agent",
+    kinds: LEAF_KINDS,
+    onlyWithLeafField: "smokeRun",
     proof: "command",
     level: "observed",
     isRequired: false,
@@ -218,15 +230,21 @@ export const STEP_OVERRIDES_SHAPE = objectOf(
  */
 
 /**
- * The steps a leaf of one kind goes through in this repo, in order.
- * @param {LeafKind} leafKind
+ * @typedef {{ kind: LeafKind, smokeRun?: string }} LeafWithSteps what of a leaf decides
+ *   which steps it has
+ */
+
+/**
+ * The steps a leaf goes through in this repo, in order.
+ * @param {LeafWithSteps} leaf
  * @param {StepOverrides} stepOverrides the "steps" field of the settings
  * @returns {StepDefinition[]}
  */
-export function listStepsOfLeafKind(leafKind, stepOverrides) {
+export function listStepsOfLeaf(leaf, stepOverrides) {
   return LEAF_STEPS.filter(
     (step) =>
-      step.kinds.includes(leafKind) &&
+      step.kinds.includes(leaf.kind) &&
+      (!step.onlyWithLeafField || Boolean(leaf[step.onlyWithLeafField])) &&
       stepOverrides[step.id]?.enabled !== false,
   ).map((step) => ({
     ...step,
@@ -236,11 +254,11 @@ export function listStepsOfLeafKind(leafKind, stepOverrides) {
 
 /**
  * The ids of the steps a leaf goes through in this repo, in order.
- * @param {{ kind: LeafKind }} leaf
+ * @param {LeafWithSteps} leaf
  * @param {{ steps: StepOverrides }} settings
  */
 export const listStepIdsOfLeaf = (leaf, settings) =>
-  listStepsOfLeafKind(leaf.kind, settings.steps).map((step) => step.id)
+  listStepsOfLeaf(leaf, settings.steps).map((step) => step.id)
 
 /**
  * The name of every step in this repo, for a text written in English.

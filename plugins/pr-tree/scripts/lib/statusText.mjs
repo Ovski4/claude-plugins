@@ -47,6 +47,7 @@ const describeFindingsStep = (facts) =>
 const WHAT_WAS_SEEN_OF_STEP = {
   setup: describeCommandStep,
   checks: describeCommandStep,
+  smoke: describeCommandStep,
   "captures-before": (
     /** @type {import("./steps/capturesBefore.mjs").CapturesBeforeFacts} */ facts,
   ) =>

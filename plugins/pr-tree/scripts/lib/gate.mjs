@@ -15,6 +15,7 @@ const WAY_TO_GET_STEP_DONE = {
     "register them with pr-tree capture before <folder>, which is only possible before the leaf changes a file",
   code: "commit the leaf's code under the line limit, then run pr-tree run checks",
   checks: "run pr-tree run checks on the last commit, and fix what fails",
+  smoke: "run pr-tree run smoke on the last commit, and fix what fails",
   simplify: "register its findings with pr-tree findings simplify <file>",
   review: "register its findings with pr-tree findings review <file>",
 }

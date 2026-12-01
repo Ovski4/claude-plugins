@@ -8,8 +8,16 @@ import path from "node:path"
 import { fillPlaceholders } from "./commandPlaceholders.mjs"
 import { readJsonLines } from "./jsonFiles.mjs"
 
-/** The steps proven by commands the CLI runs itself. */
-export const COMMAND_STEPS = /** @type {const} */ (["setup", "checks"])
+/** The steps whose commands the settings give, per package. */
+export const PACKAGE_COMMAND_STEPS = /** @type {const} */ (["setup", "checks"])
+/**
+ * The steps proven by commands the CLI runs itself. The command of "smoke" is the one
+ * the plan gives for the leaf.
+ */
+export const COMMAND_STEPS = /** @type {const} */ ([
+  ...PACKAGE_COMMAND_STEPS,
+  "smoke",
+])
 /** @typedef {(typeof COMMAND_STEPS)[number]} CommandStep */
 
 /**

@@ -27,6 +27,7 @@ export const NC_1435_LEAF = buildLeaf({
   stackedOn: "2",
   estimateLines: 180,
   specs: undefined,
+  smokeRun: undefined,
 })
 
 /** @type {import("../../scripts/lib/launches.mjs").Launch} */
@@ -72,6 +73,25 @@ export const NC_1435_CHECKS_RUN = {
       exitCode: null,
       skipped: true,
       seconds: 0,
+    },
+  ],
+}
+
+/** The smoke command of a leaf of the e2e package, and its run on the branch's last commit. */
+export const NC_1435_SMOKE_COMMAND = "pnpm --filter @nexelec/e2e seed:clean"
+/** @type {import("../../scripts/lib/runs.mjs").CommandRun} */
+export const NC_1435_SMOKE_RUN = {
+  kind: "command",
+  step: "smoke",
+  startedAt: "2026-11-27T08:20:10.000Z",
+  endedAt: "2026-11-27T08:20:20.000Z",
+  head: NC_1435_COMMITS[4].sha,
+  commands: [
+    {
+      command: NC_1435_SMOKE_COMMAND,
+      exitCode: 0,
+      skipped: false,
+      seconds: 9.4,
     },
   ],
 }

@@ -54,7 +54,8 @@ cat > "$PLAN/plan.json" <<'JSON'
     "doneWhen": "The week view shows each day as a compact timeline.",
     "tests": ["draws one block per planning slot"],
     "context": "The FLOW regulation editor shows a week of planning slots.",
-    "decided": [], "regressionProof": false, "uses": []
+    "decided": [], "regressionProof": false, "uses": [],
+    "smokeRun": "grep -q HOURS services/frontend/src/dayTimeline.tsx"
   }],
   "questions": [], "developerDecisions": [],
   "approval": {
@@ -83,10 +84,11 @@ git add --all && git commit --quiet --message "feat(frontend): compact day timel
 FEATURE=$(git rev-parse HEAD)
 run lines
 
-say "Step 4: the checks, run by pr-tree itself"
+say "Steps 4 and 5: the checks, then the smoke command the plan gives, both run by pr-tree itself"
 run run checks
+run run smoke
 
-say "Steps 5 and 6: a finding kept in its own commit, then a review that finds nothing"
+say "Steps 6 and 7: a finding kept in its own commit, then a review that finds nothing"
 run step simplify start
 echo 'export const HOURS = 12 // one column per hour' > services/frontend/src/dayTimeline.tsx
 git commit --quiet --all --message "docs(frontend): say what the hours are | NC-1520"
@@ -100,12 +102,13 @@ echo "{ \"step\": \"review\", \"target\": { \"base\": \"$BASE\", \"head\": \"$KE
 run findings simplify "$DEMO/simplify.json"
 run findings review "$DEMO/review.json"
 
-say "The kept finding's commit came after the checks: the gate refuses"
+say "The kept finding's commit came after the checks and the smoke run: the gate refuses"
 run gate
 run run checks
+run run smoke
 run gate
 
-say "Step 9: a report that lies about its size is refused, the right one is accepted"
+say "Step 10: a report that lies about its size is refused, the right one is accepted"
 report() { cat <<JSON
 { "prUrl": "https://github.com/example-org/navixis/pull/2067", "diffLines": $1,
   "exports": [], "tests": ["draws one block per planning slot"],

@@ -118,7 +118,7 @@ test("run checks fills the placeholders, skips a command whose files are none, a
     exitCode: 2,
     output: "",
     errorOutput:
-      "A tracked file holds an edit that is not committed. The checks are recorded for the commit the worktree is on, so they must run on what that commit holds: commit the edit or discard it, then run pr-tree run checks again.\n",
+      "A tracked file holds an edit that is not committed. A run of checks is recorded for the commit the worktree is on, so it must run on what that commit holds: commit the edit or discard it, then run pr-tree run checks again.\n",
   })
   repo.git(worktree, "checkout", "--quiet", ".")
 
@@ -140,14 +140,14 @@ test("run checks fills the placeholders, skips a command whose files are none, a
   )
 })
 
-test("run is refused for anything but setup and checks and for a package the settings do not declare, and says when a command was killed", (testContext) => {
+test("run is refused for anything but setup, checks and smoke and for a package the settings do not declare, and says when a command was killed", (testContext) => {
   const { repo, worktree } = createRepoWithLaunchedLeaf(testContext, {
     plan: buildPlan({ leaves: [buildLeaf({ package: "backend-client" })] }),
   })
   assert.deepEqual(repo.runPrTree(worktree, "run", "lint"), {
     exitCode: 2,
     output: "",
-    errorOutput: "Usage: pr-tree run <setup|checks>\n",
+    errorOutput: "Usage: pr-tree run <setup|checks|smoke>\n",
   })
   assert.deepEqual(repo.runPrTree(worktree, "run", "setup"), {
     exitCode: 2,
@@ -170,6 +170,45 @@ test("run is refused for anything but setup and checks and for a package the set
   assert.equal(
     repo.runPrTree(worktree, "run", "setup").errorOutput,
     'The leaf 4.2 is of the package "backend-client", which the settings do not declare. Packages: none.\n',
+  )
+})
+
+test("run smoke runs the command the plan gives for the leaf, on what the last commit holds, and is refused for a leaf without one", (testContext) => {
+  const { repo, worktree, leafFolder } = createRepoWithLaunchedLeaf(testContext)
+  const smokeRun = repo.runPrTree(worktree, "run", "smoke")
+  assert.equal(smokeRun.exitCode, 0)
+  assert.match(
+    smokeRun.output,
+    /^\$ test -f services\/frontend\/src\/dayTimeline\.tsx\nsmoke recorded on \w{9}: 1 command\(s\) passed, 0 skipped\. A commit made after this run makes it stale: run it again before pr-tree gate\.\n$/,
+  )
+  assert.equal(readRecordedRuns(leafFolder)[0].step, "smoke")
+
+  repo.write(
+    path.join(worktree, "services/frontend/src/dayTimeline.tsx"),
+    "export const hours = 6\n",
+  )
+  assert.deepEqual(repo.runPrTree(worktree, "run", "smoke"), {
+    exitCode: 2,
+    output: "",
+    errorOutput:
+      "A tracked file holds an edit that is not committed. A run of smoke is recorded for the commit the worktree is on, so it must run on what that commit holds: commit the edit or discard it, then run pr-tree run smoke again.\n",
+  })
+
+  const withoutSmokeCommand = createRepoWithLaunchedLeaf(testContext, {
+    plan: buildPlan({ leaves: [buildLeaf({ smokeRun: undefined })] }),
+  })
+  assert.deepEqual(
+    withoutSmokeCommand.repo.runPrTree(
+      withoutSmokeCommand.worktree,
+      "run",
+      "smoke",
+    ),
+    {
+      exitCode: 2,
+      output: "",
+      errorOutput:
+        "The plan gives no smoke command for the leaf 4.2: it has no smoke step.\n",
+    },
   )
 })
 

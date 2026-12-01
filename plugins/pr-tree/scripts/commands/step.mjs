@@ -3,7 +3,7 @@
 // as running until its proof arrives. It proves nothing.
 import { CommandFailure, EXIT_CODE_NOT_USABLE } from "../lib/commandFailure.mjs"
 import { appendStepMarker } from "../lib/runs.mjs"
-import { listStepsOfLeafKind } from "../lib/stepCatalog.mjs"
+import { listStepsOfLeaf } from "../lib/stepCatalog.mjs"
 import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
 
 /** @type {import("../cli.mjs").Command} */
@@ -16,7 +16,7 @@ export const stepCommand = {
       openCurrentLeaf(currentFolder)
     // A start marker only serves a step an agent does and a file proves: the others
     // show as running from what Git, GitHub or a command run says.
-    const stepIds = listStepsOfLeafKind(leaf.kind, settings.steps)
+    const stepIds = listStepsOfLeaf(leaf, settings.steps)
       .filter((step) => step.doneBy === "agent" && step.proof === "file")
       .map((step) => step.id)
     if (!stepIds.includes(stepId))

@@ -43,8 +43,9 @@ test("an agent records its steps one by one; the gate opens only when all those 
 - [ ] 2. "Before" captures (captures-before): waiting, observed by file. To do: register them with pr-tree capture before <folder>, which is only possible before the leaf changes a file.
 - [ ] 3. Code and tests (code): waiting, observed by git; 0 commit(s), 0 added or modified lines (target 300, limit 400, without **/*.css). To do: commit the leaf's code under the line limit, then run pr-tree run checks.
 - [ ] 4. Checks (checks): waiting, observed by command. To do: run pr-tree run checks on the last commit, and fix what fails.
-- [ ] 5. Simplification (simplify): waiting, attested by file. To do: register its findings with pr-tree findings simplify <file>.
-- [ ] 6. Code review (review): waiting, attested by file. To do: register its findings with pr-tree findings review <file>.
+- [ ] 5. Smoke run (smoke): waiting, observed by command. To do: run pr-tree run smoke on the last commit, and fix what fails.
+- [ ] 6. Simplification (simplify): waiting, attested by file. To do: register its findings with pr-tree findings simplify <file>.
+- [ ] 7. Code review (review): waiting, attested by file. To do: register its findings with pr-tree findings review <file>.
 `,
   )
 
@@ -67,7 +68,7 @@ test("an agent records its steps one by one; the gate opens only when all those 
     ["done", "done", "running"],
   )
 
-  // Steps 3 and 4: the code in a commit, then the checks on it.
+  // Steps 3 to 5: the code in a commit, then the checks and the smoke run on it.
   repo.write(path.join(source, "dayTimeline.tsx"), "export const hours = 12\n")
   repo.write(path.join(source, "dayTimeline.test.tsx"), "one\ntwo\n")
   const featureCommit = repo.commitAll(
@@ -75,8 +76,9 @@ test("an agent records its steps one by one; the gate opens only when all those 
     "feat(frontend): compact day timeline | NC-1520",
   )
   assert.equal(repo.runPrTree(worktree, "run", "checks").exitCode, 0)
+  assert.equal(repo.runPrTree(worktree, "run", "smoke").exitCode, 0)
 
-  // Steps 5 and 6: one finding kept in its own commit, a review that finds nothing.
+  // Steps 6 and 7: one finding kept in its own commit, a review that finds nothing.
   assert.equal(
     repo.runPrTree(worktree, "step", "simplify", "start").exitCode,
     0,
@@ -115,14 +117,16 @@ test("an agent records its steps one by one; the gate opens only when all those 
     0,
   )
 
-  // The finding's commit came after the checks: the gate asks for them again.
+  // The finding's commit came after the checks and the smoke run: the gate asks for
+  // both again.
   assert.deepEqual(repo.runPrTree(worktree, "gate"), {
     exitCode: 3,
     output: "",
     errorOutput:
-      "The gate is closed for the leaf 4.2: do not open the PR:\n- [ ] 4. Checks (checks): waiting, observed by command; to run again: 1 commit(s) since the last run. To do: run pr-tree run checks on the last commit, and fix what fails.\n",
+      "The gate is closed for the leaf 4.2: do not open the PR:\n- [ ] 4. Checks (checks): waiting, observed by command; to run again: 1 commit(s) since the last run. To do: run pr-tree run checks on the last commit, and fix what fails.\n- [ ] 5. Smoke run (smoke): waiting, observed by command; to run again: 1 commit(s) since the last run. To do: run pr-tree run smoke on the last commit, and fix what fails.\n",
   })
   assert.equal(repo.runPrTree(worktree, "run", "checks").exitCode, 0)
+  assert.equal(repo.runPrTree(worktree, "run", "smoke").exitCode, 0)
 
   // An edit left uncommitted would not be in the PR.
   repo.write(path.join(source, "dayTimeline.tsx"), "export const HOURS = 24\n")
@@ -147,7 +151,7 @@ test("an agent records its steps one by one; the gate opens only when all those 
     `The gate is open for the leaf 4.2 on ${simplifyCommit.slice(0, 9)}: every step before the PR is done. Open the draft PR.\n`,
   )
 
-  // Step 9: the report, the agent's last act.
+  // Step 10: the report, the agent's last act.
   repo.write(path.join(worktree, "report.json"), {
     ...buildReportOfNc1435(),
     diffLines: 3,
@@ -167,6 +171,7 @@ test("an agent records its steps one by one; the gate opens only when all those 
     "captures-before": "done",
     code: "done",
     checks: "done",
+    smoke: "done",
     simplify: "done",
     review: "done",
     pr: "waiting",
@@ -185,7 +190,7 @@ test("an agent records its steps one by one; the gate opens only when all those 
   )
   assert.match(
     status.output,
-    /\nLeaf 4\.2: Compact day timeline \(ui, NC-1520, lane Week view\); 3 lines, target 300, limit 400; agent started 2026-11-26T09:12:00\.000Z, reported\n {2}\[x\] 1\. Worktree setup \(setup\): done, observed by command; 1 command\(s\) passed in \d+ s\n {2}\[x\] 2\. "Before" captures \(captures-before\): done, observed by file; 1 capture\(s\), taken before the first changed file\n {2}\[x\] 3\. Code and tests \(code\): done, observed by git; 2 commit\(s\), 3 added or modified lines \(target 300, limit 400, without \*\*\/\*\.css\)\n {2}\[x\] 4\. Checks \(checks\): done, observed by command; 1 command\(s\) passed in \d+ s\n {2}\[x\] 5\. Simplification \(simplify\): done, attested by file; 1 kept, one commit each; 0 skipped; 0 left as a question; commits cross-checked on the branch\n/,
+    /\nLeaf 4\.2: Compact day timeline \(ui, NC-1520, lane Week view\); 3 lines, target 300, limit 400; agent started 2026-11-26T09:12:00\.000Z, reported\n {2}\[x\] 1\. Worktree setup \(setup\): done, observed by command; 1 command\(s\) passed in \d+ s\n {2}\[x\] 2\. "Before" captures \(captures-before\): done, observed by file; 1 capture\(s\), taken before the first changed file\n {2}\[x\] 3\. Code and tests \(code\): done, observed by git; 2 commit\(s\), 3 added or modified lines \(target 300, limit 400, without \*\*\/\*\.css\)\n {2}\[x\] 4\. Checks \(checks\): done, observed by command; 1 command\(s\) passed in \d+ s\n {2}\[x\] 5\. Smoke run \(smoke\): done, observed by command; 1 command\(s\) passed in \d+ s\n {2}\[x\] 6\. Simplification \(simplify\): done, attested by file; 1 kept, one commit each; 0 skipped; 0 left as a question; commits cross-checked on the branch\n/,
   )
 })
 

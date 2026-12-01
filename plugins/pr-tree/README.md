@@ -47,17 +47,17 @@ Exit codes: `0` done; `1` unexpected error; `2` not usable or not allowed now; `
 breaks a rule; `4` a setup or check command of the settings failed. Codes 2 and 3 list
 every reason.
 
-| Command                              | Run by | Does                                                                                                                                        |
-| ------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `settings check`                     | anyone | lists every problem of the settings and of the developer's preferences                                                                      |
-| `run <setup\|checks>`                | agent  | runs the commands the settings give for the leaf's package, and records the run with its commit                                             |
-| `capture before <folder or image>…`  | agent  | copies the "before" captures of a `ui` leaf; refused once the leaf changed a file                                                           |
-| `lines [--moved <n>]`                | agent  | prints the leaf's size against the plan's target and limit; `--moved` declares the lines the agent only moved, which are taken off the size |
-| `step <id> start`                    | agent  | marks the start of a step whose proof is a file, so that it shows as running                                                                |
-| `findings <simplify\|review> <file>` | agent  | checks a findings file and keeps it as the step's proof                                                                                     |
-| `gate`                               | agent  | exits with 0 only when every step before the PR is done for the current commit                                                              |
-| `report <file>`                      | agent  | checks the final report against the diff and the findings, and keeps it                                                                     |
-| `status <story> [--json]`            | anyone | prints each leaf with its checklist; `--json` prints the computed state                                                                     |
+| Command                              | Run by | Does                                                                                                                                              |
+| ------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings check`                     | anyone | lists every problem of the settings and of the developer's preferences                                                                            |
+| `run <setup\|checks\|smoke>`         | agent  | runs the commands the settings give for the leaf's package, or the smoke command the plan gives for the leaf, and records the run with its commit |
+| `capture before <folder or image>…`  | agent  | copies the "before" captures of a `ui` leaf; refused once the leaf changed a file                                                                 |
+| `lines [--moved <n>]`                | agent  | prints the leaf's size against the plan's target and limit; `--moved` declares the lines the agent only moved, which are taken off the size       |
+| `step <id> start`                    | agent  | marks the start of a step whose proof is a file, so that it shows as running                                                                      |
+| `findings <simplify\|review> <file>` | agent  | checks a findings file and keeps it as the step's proof                                                                                           |
+| `gate`                               | agent  | exits with 0 only when every step before the PR is done for the current commit                                                                    |
+| `report <file>`                      | agent  | checks the final report against the diff and the findings, and keeps it                                                                           |
+| `status <story> [--json]`            | anyone | prints each leaf with its checklist; `--json` prints the computed state                                                                           |
 
 Agent commands take no story and no leaf: both come from the current branch, looked up in
 the launch register of each plan. A branch no launch recorded is refused.
@@ -138,14 +138,15 @@ and its size are measured from the merge base of the branch and that ref.
 | 2   | `captures-before`    | file, observed    | `ui` leaves: at least one capture registered                                                                                               |
 | 3   | `code`               | git, observed     | a commit, a size not over the limit, and checks run on one of the leaf's commits; failed over the limit                                    |
 | 4   | `checks`             | command, observed | the last run passed **on the branch's last commit**; a later commit makes it wait again, and so does a run whose every command was skipped |
-| 5–6 | `simplify`, `review` | file, attested    | a findings file is accepted; fails if a kept finding's commit leaves the branch                                                            |
-| 9   | `report`             | file, attested    | a report is accepted                                                                                                                       |
+| 5   | `smoke`              | command, observed | leaves whose plan gives a smoke command (`smokeRun`): its last run passed on the branch's last commit                                      |
+| 6–7 | `simplify`, `review` | file, attested    | a findings file is accepted; fails if a kept finding's commit leaves the branch                                                            |
+| 10  | `report`             | file, attested    | a report is accepted                                                                                                                       |
 
-Steps 7, 8 and 10 to 13 (PR, captures in the PR, CI, orchestrator's check, the developer's
+Steps 8, 9 and 11 to 14 (PR, captures in the PR, CI, orchestrator's check, the developer's
 review, merge) are in the checklist and wait: they are read from GitHub, which is not
 built.
 
-The gate waits for steps 1 to 6. It also refuses the commits no review saw (those that
+The gate waits for steps 1 to 7. It also refuses the commits no review saw (those that
 came after the last reviewed commit and are no kept finding's commit) and a tracked file
 left with an uncommitted edit; once open, it names the files Git does not track, which
 the PR will not hold.
@@ -179,7 +180,7 @@ scripts/
     captures.mjs            the "before" captures
     findings.mjs            checks a findings file
     report.mjs              checks a report
-    stepCatalog.mjs         the 13 steps, declared once
+    stepCatalog.mjs         the 14 steps, declared once
     steps/                  the rule of each step
     leafFacts.mjs           everything known of one leaf, read once
     computeState.mjs        facts in, state out: pure

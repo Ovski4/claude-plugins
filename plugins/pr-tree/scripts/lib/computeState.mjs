@@ -14,6 +14,7 @@ import { evaluateCode } from "./steps/code.mjs"
 import { evaluateFindingsStep } from "./steps/findingsStep.mjs"
 import { evaluateReport } from "./steps/reportStep.mjs"
 import { evaluateSetup } from "./steps/setup.mjs"
+import { evaluateSmoke } from "./steps/smoke.mjs"
 import { hasStartMarker } from "./runs.mjs"
 import { UNDECIDED } from "./steps/stepOutcome.mjs"
 
@@ -64,6 +65,7 @@ const RULE_OF_STEP = {
   "captures-before": evaluateCapturesBefore,
   code: evaluateCode,
   checks: evaluateChecks,
+  smoke: evaluateSmoke,
   simplify: evaluateFindingsStep("simplify"),
   review: evaluateFindingsStep("review"),
   report: evaluateReport,

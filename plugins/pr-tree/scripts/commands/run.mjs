@@ -1,6 +1,7 @@
 // @ts-check
-// pr-tree run <setup|checks>: runs the commands the settings give for the leaf's package
-// and records the run. The agent passes no command of its own.
+// pr-tree run <setup|checks|smoke>: runs the commands the settings give for the leaf's
+// package (setup, checks) or the command the plan gives for the leaf (smoke), and records
+// the run. The agent passes no command of its own.
 import {
   CommandFailure,
   EXIT_CODE_CONFIGURED_COMMAND_FAILED,
@@ -18,7 +19,7 @@ import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
 
 /** @type {import("../cli.mjs").Command} */
 export const runCommand = {
-  usage: "pr-tree run <setup|checks>",
+  usage: "pr-tree run <setup|checks|smoke>",
   argumentCount: 1,
   argumentChoices: [COMMAND_STEPS],
   run([stepArgument], { currentFolder, print }) {
@@ -33,14 +34,22 @@ export const runCommand = {
         `The leaf ${leaf.id} is of the package "${leaf.package}", which the settings do not declare. Packages: ${Object.keys(settings.packages).join(", ") || "none"}.`,
         EXIT_CODE_NOT_USABLE,
       )
-    if (step === "checks" && hasModifiedTrackedFiles(worktree.root))
+    if (step === "smoke" && !leaf.smokeRun)
       throw new CommandFailure(
-        "A tracked file holds an edit that is not committed. The checks are recorded for the commit the worktree is on, so they must run on what that commit holds: commit the edit or discard it, then run pr-tree run checks again.",
+        `The plan gives no smoke command for the leaf ${leaf.id}: it has no smoke step.`,
+        EXIT_CODE_NOT_USABLE,
+      )
+    if (step !== "setup" && hasModifiedTrackedFiles(worktree.root))
+      throw new CommandFailure(
+        `A tracked file holds an edit that is not committed. A run of ${step} is recorded for the commit the worktree is on, so it must run on what that commit holds: commit the edit or discard it, then run pr-tree run ${step} again.`,
         EXIT_CODE_NOT_USABLE,
       )
     const run = runConfiguredCommands({
       step,
-      commands: packageSettings[step],
+      commands:
+        step === "smoke"
+          ? [/** @type {string} */ (leaf.smokeRun)]
+          : packageSettings[step],
       placeholderValues: buildPlaceholderValues({
         mainCheckout,
         packageName: leaf.package,
@@ -67,7 +76,7 @@ export const runCommand = {
     const skippedCount = run.commands.filter(({ skipped }) => skipped).length
     print(
       `${step} recorded on ${worktree.head.slice(0, 9)}: ${run.commands.length - skippedCount} command(s) passed, ${skippedCount} skipped.${
-        step === "checks"
+        step !== "setup"
           ? " A commit made after this run makes it stale: run it again before pr-tree gate."
           : ""
       }`,

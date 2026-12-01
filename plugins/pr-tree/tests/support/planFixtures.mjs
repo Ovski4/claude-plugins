@@ -28,6 +28,7 @@ export const buildLeaf = (changes = {}) => ({
   decided: ["The timeline keeps its 24 columns."],
   regressionProof: false,
   uses: [],
+  smokeRun: "test -f services/frontend/src/dayTimeline.tsx",
   specs: {
     file: "sources/specs/editor-modes.md",
     components: ["DayTimeline"],
@@ -64,6 +65,7 @@ export const buildPlan = (changes = {}) => ({
       tests: [],
       specs: undefined,
       writtenBy: "orchestrator",
+      smokeRun: undefined,
     }),
     buildLeaf(),
   ],

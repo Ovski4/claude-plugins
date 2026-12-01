@@ -1,13 +1,13 @@
 // @ts-check
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { listStepsOfLeafKind } from "../scripts/lib/stepCatalog.mjs"
+import { listStepsOfLeaf } from "../scripts/lib/stepCatalog.mjs"
 
 /** @param {import("../scripts/lib/stepCatalog.mjs").StepDefinition[]} steps */
 const idsOf = (steps) => steps.map((step) => step.id)
 
-test("a leaf goes through the 13 steps in order, the captures only when it has a screen", () => {
-  assert.deepEqual(idsOf(listStepsOfLeafKind("ui", {})), [
+test("a leaf goes through its steps in order, the captures only when it has a screen, the smoke run only when its plan gives the command", () => {
+  assert.deepEqual(idsOf(listStepsOfLeaf({ kind: "ui" }, {})), [
     "setup",
     "captures-before",
     "code",
@@ -22,8 +22,14 @@ test("a leaf goes through the 13 steps in order, the captures only when it has a
     "developer-review",
     "merged",
   ])
+  assert.deepEqual(
+    idsOf(
+      listStepsOfLeaf({ kind: "logic", smokeRun: "pnpm seed:clean" }, {}),
+    ).slice(1, 5),
+    ["code", "checks", "smoke", "simplify"],
+  )
   for (const leafKind of /** @type {const} */ (["logic", "contract"]))
-    assert.deepEqual(idsOf(listStepsOfLeafKind(leafKind, {})), [
+    assert.deepEqual(idsOf(listStepsOfLeaf({ kind: leafKind }, {})), [
       "setup",
       "code",
       "checks",
@@ -39,11 +45,14 @@ test("a leaf goes through the 13 steps in order, the captures only when it has a
 })
 
 test("a repo turns a step off and renames another, in one language or both", () => {
-  const steps = listStepsOfLeafKind("logic", {
-    simplify: { enabled: false },
-    review: { enabled: true, label: { fr: "Relecture" } },
-    checks: { label: { en: "Tests and lint", fr: "Tests et lint" } },
-  })
+  const steps = listStepsOfLeaf(
+    { kind: "logic" },
+    {
+      simplify: { enabled: false },
+      review: { enabled: true, label: { fr: "Relecture" } },
+      checks: { label: { en: "Tests and lint", fr: "Tests et lint" } },
+    },
+  )
   assert.equal(idsOf(steps).includes("simplify"), false)
   assert.deepEqual(steps.find((step) => step.id === "review")?.label, {
     en: "Code review",

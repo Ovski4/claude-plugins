@@ -11,6 +11,8 @@ import {
   NC_1435_CHECKS_RUN,
   NC_1435_LEAF,
   NC_1435_SETUP_RUN,
+  NC_1435_SMOKE_COMMAND,
+  NC_1435_SMOKE_RUN,
 } from "./support/leafFactsFixtures.mjs"
 import { buildLeaf, buildPlan } from "./support/planFixtures.mjs"
 import {
@@ -92,6 +94,14 @@ test("a leaf whose agent did every step shows each proof, and waits for what Git
           head: "e97645a67ffeeddccbbaa9988776655443322110",
           commitsSince: 0,
         },
+      },
+      {
+        id: "smoke",
+        state: "not-applicable",
+        proof: "command",
+        level: "observed",
+        at: null,
+        facts: {},
       },
       {
         id: "simplify",
@@ -228,6 +238,7 @@ test("while an agent works, its first step not done is running, and so is a step
     "captures-before": "not-applicable",
     code: "waiting",
     checks: "waiting",
+    smoke: "not-applicable",
     simplify: "waiting",
     review: "waiting",
     pr: "waiting",
@@ -436,6 +447,55 @@ test("checks that passed are stale once a commit came after them, and failed onl
     ],
   })
   assert.equal(stepOf(failedBefore, "checks").state, "waiting")
+})
+
+test("a leaf whose plan gives a smoke command waits for it to pass on the last commit, as for the checks", () => {
+  const leaf = { ...NC_1435_LEAF, smokeRun: NC_1435_SMOKE_COMMAND }
+  const runsBeforeSmoke = [NC_1435_SETUP_RUN, NC_1435_CHECKS_RUN]
+  assert.equal(
+    stepOf(computeLeafOfNc1435({ runs: runsBeforeSmoke }, { leaf }), "smoke")
+      .state,
+    "waiting",
+  )
+  assert.deepEqual(
+    stepOf(
+      computeLeafOfNc1435(
+        { runs: [...runsBeforeSmoke, NC_1435_SMOKE_RUN] },
+        { leaf },
+      ),
+      "smoke",
+    ),
+    {
+      id: "smoke",
+      state: "done",
+      proof: "command",
+      level: "observed",
+      at: "2026-11-27T08:20:20.000Z",
+      facts: {
+        commands: ["pnpm --filter @nexelec/e2e seed:clean"],
+        skippedCommands: [],
+        seconds: 9.4,
+        head: "e97645a67ffeeddccbbaa9988776655443322110",
+        commitsSince: 0,
+      },
+    },
+  )
+  const staleSmoke = stepOf(
+    computeLeafOfNc1435(
+      {
+        runs: [
+          ...runsBeforeSmoke,
+          { ...NC_1435_SMOKE_RUN, head: NC_1435_COMMITS[2].sha },
+        ],
+      },
+      { leaf },
+    ),
+    "smoke",
+  )
+  assert.deepEqual(
+    [staleSmoke.state, staleSmoke.facts.commitsSince],
+    ["waiting", 2],
+  )
 })
 
 test("a leaf over the line limit fails its code step, unless the agent declared the lines over it as only moved", () => {
