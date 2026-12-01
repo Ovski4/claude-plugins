@@ -2,10 +2,11 @@
 // The state of a plan: for each leaf, its checklist with the state and the facts of
 // each step. Pure: facts in, state out. Everything that shows a leaf or decides on it
 // reads this state: `status` for a person or an orchestrator, `gate` for the agent.
-// TODO: the state stops at what M1 of the spec delivers. Missing, with what brings
-// each: the leaves grouped by target branch (the plan's rules); the steps read from
+// TODO: the state stops short of what the spec describes. Missing, with what brings
+// each: the leaves grouped by target branch (the page); the steps read from
 // GitHub, the leaf's status word and the drift from the plan (the reading of GitHub);
 // the queues of the developer and of the orchestrator (the inbox and the questions).
+import { findApprovalState } from "./approval.mjs"
 import { measureLeaf } from "./countLeafLines.mjs"
 import { LEAF_STEPS, listStepsOfLeaf } from "./stepCatalog.mjs"
 import { evaluateCapturesBefore } from "./steps/capturesBefore.mjs"
@@ -48,7 +49,10 @@ import { UNDECIDED } from "./steps/stepOutcome.mjs"
  * @typedef {object} State
  * @property {{ key: string, title: string }} story
  * @property {string} generatedAt
- * @property {{ status: "draft" | "approved", approvedAt: string | null, tool: string }} plan
+ * @property {{ status: "draft" | "approved", approvedAt: string | null, changedSinceApproval: boolean, tool: string }} plan
+ *   `approved`: the plan is the one the developer approved. `approvedAt`: the day of its
+ *   last approval. `changedSinceApproval`: it was approved, then changed, so it is a
+ *   draft again and no new agent may be started
  * @property {LeafState[]} leaves
  */
 
@@ -176,14 +180,14 @@ export function computeLeafState(leaf, leafFacts, planSettings, settings) {
  * @returns {State}
  */
 export function computeState({ plan, settings, factsOfLeaves, now }) {
+  const approvalState = findApprovalState(plan)
   return {
     story: plan.story,
     generatedAt: now,
     plan: {
-      // TODO: an approval only stands while the plan is the one that was approved;
-      // its hash is not compared yet (it comes with `plan approve`).
-      status: plan.approval ? "approved" : "draft",
+      status: approvalState === "approved" ? "approved" : "draft",
       approvedAt: plan.approval?.at ?? null,
+      changedSinceApproval: approvalState === "changed-since-approval",
       tool: plan.settings.tool,
     },
     leaves: plan.leaves.map((leaf) =>

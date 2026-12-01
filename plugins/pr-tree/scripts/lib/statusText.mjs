@@ -119,7 +119,9 @@ export const describeState = (state, stepLabels) =>
     `${state.story.key}: ${state.story.title}; plan ${
       state.plan.approvedAt === null
         ? "not approved yet"
-        : `approved on ${state.plan.approvedAt}`
+        : state.plan.changedSinceApproval
+          ? `changed since its approval on ${state.plan.approvedAt}: a draft again`
+          : `approved on ${state.plan.approvedAt}`
     }; tool ${state.plan.tool}`,
     ...state.leaves.flatMap((leaf) => ["", ...describeLeaf(leaf, stepLabels)]),
     "",

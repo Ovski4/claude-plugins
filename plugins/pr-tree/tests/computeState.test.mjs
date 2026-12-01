@@ -595,6 +595,7 @@ test("the state of a plan holds every leaf, with the steps the repo turned off a
       plan: {
         status: "approved",
         approvedAt: "2026-11-26",
+        changedSinceApproval: false,
         tool: "claude-code",
       },
       leaves: ["3", "4.2"],
@@ -608,6 +609,26 @@ test("the state of a plan holds every leaf, with the steps the repo turned off a
       factsOfLeaves: {},
       now: "2026-11-27T09:00:00.000Z",
     }).plan,
-    { status: "draft", approvedAt: null, tool: "claude-code" },
+    {
+      status: "draft",
+      approvedAt: null,
+      changedSinceApproval: false,
+      tool: "claude-code",
+    },
+  )
+  // A plan that changed after its approval is a draft again, and says when it was approved.
+  assert.deepEqual(
+    computeState({
+      plan: { ...plan, leaves: [] },
+      settings: buildSettings(),
+      factsOfLeaves: {},
+      now: "2026-11-27T09:00:00.000Z",
+    }).plan,
+    {
+      status: "draft",
+      approvedAt: "2026-11-26",
+      changedSinceApproval: true,
+      tool: "claude-code",
+    },
   )
 })

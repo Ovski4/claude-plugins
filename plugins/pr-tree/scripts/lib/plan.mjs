@@ -1,10 +1,8 @@
 // @ts-check
 // The plan of a story: its breakdown into leaves, one small PR each. plan.json is written
 // by the orchestrator and approved by the developer; nothing starts from a plan that is
-// not approved.
-// TODO: the rules between the fields of a plan (no file owned by two leaves, no cycle of
-// needs…) and the hash that tells an approval still stands are missing: they come with
-// the commands `plan render` and `plan approve`.
+// not approved. This module holds the plan's shape; what its fields say one against
+// another is checked by planRules.mjs, and whether its approval stands by approval.mjs.
 import fs from "node:fs"
 import path from "node:path"
 import { CommandFailure, EXIT_CODE_NOT_USABLE } from "./commandFailure.mjs"

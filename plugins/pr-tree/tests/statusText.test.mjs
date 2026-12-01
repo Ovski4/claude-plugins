@@ -87,6 +87,17 @@ Leaf 4.2: Compact day timeline (ui, NC-1520, lane Week view); about 220 lines ex
     ),
     /^NC-1499: .*; plan not approved yet; tool claude-code\n\n\[x\] done/,
   )
+  assert.match(
+    describeState(
+      {
+        ...state,
+        plan: { ...state.plan, changedSinceApproval: true },
+        leaves: [],
+      },
+      STEP_LABELS,
+    ),
+    /^NC-1499: .*; plan changed since its approval on 2026-11-26: a draft again; tool claude-code\n/,
+  )
 })
 
 test("a leaf at work says what runs, what failed, what is stale and what the size leaves out", () => {
