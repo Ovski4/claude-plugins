@@ -24,12 +24,17 @@ export class CommandFailure extends Error {
 }
 
 /**
- * A list of problems written as one line per rule: `isWrong && "what is wrong"`.
- * @param {(string | false | null | undefined)[]} problemsOrNot
- * @returns {string[]} the rules that are broken
+ * A list of problems written as one line per rule: `isWrong && "what is wrong"`. A
+ * problem is a sentence, or an object that describes it.
+ * @template {string | object} Problem
+ * @param {(Problem | false | null | undefined)[]} problemsOrNot
+ * @returns {Problem[]} the rules that are broken
  */
 export const keepProblems = (problemsOrNot) =>
-  problemsOrNot.filter((problem) => typeof problem === "string")
+  problemsOrNot.filter(
+    /** @returns {problem is Problem} */
+    (problem) => problem !== false && problem !== null && problem !== undefined,
+  )
 
 /**
  * Stops the command when something is wrong, with every reason on its own line.

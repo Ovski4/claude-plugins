@@ -323,20 +323,35 @@ export function resolvePreferences(
 }
 
 /**
+ * What the sizes of a plan say against each other, whether they are the developer's
+ * preferences or the settings of a plan that exists.
+ * @param {{ lineTarget: number, lineLimit: number, agentsPerWave: number }} sizes
+ */
+export const listPlanSizeProblems = ({
+  lineTarget,
+  lineLimit,
+  agentsPerWave,
+}) =>
+  keepProblems([
+    lineTarget > lineLimit &&
+      `the line target (${lineTarget}) is over the line limit (${lineLimit})`,
+    agentsPerWave === 0 && "agentsPerWave must be at least 1",
+  ])
+
+/**
  * What the preferences say against each other or against the settings, once each is
  * taken from the first place that gives it.
  * @param {Preferences} preferences
  * @param {Settings} settings
  */
-export const listPreferencesProblems = (preferences, settings) =>
-  keepProblems([
-    preferences.lineTarget > preferences.lineLimit &&
-      `the line target (${preferences.lineTarget}) is over the line limit (${preferences.lineLimit})`,
-    preferences.agentsPerWave === 0 && "agentsPerWave must be at least 1",
+export const listPreferencesProblems = (preferences, settings) => [
+  ...listPlanSizeProblems(preferences),
+  ...keepProblems([
     preferences.tool !== null &&
       !Object.hasOwn(settings.tools, preferences.tool) &&
       `the tool "${preferences.tool}" is not a key of "tools" in the settings`,
-  ])
+  ]),
+]
 
 /**
  * @param {string} preferencesFile

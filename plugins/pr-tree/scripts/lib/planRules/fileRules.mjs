@@ -1,6 +1,7 @@
 // @ts-check
 // The rules on the files the leaves own: two agents never write the same file at the
 // same time, a created file is new, a modified file exists by the time its leaf starts.
+import { keepProblems } from "../commandFailure.mjs"
 
 /**
  * @param {import("../planRules.mjs").PlanContext} context
@@ -16,79 +17,72 @@ export function listFileProblems({ plan, facts, leafById, neededIdsOfLeaf }) {
         { leaf, change },
       ])
 
-  /**
-   * @param {string} leafId
-   * @param {string} otherLeafId
-   */
-  const doesOneNeedTheOther = (leafId, otherLeafId) =>
-    neededIdsOfLeaf.get(leafId)?.has(otherLeafId) ||
-    neededIdsOfLeaf.get(otherLeafId)?.has(leafId)
-
   /** @type {import("../planRules.mjs").PlanProblem[]} */
   const problemsOfSharedPaths = [...ownersOfPath].flatMap(([path, owners]) => {
-    const creators = owners.filter(({ change }) => change === "create")
-    if (creators.length > 1)
+    const creatorIds = owners
+      .filter(({ change }) => change === "create")
+      .map(({ leaf }) => leaf.id)
+    if (creatorIds.length > 1)
       return [
         {
           rule: "F1",
-          leafIds: creators.map(({ leaf }) => leaf.id),
+          leafIds: creatorIds,
           subject: path,
-          text: `${path} is created by several leaves: ${creators.map(({ leaf }) => leaf.id).join(", ")}`,
+          text: `${path} is created by several leaves: ${creatorIds.join(", ")}`,
         },
       ]
     return owners.flatMap(({ leaf }, ownerIndex) =>
-      owners
-        .slice(ownerIndex + 1)
-        .filter(
-          ({ leaf: otherLeaf }) =>
-            leaf.wave === otherLeaf.wave ||
-            !doesOneNeedTheOther(leaf.id, otherLeaf.id),
-        )
-        .map(({ leaf: otherLeaf }) => ({
-          rule: "F2",
-          leafIds: [leaf.id, otherLeaf.id],
-          subject: path,
-          text: `${path} is owned by the leaves ${leaf.id} and ${otherLeaf.id}, which ${
-            leaf.wave === otherLeaf.wave
-              ? `are both in the wave ${leaf.wave}`
-              : "do not need one another"
-          }: two agents would write it at the same time`,
-        })),
+      keepProblems(
+        owners.slice(ownerIndex + 1).map(({ leaf: otherLeaf }) => {
+          const areInSameWave = leaf.wave === otherLeaf.wave
+          const doesOneNeedTheOther =
+            neededIdsOfLeaf[leaf.id].has(otherLeaf.id) ||
+            neededIdsOfLeaf[otherLeaf.id].has(leaf.id)
+          return (
+            (areInSameWave || !doesOneNeedTheOther) && {
+              rule: "F2",
+              leafIds: [leaf.id, otherLeaf.id],
+              subject: path,
+              text: `${path} is owned by the leaves ${leaf.id} and ${otherLeaf.id}, which ${
+                areInSameWave
+                  ? `are both in the wave ${leaf.wave}`
+                  : "do not need one another"
+              }: two agents would write it at the same time`,
+            }
+          )
+        }),
+      ),
     )
   })
 
   /** @type {import("../planRules.mjs").PlanProblem[]} */
   const problemsOfPathsInRepo = plan.leaves.flatMap((leaf) =>
-    leaf.owns.flatMap(({ path, change }) => {
-      const isInRepo = facts.isPathInRepo(path)
-      if (change === "create")
-        return isInRepo
-          ? [
-              {
-                rule: "F3",
-                leafIds: [leaf.id],
-                subject: path,
-                text: `the leaf ${leaf.id} creates ${path}, which exists already`,
-              },
-            ]
-          : []
-      const neededIds = /** @type {Set<string>} */ (
-        neededIdsOfLeaf.get(leaf.id)
-      )
-      const isCreatedByNeededLeaf = [...neededIds]
-        .flatMap((neededId) => leafById.get(neededId)?.owns ?? [])
-        .some((owned) => owned.path === path && owned.change === "create")
-      return isInRepo || isCreatedByNeededLeaf
-        ? []
-        : [
-            {
+    keepProblems(
+      leaf.owns.map(({ path, change }) => {
+        const isInRepo = facts.isPathInRepo(path)
+        if (change === "create")
+          return (
+            isInRepo && {
               rule: "F3",
               leafIds: [leaf.id],
               subject: path,
-              text: `the leaf ${leaf.id} modifies ${path}, which neither exists nor is created by a leaf it needs`,
-            },
-          ]
-    }),
+              text: `the leaf ${leaf.id} creates ${path}, which exists already`,
+            }
+          )
+        const isCreatedByNeededLeaf = [...neededIdsOfLeaf[leaf.id]]
+          .flatMap((neededId) => leafById.get(neededId)?.owns ?? [])
+          .some((owned) => owned.path === path && owned.change === "create")
+        return (
+          !isInRepo &&
+          !isCreatedByNeededLeaf && {
+            rule: "F3",
+            leafIds: [leaf.id],
+            subject: path,
+            text: `the leaf ${leaf.id} modifies ${path}, which neither exists nor is created by a leaf it needs`,
+          }
+        )
+      }),
+    ),
   )
   return [...problemsOfSharedPaths, ...problemsOfPathsInRepo]
 }

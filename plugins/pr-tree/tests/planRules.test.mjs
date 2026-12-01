@@ -462,8 +462,8 @@ test("P1, T1 and Q1: the plan's settings hold together, its tool knows every ste
     }),
     [
       "W1 4.2: the wave 2 has 1 leaves written by an agent, for 0 agents at a time",
-      "P1 : the plan's line target (500) is over its line limit (400)",
-      "P1 : the plan allows no agent at a time: agentsPerWave is at least 1",
+      "P1 : in the plan's settings, the line target (500) is over the line limit (400)",
+      "P1 : in the plan's settings, agentsPerWave must be at least 1",
     ],
   )
   assert.deepEqual(

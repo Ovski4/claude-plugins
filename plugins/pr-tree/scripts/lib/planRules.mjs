@@ -7,6 +7,7 @@ import { listLeafProblems } from "./planRules/leafRules.mjs"
 import { listLockProblems } from "./planRules/lockRules.mjs"
 import { listOrderProblems } from "./planRules/orderRules.mjs"
 import { listSettingsProblems } from "./planRules/settingsRules.mjs"
+import { listWarnings } from "./planRules/warnings.mjs"
 import {
   findTargetBranches,
   findTargetBranchOfEachLeaf,
@@ -44,19 +45,19 @@ import {
  * @property {import("./plan.mjs").Plan} plan
  * @property {PlanFacts} facts
  * @property {Map<string, import("./plan.mjs").Leaf>} leafById
- * @property {Map<string, Set<string>>} neededIdsOfLeaf per leaf id, the ids of the leaves
- *   it needs, directly or through another
+ * @property {Record<string, Set<string>>} neededIdsOfLeaf per leaf id, the ids of the
+ *   leaves it needs, directly or through another
  * @property {Record<string, import("./targetBranches.mjs").TargetBranch>} targetOfLeaf
  */
 
 /**
  * @param {import("./plan.mjs").Plan} plan
- * @returns {Map<string, Set<string>>} per leaf id, every leaf it needs, directly or not;
- *   a leaf in a cycle of needs is among its own
+ * @returns {Record<string, Set<string>>} per leaf id, every leaf it needs, directly or
+ *   not; a leaf in a cycle of needs is among its own
  */
 function listNeededLeaves(plan) {
   const directNeeds = new Map(plan.leaves.map((leaf) => [leaf.id, leaf.needs]))
-  return new Map(
+  return Object.fromEntries(
     plan.leaves.map((leaf) => {
       /** @type {Set<string>} */
       const neededIds = new Set()
@@ -104,53 +105,11 @@ export function listPlanProblems(plan, facts) {
   ]
 }
 
-// Under this estimate a leaf that is no contract may be too small to be worth a PR.
-const SMALL_LEAF_LINES = 20
-
 /**
  * What is worth a second look and does not hold the approval back.
  * @param {import("./plan.mjs").Plan} plan
  * @param {PlanFacts} facts
  * @returns {PlanProblem[]}
  */
-export function listPlanWarnings(plan, facts) {
-  const lanes = plan.leaves.map((leaf) => leaf.lane)
-  return plan.leaves.flatMap((leaf) => {
-    const packagePath = facts.settings.packages[leaf.package]?.path
-    return [
-      ...(leaf.kind !== "contract" && leaf.estimateLines < SMALL_LEAF_LINES
-        ? [
-            {
-              rule: "small-leaf",
-              leafIds: [leaf.id],
-              subject: String(leaf.estimateLines),
-              text: `the leaf ${leaf.id} is estimated at ${leaf.estimateLines} lines: it may be merged with another leaf`,
-            },
-          ]
-        : []),
-      ...(lanes.indexOf(leaf.lane) === lanes.lastIndexOf(leaf.lane)
-        ? [
-            {
-              rule: "lane-with-one-leaf",
-              leafIds: [leaf.id],
-              subject: leaf.lane,
-              text: `the lane "${leaf.lane}" has a single leaf, ${leaf.id}`,
-            },
-          ]
-        : []),
-      ...leaf.owns
-        .filter(
-          ({ path, change }) =>
-            change === "modify" &&
-            packagePath !== undefined &&
-            !path.startsWith(`${packagePath}/`),
-        )
-        .map(({ path }) => ({
-          rule: "modify-outside-package",
-          leafIds: [leaf.id],
-          subject: path,
-          text: `the leaf ${leaf.id} modifies ${path}, outside its package ${leaf.package} (${packagePath})`,
-        })),
-    ]
-  })
-}
+export const listPlanWarnings = (plan, facts) =>
+  listWarnings(buildPlanContext(plan, facts))
