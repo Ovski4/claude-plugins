@@ -49,6 +49,12 @@ import { LEAF_KINDS } from "./stepCatalog.mjs"
  * @property {string[]} uses the exclusive resources of the settings it needs
  * @property {{ file: string, components: string[], designLinks: string[] }} [specs]
  *   `ui` leaves only: the approved specs file and the sections of it this leaf implements
+ * @property {"agent" | "orchestrator"} [writtenBy] who writes the leaf's code; "agent"
+ *   when absent. `orchestrator`: no agent is started, the orchestrator records the same
+ *   steps from the leaf's worktree and passes the same gate.
+ * @property {string} [smokeRun] the command that shows the leaf's code runs for real,
+ *   run from the worktree's root by `pr-tree run smoke`; without it the leaf has no
+ *   smoke step
  * @property {"developer"} [decidedBy] the entry is a correction the developer gave: no
  *   model changes it afterwards
  */
@@ -60,6 +66,10 @@ import { LEAF_KINDS } from "./stepCatalog.mjs"
  * @property {number} lineLimit the number of lines a leaf may never pass
  * @property {number} agentsPerWave at most this many agents at a time
  * @property {"draft-pr"} handover each leaf is committed, pushed and opened as a draft PR
+ * @property {number} quickReviewUnder a PR to review is announced as quick when other
+ *   leaves wait for its merge and its diff is under this number of lines
+ * @property {number} orchestratorLeafUnder only a leaf estimated under this number of
+ *   lines may be written by the orchestrator
  */
 
 /**
@@ -102,6 +112,8 @@ const PLAN_SHAPE = objectOf({
     lineLimit: wholeNumber,
     agentsPerWave: wholeNumber,
     handover: oneOf(["draft-pr"]),
+    quickReviewUnder: wholeNumber,
+    orchestratorLeafUnder: wholeNumber,
   }),
   leaves: listOf(
     objectOf({
@@ -138,6 +150,8 @@ const PLAN_SHAPE = objectOf({
       specs: optional(
         objectOf({ file: filledText, components: TEXTS, designLinks: TEXTS }),
       ),
+      writtenBy: optional(oneOf(["agent", "orchestrator"])),
+      smokeRun: optional(filledText),
       decidedBy: optional(oneOf(["developer"])),
     }),
   ),

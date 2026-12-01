@@ -48,7 +48,9 @@ const PAGE_LANGUAGES = /** @type {const} */ (["fr", "en"])
 /**
  * @typedef {object} ToolSettings
  * @property {string} [label] the tool's name in the pages: "Claude Code"
- * @property {{ orchestrator?: string, agent?: string }} [models]
+ * @property {{ orchestrator?: string, agent?: string, review?: string }} [models] the model
+ *   of each role. `review`: the reviewers an agent starts at the step "review"; without
+ *   it they run on the agent's model.
  * @property {Record<string, string>} steps what an agent types in this tool for a step,
  *   per step id: { "simplify": "/simplify" }. Only the steps whose name differs per tool.
  * @property {string} [openPr] the tool's procedure to open a PR
@@ -122,6 +124,7 @@ const SETTINGS_SHAPE = objectOf({
           objectOf({
             orchestrator: optional(filledText),
             agent: optional(filledText),
+            review: optional(filledText),
           }),
         ),
         steps: tableOf(filledText),
@@ -145,6 +148,8 @@ const SETTINGS_SHAPE = objectOf({
 const DEFAULT_LINE_TARGET = 300
 const DEFAULT_LINE_LIMIT = 400
 const DEFAULT_AGENTS_PER_WAVE = 2
+const DEFAULT_QUICK_REVIEW_UNDER = 100
+const DEFAULT_ORCHESTRATOR_LEAF_UNDER = 80
 const DEFAULT_GITHUB_POLL_SECONDS = 30
 const DEFAULT_SERVER_PORT = 4777
 
@@ -275,6 +280,10 @@ export function readSettings(mainCheckout) {
  * @property {string | null} tool a key of the settings' `tools`; null when neither the
  *   developer nor the repo names one
  * @property {"fr" | "en"} language the language the developer reads the pages in
+ * @property {number} quickReviewUnder a PR to review is announced as quick when other
+ *   leaves wait for its merge and its diff is under this number of lines
+ * @property {number} orchestratorLeafUnder a leaf estimated under this number of lines
+ *   may be written by the orchestrator itself, with no agent
  */
 
 const PREFERENCES_SHAPE = objectOf({
@@ -283,6 +292,8 @@ const PREFERENCES_SHAPE = objectOf({
   agentsPerWave: optional(wholeNumber),
   tool: optional(filledText),
   language: optional(oneOf(PAGE_LANGUAGES)),
+  quickReviewUnder: optional(wholeNumber),
+  orchestratorLeafUnder: optional(wholeNumber),
 })
 
 /**
@@ -304,6 +315,8 @@ export function resolvePreferences(
     agentsPerWave: DEFAULT_AGENTS_PER_WAVE,
     tool: settings.defaultTool,
     language: settings.language,
+    quickReviewUnder: DEFAULT_QUICK_REVIEW_UNDER,
+    orchestratorLeafUnder: DEFAULT_ORCHESTRATOR_LEAF_UNDER,
     ...developerPreferences,
     ...clonePreferences,
   }

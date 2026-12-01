@@ -41,7 +41,7 @@ git worktree add --quiet "$WORKTREE" -b NC-1520-day-timeline feature/NC-1520
 cat > "$PLAN/plan.json" <<'JSON'
 {
   "story": { "key": "NC-1499", "title": "FLOW regulation editor: planning mode" },
-  "settings": { "tool": "claude-code", "lineTarget": 300, "lineLimit": 400, "agentsPerWave": 2, "handover": "draft-pr" },
+  "settings": { "tool": "claude-code", "lineTarget": 300, "lineLimit": 400, "agentsPerWave": 2, "handover": "draft-pr", "quickReviewUnder": 100, "orchestratorLeafUnder": 80 },
   "leaves": [{
     "id": "4.2", "slug": "day-timeline", "title": "Compact day timeline", "ticket": "NC-1520",
     "kind": "ui", "package": "frontend", "lane": "Week view",

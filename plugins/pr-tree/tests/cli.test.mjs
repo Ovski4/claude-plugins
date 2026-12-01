@@ -36,7 +36,7 @@ test("settings check reads the main checkout's settings from any folder, and the
   repo.commitAll("", "chore: settings")
   assert.deepEqual(repo.runPrTree("services/frontend", "settings", "check"), {
     exitCode: 0,
-    output: `.pr-tree/settings.json of ${repo.root} has no problem.\nPackages: frontend\nA new plan would start with: line target 300, line limit 400, 2 agents per wave, tool not chosen, pages in en.\n`,
+    output: `.pr-tree/settings.json of ${repo.root} has no problem.\nPackages: frontend\nA new plan would start with: line target 300, line limit 400, 2 agents per wave, tool not chosen, pages in en, a review called quick under 100 lines, a leaf left to the orchestrator under 80 estimated lines.\n`,
     errorOutput: "",
   })
 
@@ -54,7 +54,7 @@ test("settings check reads the main checkout's settings from any folder, and the
   repo.git("", "worktree", "add", "--quiet", "../worktree", "-b", "NC-1-leaf")
   assert.equal(
     repo.runPrTree("../worktree", "settings", "check").output,
-    `.pr-tree/settings.json of ${repo.root} has no problem.\nPackages: none yet: a leaf needs one, with its setup and check commands\nA new plan would start with: line target 250, line limit 400, 1 agents per wave, tool claude-code, pages in fr.\n`,
+    `.pr-tree/settings.json of ${repo.root} has no problem.\nPackages: none yet: a leaf needs one, with its setup and check commands\nA new plan would start with: line target 250, line limit 400, 1 agents per wave, tool claude-code, pages in fr, a review called quick under 100 lines, a leaf left to the orchestrator under 80 estimated lines.\n`,
   )
 })
 

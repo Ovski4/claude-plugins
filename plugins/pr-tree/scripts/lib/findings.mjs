@@ -39,6 +39,8 @@ export const FINDINGS_STEPS = ["simplify", "review"]
  * @property {{ base: string, head: string }} target the diff that was reviewed, as two commits
  * @property {Finding[]} findings may be empty: a review that found nothing
  * @property {string} [note] e.g. "review angles merged for a 19-line diff"
+ * @property {string} [reviewModel] the model the agent says its reviewers ran on, "opus";
+ *   no script can see it
  */
 
 const FINDINGS_SHAPE = objectOf({
@@ -55,6 +57,7 @@ const FINDINGS_SHAPE = objectOf({
     }),
   ),
   note: optional(filledText),
+  reviewModel: optional(filledText),
 })
 
 // Under this length a hash names too many commits to be trusted.

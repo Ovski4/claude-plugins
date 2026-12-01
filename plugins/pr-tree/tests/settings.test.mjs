@@ -60,7 +60,7 @@ test("what the repo sets replaces the default, field by field", () => {
       tools: {
         "claude-code": {
           label: "Claude Code",
-          models: { orchestrator: "opus", agent: "opus" },
+          models: { orchestrator: "opus", agent: "sonnet", review: "opus" },
           steps: { simplify: "/simplify", review: "/code-review medium" },
           openPr: "navixis-create-and-review-pr",
         },
@@ -184,11 +184,18 @@ test("a preference comes from this clone, then the developer, then the repo, the
     agentsPerWave: 2,
     tool: "claude-code",
     language: "fr",
+    quickReviewUnder: 100,
+    orchestratorLeafUnder: 80,
   })
   assert.deepEqual(
     resolvePreferences(
-      { agentsPerWave: 1 },
-      { agentsPerWave: 3, lineTarget: 200, language: "en" },
+      { agentsPerWave: 1, orchestratorLeafUnder: 60 },
+      {
+        agentsPerWave: 3,
+        lineTarget: 200,
+        language: "en",
+        quickReviewUnder: 120,
+      },
       settings,
     ),
     {
@@ -197,6 +204,8 @@ test("a preference comes from this clone, then the developer, then the repo, the
       agentsPerWave: 1,
       tool: "claude-code",
       language: "en",
+      quickReviewUnder: 120,
+      orchestratorLeafUnder: 60,
     },
   )
 })

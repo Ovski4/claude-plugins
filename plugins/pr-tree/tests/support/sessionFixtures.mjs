@@ -132,6 +132,7 @@ export const buildReviewFindingsOfNc1435 = () => ({
     },
   ],
   note: "5 findings: one important, four nits.",
+  reviewModel: "opus",
 })
 
 /** The leaf NC-1435 as a plan would hold it. */

@@ -48,6 +48,8 @@ export const buildPlan = (changes = {}) => ({
     lineLimit: 400,
     agentsPerWave: 2,
     handover: "draft-pr",
+    quickReviewUnder: 100,
+    orchestratorLeafUnder: 80,
   },
   leaves: [
     buildLeaf({
@@ -61,6 +63,7 @@ export const buildPlan = (changes = {}) => ({
       estimateLines: 60,
       tests: [],
       specs: undefined,
+      writtenBy: "orchestrator",
     }),
     buildLeaf(),
   ],

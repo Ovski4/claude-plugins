@@ -107,9 +107,11 @@ The fields and their defaults are the `Settings` type of `scripts/lib/settings.m
 - **The settings are read in the main checkout**, never in the worktree: an agent that
   edits its own copy does not change the commands that prove its work.
 
-The developer's preferences (line target, line limit, agents per wave, tool, language)
-come from `.pr-tree/local/preferences.json`, then `~/.config/pr-tree/preferences.json`,
-then the settings, then the defaults. They only seed new plans.
+The developer's preferences (line target, line limit, agents per wave, tool, language,
+the size under which a review is called quick, the size under which a leaf is left to
+the orchestrator) come from `.pr-tree/local/preferences.json`, then
+`~/.config/pr-tree/preferences.json`, then the settings, then the defaults. They only
+seed new plans.
 
 ## Files
 
