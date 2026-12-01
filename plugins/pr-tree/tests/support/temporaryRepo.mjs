@@ -12,6 +12,9 @@ import { LOCAL_FOLDER } from "../../scripts/lib/settings.mjs"
 const PR_TREE_COMMAND = fileURLToPath(
   new URL("../../bin/pr-tree.mjs", import.meta.url),
 )
+// A stand-in for GitHub's command, first on the PATH of every command the tests run: no
+// test reaches the network. It answers from the files of `githubAnswersFolder`.
+const FAKE_GH_FOLDER = fileURLToPath(new URL("./fakeGh", import.meta.url))
 
 /** A time as the scripts write it: ISO 8601 in UTC. */
 export const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
@@ -20,6 +23,10 @@ export const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
  * @typedef {object} TemporaryRepo
  * @property {string} root the main checkout
  * @property {string} homeFolder what the commands take for the developer's home folder
+ * @property {string} githubAnswersFolder where a test writes what GitHub answers:
+ *   pullRequests.json, activity.json, failure.txt (see tests/support/fakeGh/gh); empty,
+ *   GitHub has no pull request. The calls made are listed in its calls.log
+ * @property {NodeJS.ProcessEnv} environment what the commands run with
  * @property {(folder: string, ...gitArguments: string[]) => string} git runs Git in a
  *   folder given from the root ("" for the root itself) or as an absolute path
  * @property {(file: string, content: string | object) => void} write writes a file given
@@ -43,11 +50,15 @@ export function createTemporaryRepo(testContext) {
   )
   const root = path.join(temporaryFolder, "repo")
   const homeFolder = path.join(temporaryFolder, "home")
+  const githubAnswersFolder = path.join(temporaryFolder, "github")
   fs.mkdirSync(root)
   fs.mkdirSync(homeFolder)
+  fs.mkdirSync(githubAnswersFolder)
   const environment = {
     ...process.env,
     HOME: homeFolder,
+    PATH: `${FAKE_GH_FOLDER}${path.delimiter}${process.env.PATH}`,
+    PR_TREE_FAKE_GH: githubAnswersFolder,
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_SYSTEM: "/dev/null",
     GIT_AUTHOR_NAME: "Test Developer",
@@ -78,6 +89,8 @@ export function createTemporaryRepo(testContext) {
   return {
     root,
     homeFolder,
+    githubAnswersFolder,
+    environment,
     git,
     write,
     commitAll(folder, message) {

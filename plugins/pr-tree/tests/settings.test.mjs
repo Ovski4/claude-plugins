@@ -29,7 +29,7 @@ test("an empty settings file gives every default", () => {
       defaultTool: null,
       steps: {},
       jira: null,
-      github: { pollSeconds: 30 },
+      github: { pollSeconds: 60 },
       server: { port: 4777 },
     },
   })
@@ -77,7 +77,7 @@ test("what the repo sets replaces the default, field by field", () => {
         pr: { selfReview: "off" },
       },
       jira: { baseUrl: "https://example.atlassian.net" },
-      github: { pollSeconds: 60 },
+      github: { pollSeconds: 90 },
     }),
     isFolderOfRepo,
   )
@@ -101,7 +101,7 @@ test("what the repo sets replaces the default, field by field", () => {
     baseUrl: "https://example.atlassian.net",
     statuses: {},
   })
-  assert.deepEqual(settings?.github, { pollSeconds: 60 })
+  assert.deepEqual(settings?.github, { pollSeconds: 90 })
   assert.equal(settings?.language, "fr")
 })
 

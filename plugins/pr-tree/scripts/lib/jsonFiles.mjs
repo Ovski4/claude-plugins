@@ -80,11 +80,15 @@ export const readJsonFileIfThere = (file) =>
   fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null
 
 /**
- * Writes a JSON file the way a person reads it: indented, with a last line break.
+ * Writes a JSON file the way a person reads it: indented, with a last line break. The
+ * file is replaced in one move, so that a command reading it at the same time finds the
+ * earlier content or the new one, never half of it.
  * @param {string} file
  * @param {unknown} content
  */
 export function writeJsonFile(file, content) {
   fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, `${JSON.stringify(content, null, 2)}\n`)
+  const fileBeingWritten = `${file}.${process.pid}.tmp`
+  fs.writeFileSync(fileBeingWritten, `${JSON.stringify(content, null, 2)}\n`)
+  fs.renameSync(fileBeingWritten, file)
 }
