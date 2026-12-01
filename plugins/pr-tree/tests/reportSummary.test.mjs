@@ -5,6 +5,7 @@ import { test } from "node:test"
 import { buildReportSummary } from "../scripts/lib/reportSummary.mjs"
 import { buildCheckRun, buildPrFacts } from "./support/githubFixtures.mjs"
 import {
+  buildSettings,
   computeLeafOfNc1435,
   NC_1435_LEAF,
   NC_1435_SMOKE_COMMAND,
@@ -31,7 +32,7 @@ test("the summary of a report gives the pull request, the size, the checks, the 
       report,
     ),
     [
-      "PR: https://github.com/example-org/navixis/pull/2105 (draft, into NC-1434-seed-serial-selection)",
+      "PR: https://github.com/example-org/navixis/pull/2105 (draft, into NC-1434-seed-serial-selection); its step is done",
       "Size: 176 added or modified lines (target 300, limit 400)",
       "Checks: done on the last commit; CI of the PR: failed (tests, storybook)",
       "Smoke run: none, the plan gives no smoke command",
@@ -41,7 +42,7 @@ test("the summary of a report gives the pull request, the size, the checks, the 
   assert.ok(report.questions.length > 0)
 })
 
-test("the summary says so when nothing is left to decide, when no check ran yet, and when the pull request is not a draft", () => {
+test("the summary says so when nothing is left to decide, when the repo has no CI step, and when the pull request is not a draft", () => {
   assert.deepEqual(
     buildReportSummary(
       computeLeafOfNc1435(
@@ -49,14 +50,17 @@ test("the summary says so when nothing is left to decide, when no check ran yet,
           pr: buildPrFacts({ ...DRAFT, isDraft: false, checks: [] }),
           runs: [NC_1435_SMOKE_RUN],
         },
-        { leaf: { ...NC_1435_LEAF, smokeRun: NC_1435_SMOKE_COMMAND } },
+        {
+          leaf: { ...NC_1435_LEAF, smokeRun: NC_1435_SMOKE_COMMAND },
+          settings: buildSettings({ steps: { ci: { enabled: false } } }),
+        },
       ),
       { ...buildReportOfNc1435(), questions: [] },
     ),
     [
-      "PR: https://github.com/example-org/navixis/pull/2105 (not a draft, into NC-1434-seed-serial-selection)",
+      "PR: https://github.com/example-org/navixis/pull/2105 (ready, into NC-1434-seed-serial-selection); its step is waiting",
       "Size: 176 added or modified lines (target 300, limit 400)",
-      "Checks: waiting on the last commit; CI of the PR: waiting",
+      "Checks: waiting on the last commit; CI of the PR: not a step of this repo",
       "Smoke run: done on the last commit",
       "Decisions for the developer: none",
     ],

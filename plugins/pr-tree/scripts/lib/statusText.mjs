@@ -46,19 +46,24 @@ const describeFindingsStep = (facts) =>
     : `${describeFindingsCounts(facts)}; commits cross-checked on the branch`
 
 /**
+ * @param {Pick<import("./steps/pr.mjs").PrStepFacts, "prState" | "isDraft">} facts
+ * @returns {string} "draft", "ready", "merged" or "closed without being merged"
+ */
+export const describePullRequestState = ({ prState, isDraft }) =>
+  prState === "open"
+    ? isDraft
+      ? "draft"
+      : "ready"
+    : prState === "merged"
+      ? "merged"
+      : "closed without being merged"
+
+/**
  * @param {import("./steps/pr.mjs").PrStepFacts} facts
  * @param {import("./computeState.mjs").StepStateName} state
  */
 function describePr(facts, state) {
-  const pullRequest = `#${facts.number} ${
-    facts.prState === "open"
-      ? facts.isDraft
-        ? "draft"
-        : "ready"
-      : facts.prState === "merged"
-        ? "merged"
-        : "closed without being merged"
-  }, into ${facts.base}`
+  const pullRequest = `#${facts.number} ${describePullRequestState(facts)}, into ${facts.base}`
   const whatIsWrong = [
     ...(facts.expectedBases.includes(facts.base)
       ? []
@@ -69,7 +74,7 @@ function describePr(facts, state) {
       : []),
   ]
   return state === "done"
-    ? `${pullRequest}; ${facts.selfReviews} self-review(s), ${facts.resolvedThreads} thread(s) resolved, ${facts.openThreads} open`
+    ? `${pullRequest}; ${facts.selfReviews} self-review(s), ${facts.resolvedThreads} thread(s) resolved, ${facts.openThreadUrls.length} open`
     : [pullRequest, ...whatIsWrong].join("; ")
 }
 
@@ -80,12 +85,16 @@ function describePr(facts, state) {
 function describeDeveloperReview(facts, state) {
   if (facts.wasPushedAfterReady)
     return "a push reached the PR after it was marked ready: make it a draft and mark it ready again once reviewed"
-  if (state === "yours")
-    return "the agent reported: review the PR on GitHub and mark it ready"
-  if (state !== "done") return "the PR is a draft"
-  return `${facts.markedReadyAt ? `marked ready ${facts.markedReadyAt}` : "the PR is ready"}${
-    facts.isLastPushKnown ? "" : "; pushes after that could not be read"
-  }`
+  if (state === "done")
+    return `${facts.markedReadyAt ? `marked ready ${facts.markedReadyAt}` : "merged without having been marked ready"}${
+      facts.isLastPushKnown ? "" : "; pushes after that could not be read"
+    }`
+  const whereItStands = facts.isDraft
+    ? "the PR is a draft"
+    : "the PR was opened ready, which is no review: make it a draft"
+  return state === "yours"
+    ? `${whereItStands}; the agent reported: review it on GitHub and mark it ready`
+    : whereItStands
 }
 
 /** @type {Record<string, DescribeWhatWasSeen>} */
@@ -122,16 +131,22 @@ const WHAT_WAS_SEEN_OF_STEP = {
         : []),
     ].join("; "),
   ci: (/** @type {import("./steps/ci.mjs").CiFacts} */ facts, state) =>
-    [
-      ...(facts.failed.length ? [`failed: ${facts.failed.join(", ")}`] : []),
-      ...(facts.cancelled.length
-        ? [
-            `cancelled: ${facts.cancelled.join(", ")}${state === "cancelled" ? " (nothing failed: to run again)" : ""}`,
-          ]
-        : []),
-      ...(facts.running.length ? [`running: ${facts.running.join(", ")}`] : []),
-      `${facts.passed.length} passed, ${facts.skipped.length} skipped`,
-    ].join("; "),
+    state === "waiting"
+      ? "no check on the PR's last commit yet"
+      : [
+          ...(facts.failed.length
+            ? [`failed: ${facts.failed.join(", ")}`]
+            : []),
+          ...(facts.cancelled.length
+            ? [
+                `cancelled: ${facts.cancelled.join(", ")}${state === "cancelled" ? " (nothing failed: to run again)" : ""}`,
+              ]
+            : []),
+          ...(facts.running.length
+            ? [`running: ${facts.running.join(", ")}`]
+            : []),
+          `${facts.passed.length} passed, ${facts.skipped.length} skipped`,
+        ].join("; "),
   "developer-review": describeDeveloperReview,
   merged: (
     /** @type {import("./steps/merged.mjs").MergedFacts} */ facts,

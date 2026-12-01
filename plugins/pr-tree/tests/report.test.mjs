@@ -96,7 +96,6 @@ test("what a script can compute is compared with what the report says", () => {
       },
     ),
     [
-      '"prUrl" must be the URL of the leaf\'s pull request',
       '"prUrl" is https://github.com/example-org/navixis/issues/2105, and the pull request of the leaf\'s branch is https://github.com/example-org/navixis/pull/2105',
       '"movedLines" is 171, and 0 line(s) were declared as only moved before the gate (pr-tree lines --moved <n>)',
       '"diffLines" is 170, and the leaf\'s diff counts 176 added or modified lines (pr-tree lines)',

@@ -13,15 +13,14 @@ import { UNDECIDED } from "./stepOutcome.mjs"
 
 /**
  * Done when the pull request is merged. The developer's move (`yours`) when it can be
- * merged now: it is reviewed, its checks passed (when the repo has that step), every
- * leaf it needs is merged and, for a stacked leaf, it targets its own target branch.
+ * merged now: every step before this one is done (the pull request, its captures, the
+ * report, its checks, the review), every leaf it needs is merged, and it targets the
+ * leaf's own target branch.
+ * TODO: the orchestrator's check is not waited for: no command registers it yet.
  * Facts: MergedFacts.
  * @type {import("./stepOutcome.mjs").StepRule}
  */
-export function evaluateMerged(
-  { pr },
-  { place, stepIds, stateOfEarlierSteps },
-) {
+export function evaluateMerged({ pr }, { place, stateOfEarlierSteps }) {
   if (!pr) return UNDECIDED
   /** @type {MergedFacts} */
   const facts = {
@@ -31,10 +30,12 @@ export function evaluateMerged(
     ...(pr.mergedAt !== null && { mergedAt: pr.mergedAt }),
   }
   if (pr.state === "merged") return { state: "done", at: pr.mergedAt, facts }
+  const isEveryEarlierStepDone = Object.entries(stateOfEarlierSteps).every(
+    ([stepId, state]) => stepId === "orchestrator-check" || state === "done",
+  )
   const canBeMergedNow =
     pr.state === "open" &&
-    stateOfEarlierSteps["developer-review"] === "done" &&
-    (!stepIds.includes("ci") || stateOfEarlierSteps.ci === "done") &&
+    isEveryEarlierStepDone &&
     facts.waitsForLeaves.length === 0 &&
     pr.base === place.targetBranch
   return { state: canBeMergedNow ? "yours" : null, at: null, facts }

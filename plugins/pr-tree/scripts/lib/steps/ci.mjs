@@ -18,12 +18,12 @@ import { UNDECIDED } from "./stepOutcome.mjs"
 /**
  * Failed when a check failed. Else running while one runs. Else cancelled when one was
  * cancelled: nothing failed, the run is to start again, which is no failure of the
- * leaf. Else done. Undecided before any check exists on the commit.
+ * leaf. Else done. Undecided, with empty lists, while the commit has no check.
  * Facts: CiFacts.
  * @type {import("./stepOutcome.mjs").StepRule}
  */
 export function evaluateCi({ pr }) {
-  if (!pr || pr.checks.length === 0) return UNDECIDED
+  if (!pr) return UNDECIDED
   /** @param {import("../githubFacts.mjs").CheckResult} result */
   const namesOfChecks = (result) =>
     pr.checks.filter((check) => check.result === result).map(({ name }) => name)
@@ -35,6 +35,7 @@ export function evaluateCi({ pr }) {
     cancelled: namesOfChecks("cancelled"),
     failed: namesOfChecks("failed"),
   }
+  if (pr.checks.length === 0) return { state: null, at: null, facts }
   const state = facts.failed.length
     ? "failed"
     : facts.running.length

@@ -188,6 +188,13 @@ test("report compares the agent's report with the diff and the findings, then ke
   })
   assert.equal(readAcceptedReport(leafFolder), null)
 
+  // An answer of GitHub the code cannot read is a mistake of the code: the agent is not
+  // told to try again.
+  writeGithubAnswers(repo, { pullRequests: { "NC-1520-day-timeline": [{}] } })
+  const unreadableAnswer = repo.runPrTree(worktree, "report", "report.json")
+  assert.equal(unreadableAnswer.exitCode, 1)
+  assert.doesNotMatch(unreadableAnswer.errorOutput, /again/)
+
   // The agent opened its draft: the report is accepted, and answered with the leaf in
   // five lines the script composed itself.
   openPullRequestOfLaunchedLeaf(repo, {
@@ -199,7 +206,7 @@ test("report compares the agent's report with the diff and the findings, then ke
   assert.deepEqual(repo.runPrTree(worktree, "report", "report.json"), {
     exitCode: 0,
     output: `Report accepted for the leaf 4.2. It was your last act: stop here.
-PR: https://github.com/example-org/navixis/pull/2105 (draft, into feature/NC-1520)
+PR: https://github.com/example-org/navixis/pull/2105 (draft, into feature/NC-1520); its step is done
 Size: 3 added or modified lines (target 300, limit 400)
 Checks: waiting on the last commit; CI of the PR: failed (storybook)
 Smoke run: waiting on the last commit

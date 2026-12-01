@@ -113,8 +113,6 @@ const REPORT_SHAPE = objectOf({
   note: optional(filledText),
 })
 
-const PULL_REQUEST_URL = /^https:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/pull\/\d+$/
-
 /**
  * @typedef {object} FactsToCheckReportAgainst what the scripts know by themselves
  * @property {import("./plan.mjs").Leaf} leaf
@@ -153,8 +151,6 @@ function listProblemsAgainstFacts(
   const questionIds = report.questions.map((question) => question.id)
   return [
     ...keepProblems([
-      !PULL_REQUEST_URL.test(report.prUrl) &&
-        '"prUrl" must be the URL of the leaf\'s pull request',
       pullRequestUrl === null &&
         "the leaf's branch has no pull request on GitHub: open the draft PR before the report",
       pullRequestUrl !== null &&

@@ -3,7 +3,6 @@
 // that the commands and the page that run together ask GitHub once per poll and not once
 // each. When GitHub cannot be read, the last good answer stays, with the reason and the
 // time of the next try.
-import fs from "node:fs"
 import path from "node:path"
 import { fetchPullRequestOfEachBranch, GithubFailure } from "./githubFacts.mjs"
 import { readJsonFileIfThere, writeJsonFile } from "./jsonFiles.mjs"
@@ -36,14 +35,6 @@ const LONGEST_WAIT_BEFORE_RETRY_SECONDS = 300
  * @property {number} failureCount the failures in a row since GitHub last answered
  * @property {string | null} retryAt
  */
-
-/**
- * Forgets what GitHub last said of a plan's branches, so that it is asked again at the
- * next reading: for a command that knows a pull request has just changed.
- * @param {string} planFolder
- */
-export const forgetGithubFacts = (planFolder) =>
-  fs.rmSync(path.join(planFolder, CACHE_FILE), { force: true })
 
 /** @type {GithubCache} */
 const NOTHING_READ_YET = {
@@ -125,10 +116,43 @@ export function readGithubFacts({
     prOfBranch: Object.fromEntries(
       branches.map((branch) => [branch, current.prOfBranch[branch] ?? null]),
     ),
-    health: {
-      readAt: branches.length ? current.readAt : null,
-      error: current.error,
-      retryAt: current.retryAt,
-    },
+    // A plan without a branch asks GitHub nothing: an earlier failure is not its own.
+    health: branches.length
+      ? {
+          readAt: current.readAt,
+          error: current.error,
+          retryAt: current.retryAt,
+        }
+      : { readAt: null, error: null, retryAt: null },
   }
+}
+
+/**
+ * Asks GitHub for the pull request of one branch, now, and keeps the answer beside what
+ * was last read of the plan's other branches: for a command that knows this pull
+ * request has just changed, and must not wait for the next poll.
+ * @param {object} input
+ * @param {string} input.mainCheckout
+ * @param {string} input.planFolder
+ * @param {string} input.branch
+ * @param {typeof fetchPullRequestOfEachBranch} [input.fetchPullRequests] what asks GitHub
+ * @returns {import("./githubFacts.mjs").PrFacts | null} null for a branch without a
+ *   pull request
+ * @throws {import("./githubFacts.mjs").GithubFailure} when GitHub cannot be read
+ */
+export function refreshPullRequestOfBranch({
+  mainCheckout,
+  planFolder,
+  branch,
+  fetchPullRequests = fetchPullRequestOfEachBranch,
+}) {
+  const pullRequest = fetchPullRequests(mainCheckout, [branch])[branch]
+  const cacheFile = path.join(planFolder, CACHE_FILE)
+  /** @type {GithubCache} */
+  const kept = readJsonFileIfThere(cacheFile) ?? NOTHING_READ_YET
+  writeJsonFile(cacheFile, {
+    ...kept,
+    prOfBranch: { ...kept.prOfBranch, [branch]: pullRequest },
+  })
+  return pullRequest
 }

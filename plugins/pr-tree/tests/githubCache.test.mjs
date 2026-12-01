@@ -6,7 +6,10 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { test } from "node:test"
-import { readGithubFacts } from "../scripts/lib/githubCache.mjs"
+import {
+  readGithubFacts,
+  refreshPullRequestOfBranch,
+} from "../scripts/lib/githubCache.mjs"
 import {
   GithubFailure,
   readPullRequestsAnswer,
@@ -97,6 +100,10 @@ test("an answer of GitHub is reused for the poll time, then asked again; a branc
 
 test("a plan without a branch asks GitHub nothing", (testContext) => {
   const { github, read } = createPlanFolderAndGithub(testContext)
+  // An earlier failure kept in the plan folder is not this reading's.
+  github.answer = new GithubFailure("gh: rate limit exceeded")
+  read("2026-11-26T09:00:00.000Z")
+  github.askedBranches.length = 0
   assert.deepEqual(read("2026-11-26T10:00:00.000Z", []), {
     prOfBranch: {},
     health: { readAt: null, error: null, retryAt: null },
@@ -174,4 +181,58 @@ test("without another way to ask given, GitHub is asked through the gh command",
   })
   assert.deepEqual(prOfBranch, { "NC-1520-day-timeline": DRAFT })
   assert.deepEqual(readGithubCalls(repo), ["api graphql"])
+})
+
+test("the pull request of one branch is asked for at once, and kept beside what was read of the others", (testContext) => {
+  const repo = createTemporaryRepo(testContext)
+  useGithubStandInInThisProcess(testContext, repo)
+  const planFolder = repo.homeFolder
+  /** @param {string} now */
+  const readBothBranches = (now) =>
+    readGithubFacts({
+      mainCheckout: repo.root,
+      planFolder,
+      branches: ["NC-1520-day-timeline", "NC-1520-week-rows"],
+      pollSeconds: 60,
+      now,
+    })
+  writeGithubAnswers(repo, {
+    pullRequests: { "NC-1520-day-timeline": [buildPullRequestNode()] },
+  })
+  readBothBranches("2026-11-26T10:00:00.000Z")
+  // An agent opens the second pull request, and its command asks for it now.
+  writeGithubAnswers(repo, {
+    pullRequests: {
+      "NC-1520-week-rows": [buildPullRequestNode({ number: 2079 })],
+    },
+  })
+  assert.equal(
+    refreshPullRequestOfBranch({
+      mainCheckout: repo.root,
+      planFolder,
+      branch: "NC-1520-week-rows",
+    })?.number,
+    2079,
+  )
+  // Within the poll time, the next reading has both, without asking GitHub again.
+  const { prOfBranch, health } = readBothBranches("2026-11-26T10:00:10.000Z")
+  assert.deepEqual(
+    [
+      prOfBranch["NC-1520-day-timeline"]?.number,
+      prOfBranch["NC-1520-week-rows"]?.number,
+    ],
+    [2077, 2079],
+  )
+  assert.equal(health.readAt, "2026-11-26T10:00:00.000Z")
+  assert.equal(readGithubCalls(repo).length, 2)
+
+  // A plan folder nothing was read for yet keeps the answer too.
+  assert.equal(
+    refreshPullRequestOfBranch({
+      mainCheckout: repo.root,
+      planFolder: repo.githubAnswersFolder,
+      branch: "NC-1521-callout",
+    }),
+    null,
+  )
 })

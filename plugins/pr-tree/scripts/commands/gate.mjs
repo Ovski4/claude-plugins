@@ -16,6 +16,10 @@ import { readLeafFolderFacts } from "../lib/leafFacts.mjs"
 import { findLeafPlace } from "../lib/leafPlace.mjs"
 import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
 import { listEnglishStepLabels } from "../lib/stepCatalog.mjs"
+import {
+  findTargetBranchOfEachLeaf,
+  findTargetBranches,
+} from "../lib/targetBranches.mjs"
 
 /** @type {import("../cli.mjs").Command} */
 export const gateCommand = {
@@ -35,7 +39,16 @@ export const gateCommand = {
       leafFacts,
       plan.settings,
       settings,
-      findLeafPlace(plan, settings, { [leaf.id]: leafFacts }, leaf),
+      findLeafPlace({
+        leaf,
+        plan,
+        settings,
+        targetOfLeaf: findTargetBranchOfEachLeaf(
+          findTargetBranches(plan, settings),
+        ),
+        launchesOfPlan,
+        mergedLeafIds: [],
+      }),
     )
     failOnProblems(
       `The gate is closed for the leaf ${leaf.id}: do not open the PR`,

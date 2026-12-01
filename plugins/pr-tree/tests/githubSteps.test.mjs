@@ -8,6 +8,10 @@ import { findLeafPlace } from "../scripts/lib/leafPlace.mjs"
 import { describeStep } from "../scripts/lib/statusText.mjs"
 import { LEAF_STEPS } from "../scripts/lib/stepCatalog.mjs"
 import {
+  findTargetBranchOfEachLeaf,
+  findTargetBranches,
+} from "../scripts/lib/targetBranches.mjs"
+import {
   buildCheckRun,
   buildPrFacts,
   buildReadyEvent,
@@ -195,7 +199,7 @@ test("the checks of a pull request fail on a failed one, run while one runs, and
       "[~] 11. PR checks (ci): cancelled, observed by github; cancelled: storybook (nothing failed: to run again); 2 passed, 1 skipped",
       "[!] 11. PR checks (ci): failed, observed by github; failed: audit; cancelled: storybook; running: build; 2 passed, 1 skipped",
       "[>] 11. PR checks (ci): running, observed by github; cancelled: storybook; running: build; 2 passed, 1 skipped",
-      "[ ] 11. PR checks (ci): waiting, observed by github",
+      "[ ] 11. PR checks (ci): waiting, observed by github; no check on the PR's last commit yet",
     ],
   )
   assert.equal(
@@ -214,7 +218,7 @@ test("the review is the developer's move once the agent reported, and done once 
       { pr: buildPrFacts(READY) },
       { pr: buildPrFacts(READY, "2026-11-27T10:00:00Z") },
       { pr: buildPrFacts(READY, "2026-11-27T10:30:00Z") },
-      // Opened ready: nothing dates the review.
+      // Opened ready by the agent: nobody reviewed it.
       {
         pr: buildPrFacts({ ...DRAFT, isDraft: false }, "2026-11-27T10:00:00Z"),
       },
@@ -225,17 +229,34 @@ test("the review is the developer's move once the agent reported, and done once 
           mergedAt: "2026-11-27T11:00:00Z",
         }),
       },
+      { pr: buildPrFacts({ ...DRAFT, isDraft: false }), report: null },
+      // Merged without ever having been marked ready.
+      {
+        pr: buildPrFacts({
+          ...DRAFT,
+          isDraft: false,
+          state: "MERGED",
+          mergedAt: "2026-11-27T11:00:00Z",
+        }),
+      },
+      // Made a draft again after a first review, then pushed to: a draft like another.
+      {
+        pr: buildPrFacts({ ...READY, isDraft: true }, "2026-11-27T10:30:00Z"),
+      },
       { pr: buildPrFacts({ ...DRAFT, state: "CLOSED" }) },
       { pr: null },
     ].map((facts) => describeStepOfNc1435("developer-review", facts)),
     [
-      "[@] 13. Reviewed by you (developer-review): yours, observed by github; the agent reported: review the PR on GitHub and mark it ready",
+      "[@] 13. Reviewed by you (developer-review): yours, observed by github; the PR is a draft; the agent reported: review it on GitHub and mark it ready",
       "[ ] 13. Reviewed by you (developer-review): waiting, observed by github; the PR is a draft",
       "[x] 13. Reviewed by you (developer-review): done, observed by github; marked ready 2026-11-27T10:12:29Z; pushes after that could not be read",
       "[x] 13. Reviewed by you (developer-review): done, observed by github; marked ready 2026-11-27T10:12:29Z",
       "[@] 13. Reviewed by you (developer-review): yours, observed by github; a push reached the PR after it was marked ready: make it a draft and mark it ready again once reviewed",
-      "[x] 13. Reviewed by you (developer-review): done, observed by github; the PR is ready",
+      "[@] 13. Reviewed by you (developer-review): yours, observed by github; the PR was opened ready, which is no review: make it a draft; the agent reported: review it on GitHub and mark it ready",
       "[x] 13. Reviewed by you (developer-review): done, observed by github; marked ready 2026-11-27T10:12:29Z; pushes after that could not be read",
+      "[ ] 13. Reviewed by you (developer-review): waiting, observed by github; the PR was opened ready, which is no review: make it a draft",
+      "[x] 13. Reviewed by you (developer-review): done, observed by github; merged without having been marked ready; pushes after that could not be read",
+      "[@] 13. Reviewed by you (developer-review): yours, observed by github; the PR is a draft; the agent reported: review it on GitHub and mark it ready",
       "[ ] 13. Reviewed by you (developer-review): waiting, observed by github",
       "[ ] 13. Reviewed by you (developer-review): waiting, observed by github",
     ],
@@ -247,7 +268,7 @@ test("a pull request can be merged once reviewed, its checks green, the leaves i
     { ...READY, base: "feature/NC-1394" },
     "2026-11-27T10:00:00Z",
   )
-  const everyNeedMerged = { neededLeafIdsNotMerged: [], isParentMerged: true }
+  const everyNeedMerged = { neededLeafIdsNotMerged: [] }
   assert.deepEqual(
     [
       describeStepOfNc1435(
@@ -344,51 +365,55 @@ test("a leaf's place gives its target branch, the branch of the leaf it is stack
   const stackedLeaf = buildLeaf({ needs: ["4.1"], stackedOn: "4.1" })
   const plan = buildPlan({ leaves: [contractLeaf, stackedLeaf] })
   const settings = buildSettings()
-  const merged = buildPrFacts({ state: "MERGED", isDraft: false })
+  const placeFacts = {
+    plan,
+    settings,
+    targetOfLeaf: findTargetBranchOfEachLeaf(
+      findTargetBranches(plan, settings),
+    ),
+  }
   // Nothing launched: the branch of the leaf it is stacked on is the one it will get.
   assert.deepEqual(
-    findLeafPlace(
-      plan,
-      settings,
-      {
-        4.1: FACTS_OF_LEAF_NEVER_LAUNCHED,
-        4.2: FACTS_OF_LEAF_NEVER_LAUNCHED,
-      },
-      stackedLeaf,
-    ),
+    findLeafPlace({
+      ...placeFacts,
+      leaf: stackedLeaf,
+      launchesOfPlan: [],
+      mergedLeafIds: [],
+    }),
     {
       targetBranch: "feature/NC-1520",
       parentBranch: "NC-1520-planning-types",
-      isParentMerged: false,
       neededLeafIdsNotMerged: ["4.1"],
     },
   )
-  // Launched and merged: its branch is the one of its launch.
+  // Launched and merged: its branch is the one of its last launch.
   assert.deepEqual(
-    findLeafPlace(
-      plan,
-      settings,
-      {
-        4.1: buildFactsOfNc1435({
-          launches: [
-            { ...NC_1435_LAUNCH, leaf: "4.1", branch: "NC-1520-types" },
-          ],
-          pr: merged,
-        }),
-      },
-      stackedLeaf,
-    ),
+    findLeafPlace({
+      ...placeFacts,
+      leaf: stackedLeaf,
+      launchesOfPlan: [
+        { ...NC_1435_LAUNCH, leaf: "4.1", branch: "NC-1520-types-first-try" },
+        { ...NC_1435_LAUNCH, leaf: "4.1", branch: "NC-1520-types" },
+      ],
+      mergedLeafIds: ["4.1"],
+    }),
     {
       targetBranch: "feature/NC-1520",
       parentBranch: "NC-1520-types",
-      isParentMerged: true,
       neededLeafIdsNotMerged: [],
     },
   )
-  assert.deepEqual(findLeafPlace(plan, settings, {}, contractLeaf), {
-    targetBranch: "feature/NC-1520",
-    parentBranch: null,
-    isParentMerged: false,
-    neededLeafIdsNotMerged: [],
-  })
+  assert.deepEqual(
+    findLeafPlace({
+      ...placeFacts,
+      leaf: contractLeaf,
+      launchesOfPlan: [],
+      mergedLeafIds: [],
+    }),
+    {
+      targetBranch: "feature/NC-1520",
+      parentBranch: null,
+      neededLeafIdsNotMerged: [],
+    },
+  )
 })

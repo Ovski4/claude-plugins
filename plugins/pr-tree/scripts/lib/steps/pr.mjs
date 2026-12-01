@@ -15,7 +15,8 @@ import { UNDECIDED } from "./stepOutcome.mjs"
  * @property {number} selfReviews the reviews its own author submitted
  * @property {boolean} isSelfReviewRequired
  * @property {number} resolvedThreads
- * @property {number} openThreads
+ * @property {string[]} openThreadUrls the review threads not resolved: one may be left
+ *   open for a question to the developer
  */
 
 /**
@@ -44,7 +45,7 @@ export function evaluatePr({ pr }, { place, isSelfReviewRequired }) {
     selfReviews: pr.selfReviewCount,
     isSelfReviewRequired,
     resolvedThreads: pr.resolvedThreadCount,
-    openThreads: pr.openThreads.length,
+    openThreadUrls: pr.openThreads.map((thread) => thread.url),
   }
   if (!expectedBases.includes(pr.base) || pr.state === "closed")
     return { state: "failed", at: null, facts }

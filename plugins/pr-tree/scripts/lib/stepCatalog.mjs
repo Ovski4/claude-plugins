@@ -260,6 +260,15 @@ export function listStepsOfLeaf(leaf, stepOverrides) {
 }
 
 /**
+ * @param {StepOverrides} stepOverrides the "steps" field of the settings
+ * @returns {boolean} whether the author of a pull request must review it for the step
+ *   "pr" to be done: the repo's `pr.selfReview`, "required" unless it says "off"
+ */
+export const isSelfReviewRequired = (stepOverrides) =>
+  /** @type {{ selfReview?: string } | undefined} */ (stepOverrides.pr)
+    ?.selfReview !== "off"
+
+/**
  * The ids of the steps a leaf goes through in this repo, in order.
  * @param {LeafWithSteps} leaf
  * @param {{ steps: StepOverrides }} settings

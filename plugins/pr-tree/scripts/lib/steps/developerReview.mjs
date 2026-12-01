@@ -13,44 +13,41 @@ import { UNDECIDED } from "./stepOutcome.mjs"
  * @typedef {object} DeveloperReviewFacts
  * @property {boolean} isDraft
  * @property {string} [markedReadyAt] when the pull request was last marked ready;
- *   absent for a draft, and for a pull request opened ready
+ *   absent for a draft, and for a pull request opened ready and never made a draft
  * @property {boolean} isLastPushKnown whether GitHub said when the branch last received
  *   a push: without it, a commit pushed after the review cannot be seen
- * @property {boolean} wasPushedAfterReady whether a push reached the branch after the
- *   pull request was last marked ready: what was reviewed is not what would be merged
+ * @property {boolean} wasPushedAfterReady whether a push reached the branch of a ready
+ *   pull request after it was last marked ready: what was reviewed is not what would
+ *   be merged
  */
 
 /**
- * Done when the pull request is merged, or is ready with no push after it was last
- * marked ready. The developer's move (`yours`) for a draft whose agent reported, and
- * for a ready pull request that received a push since: to have it reviewed again, it is
- * made a draft and marked ready once more.
+ * Done when the pull request is merged, or was marked ready with no push since. The
+ * developer's move (`yours`) once the agent reported, for a draft and for a pull
+ * request opened ready, which nobody marked ready; and for a pull request that
+ * received a push after it was marked ready: to have it reviewed again, it is made a
+ * draft and marked ready once more.
  * Facts: DeveloperReviewFacts.
  * @type {import("./stepOutcome.mjs").StepRule}
  */
 export function evaluateDeveloperReview({ pr }, { stateOfEarlierSteps }) {
   if (!pr || pr.state === "closed") return UNDECIDED
+  const markedReadyAt = pr.isDraft ? null : pr.lastMarkedReadyAt
   const wasPushedAfterReady =
+    markedReadyAt !== null &&
     pr.lastPushedAt !== null &&
-    pr.lastMarkedReadyAt !== null &&
-    pr.lastPushedAt > pr.lastMarkedReadyAt
+    pr.lastPushedAt > markedReadyAt
   /** @type {DeveloperReviewFacts} */
   const facts = {
     isDraft: pr.isDraft,
-    ...(pr.lastMarkedReadyAt !== null &&
-      !pr.isDraft && { markedReadyAt: pr.lastMarkedReadyAt }),
+    ...(markedReadyAt !== null && { markedReadyAt }),
     isLastPushKnown: pr.lastPushedAt !== null,
     wasPushedAfterReady,
   }
-  if (pr.state === "merged")
-    return { state: "done", at: pr.lastMarkedReadyAt, facts }
-  if (pr.isDraft)
-    return {
-      state: stateOfEarlierSteps.report === "done" ? "yours" : null,
-      at: null,
-      facts,
-    }
-  return wasPushedAfterReady
-    ? { state: "yours", at: null, facts }
-    : { state: "done", at: pr.lastMarkedReadyAt, facts }
+  if (pr.state === "merged") return { state: "done", at: markedReadyAt, facts }
+  if (markedReadyAt !== null && !wasPushedAfterReady)
+    return { state: "done", at: markedReadyAt, facts }
+  const isDevelopersMove =
+    wasPushedAfterReady || stateOfEarlierSteps.report === "done"
+  return { state: isDevelopersMove ? "yours" : null, at: null, facts }
 }

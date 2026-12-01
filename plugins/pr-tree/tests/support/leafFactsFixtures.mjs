@@ -104,7 +104,6 @@ export const NC_1435_SMOKE_RUN = {
 export const NC_1435_PLACE = {
   targetBranch: "feature/NC-1394",
   parentBranch: "NC-1434-seed-serial-selection",
-  isParentMerged: false,
   neededLeafIdsNotMerged: ["2"],
 }
 

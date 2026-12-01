@@ -2,6 +2,7 @@
 // The five lines `pr-tree report` prints once a report is accepted: what the
 // orchestrator and the developer read first of a leaf. A script composes them from what
 // it saw itself, so that they do not rest on the agent's word. Pure.
+import { describePullRequestState } from "./statusText.mjs"
 
 /**
  * @param {import("./computeState.mjs").LeafState} leafState the leaf's state, with its
@@ -16,21 +17,22 @@ export function buildReportSummary(leafState, report) {
     /** @type {import("./computeState.mjs").StepState} */ (
       leafState.steps.find((step) => step.id === stepId)
     )
+  const prStep = findStep("pr")
   const pullRequest = /** @type {import("./steps/pr.mjs").PrStepFacts} */ (
-    findStep("pr").facts
+    prStep.facts
   )
   const ci = findStep("ci")
-  // A pull request no check ran on yet gives the step no fact.
+  // A repo that turned the step off gives it no fact.
   const failedChecksOfPr =
     /** @type {Partial<import("./steps/ci.mjs").CiFacts>} */ (ci.facts)
       .failed ?? []
   const smoke = findStep("smoke")
   return [
-    `PR: ${pullRequest.url} (${pullRequest.isDraft ? "draft" : "not a draft"}, into ${pullRequest.base})`,
+    `PR: ${pullRequest.url} (${describePullRequestState(pullRequest)}, into ${pullRequest.base}); its step is ${prStep.state}`,
     `Size: ${leafState.lines.count} added or modified lines (target ${leafState.lines.target}, limit ${leafState.lines.limit})`,
-    `Checks: ${findStep("checks").state} on the last commit; CI of the PR: ${ci.state}${
-      failedChecksOfPr.length ? ` (${failedChecksOfPr.join(", ")})` : ""
-    }`,
+    `Checks: ${findStep("checks").state} on the last commit; CI of the PR: ${
+      ci.state === "not-applicable" ? "not a step of this repo" : ci.state
+    }${failedChecksOfPr.length ? ` (${failedChecksOfPr.join(", ")})` : ""}`,
     `Smoke run: ${
       smoke.state === "not-applicable"
         ? "none, the plan gives no smoke command"

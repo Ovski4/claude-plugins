@@ -9,7 +9,11 @@
 import { findApprovalState } from "./approval.mjs"
 import { measureLeaf } from "./countLeafLines.mjs"
 import { findLeafPlace } from "./leafPlace.mjs"
-import { LEAF_STEPS, listStepsOfLeaf } from "./stepCatalog.mjs"
+import {
+  isSelfReviewRequired,
+  LEAF_STEPS,
+  listStepsOfLeaf,
+} from "./stepCatalog.mjs"
 import { evaluateCapturesBefore } from "./steps/capturesBefore.mjs"
 import { evaluateCapturesPr } from "./steps/capturesPr.mjs"
 import { evaluateCi } from "./steps/ci.mjs"
@@ -23,6 +27,10 @@ import { evaluateReport } from "./steps/reportStep.mjs"
 import { evaluateSetup } from "./steps/setup.mjs"
 import { hasStartMarker } from "./runs.mjs"
 import { UNDECIDED } from "./steps/stepOutcome.mjs"
+import {
+  findTargetBranchOfEachLeaf,
+  findTargetBranches,
+} from "./targetBranches.mjs"
 
 /**
  * @typedef {"done" | "running" | "waiting" | "yours" | "cancelled" | "failed" | "not-applicable"} StepStateName
@@ -123,9 +131,7 @@ export function computeLeafState(
     excludedGlobs,
     isLaunchLive,
     place,
-    isSelfReviewRequired:
-      /** @type {{ selfReview?: string } | undefined} */ (settings.steps.pr)
-        ?.selfReview !== "off",
+    isSelfReviewRequired: isSelfReviewRequired(settings.steps),
     size,
     stepIds: applicableSteps.map((step) => step.id),
   }
@@ -213,6 +219,15 @@ export function computeState({
   now,
 }) {
   const approvalState = findApprovalState(plan)
+  const targetOfLeaf = findTargetBranchOfEachLeaf(
+    findTargetBranches(plan, settings),
+  )
+  const launchesOfPlan = Object.values(factsOfLeaves).flatMap(
+    (leafFacts) => leafFacts.launches,
+  )
+  const mergedLeafIds = plan.leaves
+    .map((leaf) => leaf.id)
+    .filter((leafId) => factsOfLeaves[leafId].pr?.state === "merged")
   return {
     story: plan.story,
     generatedAt: now,
@@ -229,7 +244,14 @@ export function computeState({
         factsOfLeaves[leaf.id],
         plan.settings,
         settings,
-        findLeafPlace(plan, settings, factsOfLeaves, leaf),
+        findLeafPlace({
+          leaf,
+          plan,
+          settings,
+          targetOfLeaf,
+          launchesOfPlan,
+          mergedLeafIds,
+        }),
       ),
     ),
   }

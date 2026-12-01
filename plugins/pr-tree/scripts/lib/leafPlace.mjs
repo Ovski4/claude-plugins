@@ -2,11 +2,7 @@
 // Where a leaf stands among the leaves of its plan, for the rules that read its pull
 // request: the branch it must target, the branch of the leaf it is stacked on, and
 // which of the leaves it needs are merged. Pure.
-import {
-  buildLeafBranchName,
-  findTargetBranchOfEachLeaf,
-  findTargetBranches,
-} from "./targetBranches.mjs"
+import { buildLeafBranchName } from "./targetBranches.mjs"
 
 /**
  * @typedef {object} LeafPlace
@@ -15,33 +11,40 @@ import {
  * @property {string | null} parentBranch for a stacked leaf, the branch of the leaf it
  *   is stacked on, which its pull request targets until that leaf is merged; null for a
  *   leaf that is not stacked
- * @property {boolean} isParentMerged whether the leaf it is stacked on is merged; false
- *   for a leaf that is not stacked
  * @property {string[]} neededLeafIdsNotMerged the leaves it needs, directly, whose pull
- *   request is not merged
+ *   request is not merged; the leaf it is stacked on is one of those it needs
  */
 
 /**
- * @param {import("./plan.mjs").Plan} plan
- * @param {import("./settings.mjs").Settings} settings
- * @param {Record<string, import("./leafFacts.mjs").LeafFacts>} factsOfLeaves per leaf
- *   id; a leaf missing there is taken as not launched
- * @param {import("./plan.mjs").Leaf} leaf a leaf of the plan
+ * @param {object} facts
+ * @param {import("./plan.mjs").Leaf} facts.leaf a leaf of the plan
+ * @param {import("./plan.mjs").Plan} facts.plan
+ * @param {import("./settings.mjs").Settings} facts.settings
+ * @param {Record<string, import("./targetBranches.mjs").TargetBranch>} facts.targetOfLeaf
+ *   per leaf id, the branch its pull request targets (findTargetBranchOfEachLeaf)
+ * @param {import("./launches.mjs").Launch[]} facts.launchesOfPlan
+ * @param {string[]} facts.mergedLeafIds the leaves whose pull request is known to be
+ *   merged
  * @returns {LeafPlace}
  */
-export function findLeafPlace(plan, settings, factsOfLeaves, leaf) {
-  /** @param {string} leafId */
-  const isMerged = (leafId) => factsOfLeaves[leafId]?.pr?.state === "merged"
+export function findLeafPlace({
+  leaf,
+  plan,
+  settings,
+  targetOfLeaf,
+  launchesOfPlan,
+  mergedLeafIds,
+}) {
   const parentLeaf = plan.leaves.find((each) => each.id === leaf.stackedOn)
   return {
-    targetBranch: findTargetBranchOfEachLeaf(
-      findTargetBranches(plan, settings),
-    )[leaf.id].branch,
+    targetBranch: targetOfLeaf[leaf.id].branch,
+    // The branch the parent was launched on, or the one it will get.
     parentBranch: parentLeaf
-      ? (factsOfLeaves[parentLeaf.id]?.launches.at(-1)?.branch ??
-        buildLeafBranchName(parentLeaf, settings))
+      ? (launchesOfPlan.findLast((launch) => launch.leaf === parentLeaf.id)
+          ?.branch ?? buildLeafBranchName(parentLeaf, settings))
       : null,
-    isParentMerged: parentLeaf !== undefined && isMerged(parentLeaf.id),
-    neededLeafIdsNotMerged: leaf.needs.filter((leafId) => !isMerged(leafId)),
+    neededLeafIdsNotMerged: leaf.needs.filter(
+      (leafId) => !mergedLeafIds.includes(leafId),
+    ),
   }
 }

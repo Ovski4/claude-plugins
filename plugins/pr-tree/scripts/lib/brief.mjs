@@ -9,7 +9,7 @@ import { findApprovalState } from "./approval.mjs"
 import { fillBriefSlots } from "./briefFixed.mjs"
 import { locatePlanFolder } from "./plan.mjs"
 import { PROMPTS_FOLDER } from "./settings.mjs"
-import { listStepsOfLeaf } from "./stepCatalog.mjs"
+import { isSelfReviewRequired, listStepsOfLeaf } from "./stepCatalog.mjs"
 import {
   buildLeafBranchName,
   findTargetBranches,
@@ -106,13 +106,10 @@ const INSTRUCTION_OF_STEP = {
   },
   pr: ({ plan, settings }, { prBase }) => {
     const openPr = settings.tools[plan.settings.tool]?.openPr
-    const { selfReview = "required" } = /** @type {{ selfReview?: string }} */ (
-      settings.steps.pr ?? {}
-    )
     return `Draft PR. If you committed since the last run of the checks, run them again; then \`pr-tree gate\`. Open the PR as a DRAFT with base \`${prBase}\`${
       openPr ? `, through ${openPr} (never a bare \`gh pr create\`)` : ""
     }.${
-      selfReview === "required"
+      isSelfReviewRequired(settings.steps)
         ? " Let the self-review be posted on the PR. For each valid finding: one commit, a reply in its thread (fixed how, or why not), then resolve the thread. A thread stays open only when it holds a question for the developer."
         : ""
     } Never link or mention a local-only file (plans, inventories, specs) in the PR.`

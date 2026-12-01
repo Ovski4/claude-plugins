@@ -14,11 +14,15 @@ import {
 } from "../lib/commandFailure.mjs"
 import { computeLeafState } from "../lib/computeState.mjs"
 import { countLeafLines } from "../lib/countLeafLines.mjs"
-import { forgetGithubFacts } from "../lib/githubCache.mjs"
-import { fetchPullRequestOfEachBranch } from "../lib/githubFacts.mjs"
+import { refreshPullRequestOfBranch } from "../lib/githubCache.mjs"
+import { GithubFailure } from "../lib/githubFacts.mjs"
 import { readLeafFolderFacts } from "../lib/leafFacts.mjs"
 import { findLeafPlace } from "../lib/leafPlace.mjs"
 import { buildReportSummary } from "../lib/reportSummary.mjs"
+import {
+  findTargetBranchOfEachLeaf,
+  findTargetBranches,
+} from "../lib/targetBranches.mjs"
 import { FINDINGS_STEPS, readAcceptedFindings } from "../lib/findings.mjs"
 import { readFileToRegister } from "../lib/jsonFiles.mjs"
 import { readDeclaredMovedLines } from "../lib/movedLines.mjs"
@@ -42,21 +46,25 @@ export const reportCommand = {
       launchesOfPlan,
       git,
     } = openCurrentLeaf(currentFolder)
+    const stepIds = listStepIdsOfLeaf(leaf, settings)
+    const fileText = readFileToRegister(path.resolve(currentFolder, file))
     // GitHub is asked now, and not through what was last kept of it: the agent has just
-    // opened the pull request.
+    // opened the pull request. The answer is kept for the next `status`.
     let pullRequest
     try {
-      pullRequest = fetchPullRequestOfEachBranch(mainCheckout, [launch.branch])[
-        launch.branch
-      ]
+      pullRequest = refreshPullRequestOfBranch({
+        mainCheckout,
+        planFolder,
+        branch: launch.branch,
+      })
     } catch (error) {
+      // A mistake of the code is not GitHub failing: it is not answered with "again".
+      if (!(error instanceof GithubFailure)) throw error
       throw new CommandFailure(
-        `GitHub could not be read, so the report cannot be compared with the leaf's pull request: ${/** @type {Error} */ (error).message}. Run pr-tree report ${file} again.`,
+        `GitHub could not be read, so the report cannot be compared with the leaf's pull request: ${error.message}. Run pr-tree report ${file} again.`,
         EXIT_CODE_NOT_USABLE,
       )
     }
-    const stepIds = listStepIdsOfLeaf(leaf, settings)
-    const fileText = readFileToRegister(path.resolve(currentFolder, file))
     const { problems, report } = checkReportText(fileText, {
       leaf,
       changedFiles: git.changedFiles,
@@ -73,9 +81,6 @@ export const reportCommand = {
     })
     failOnProblems(`${file} is refused`, problems, EXIT_CODE_RULE_BROKEN)
     acceptReport(leafFolder, fileText)
-    // The pull request is new since GitHub was last read for the plan: what was kept of
-    // that reading would hide it from the next `status` for the poll time.
-    forgetGithubFacts(planFolder)
     const leafFacts = {
       ...readLeafFolderFacts(planFolder, leaf.id, launchesOfPlan),
       git,
@@ -90,7 +95,18 @@ export const reportCommand = {
             leafFacts,
             plan.settings,
             settings,
-            findLeafPlace(plan, settings, { [leaf.id]: leafFacts }, leaf),
+            // Which of the leaves it needs are merged is not asked: the summary
+            // does not say it.
+            findLeafPlace({
+              leaf,
+              plan,
+              settings,
+              targetOfLeaf: findTargetBranchOfEachLeaf(
+                findTargetBranches(plan, settings),
+              ),
+              launchesOfPlan,
+              mergedLeafIds: [],
+            }),
           ),
           /** @type {import("../lib/report.mjs").Report} */ (report),
         ),
