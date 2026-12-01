@@ -134,7 +134,7 @@ test("an agent records its steps one by one; the gate opens only when all those 
     exitCode: 3,
     output: "",
     errorOutput:
-      "The gate is closed for the leaf 4.2: do not open the PR:\n- A tracked file holds an edit that is not committed: the PR would not hold it. Commit it or discard it, then run pr-tree run checks again.\n",
+      "The gate is closed for the leaf 4.2: do not open the PR:\n- A tracked file holds an edit that is not committed: the PR would not hold it. Commit it or discard it, then run again what is recorded for a commit: pr-tree run checks, and pr-tree run smoke when the leaf has a smoke step.\n",
   })
   repo.git(worktree, "checkout", "--quiet", ".")
   // The files the agent wrote for pr-tree are not tracked: the gate names them, since a

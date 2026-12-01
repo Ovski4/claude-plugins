@@ -178,7 +178,7 @@ test("the gate waits for every step before the PR that is not done, for commits 
     }),
     [
       '2 commit(s) came after the last reviewed one and are no kept finding\'s commit, so no review saw them: "feat(e2e): one more table | NC-1435", "fix(e2e): typo | NC-1435". To do: run the review on the leaf\'s diff as it is now, and register its findings again.',
-      "A tracked file holds an edit that is not committed: the PR would not hold it. Commit it or discard it, then run pr-tree run checks again.",
+      "A tracked file holds an edit that is not committed: the PR would not hold it. Commit it or discard it, then run again what is recorded for a commit: pr-tree run checks, and pr-tree run smoke when the leaf has a smoke step.",
     ],
   )
   assert.deepEqual(

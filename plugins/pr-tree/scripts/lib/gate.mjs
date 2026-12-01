@@ -47,5 +47,5 @@ export const listWhatGateWaitsFor = (
     commitsNoReviewSaw.length > 0 &&
       `${commitsNoReviewSaw.length} commit(s) came after the last reviewed one and are no kept finding's commit, so no review saw them: ${commitsNoReviewSaw.map(({ subject }) => `"${subject}"`).join(", ")}. To do: run the review on the leaf's diff as it is now, and register its findings again.`,
     hasUncommittedEdit &&
-      "A tracked file holds an edit that is not committed: the PR would not hold it. Commit it or discard it, then run pr-tree run checks again.",
+      "A tracked file holds an edit that is not committed: the PR would not hold it. Commit it or discard it, then run again what is recorded for a commit: pr-tree run checks, and pr-tree run smoke when the leaf has a smoke step.",
   ])
