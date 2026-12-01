@@ -17,6 +17,7 @@ const buildReportCheckFactsOfNc1435 = () => ({
   changedFiles: NC_1435_GIT_FACTS.changedFiles,
   lineCount: 176,
   declaredMovedLines: 0,
+  pullRequestUrl: "https://github.com/example-org/navixis/pull/2105",
   acceptedFindings: {
     simplify: buildSimplifyFindingsOfNc1435(),
     review: buildReviewFindingsOfNc1435(),
@@ -96,6 +97,7 @@ test("what a script can compute is compared with what the report says", () => {
     ),
     [
       '"prUrl" must be the URL of the leaf\'s pull request',
+      '"prUrl" is https://github.com/example-org/navixis/issues/2105, and the pull request of the leaf\'s branch is https://github.com/example-org/navixis/pull/2105',
       '"movedLines" is 171, and 0 line(s) were declared as only moved before the gate (pr-tree lines --moved <n>)',
       '"diffLines" is 170, and the leaf\'s diff counts 176 added or modified lines (pr-tree lines)',
       '"findings.simplify" says 2 kept and 1 skipped, and the accepted findings file holds 2 kept and 2 skipped',
@@ -109,6 +111,21 @@ test("what a script can compute is compared with what the report says", () => {
       '"filesTouched" names a file the diff does not change: e2e/package.json',
       '"sharedFilesTouched" lacks an existing file the plan does not give to the leaf: e2e/src/seed/index.ts',
       '"sharedFilesTouched" lacks an existing file the plan does not give to the leaf: e2e/src/seed/old.ts',
+    ],
+  )
+})
+
+test("the report names the pull request GitHub has for the leaf's branch", () => {
+  const report = buildReportOfNc1435()
+  assert.deepEqual(listProblems(report, { pullRequestUrl: null }), [
+    "the leaf's branch has no pull request on GitHub: open the draft PR before the report",
+  ])
+  assert.deepEqual(
+    listProblems(report, {
+      pullRequestUrl: "https://github.com/example-org/navixis/pull/2104",
+    }),
+    [
+      '"prUrl" is https://github.com/example-org/navixis/pull/2105, and the pull request of the leaf\'s branch is https://github.com/example-org/navixis/pull/2104',
     ],
   )
 })

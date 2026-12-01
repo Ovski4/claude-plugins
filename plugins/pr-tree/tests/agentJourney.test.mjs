@@ -7,7 +7,10 @@ import fs from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
 import { listStateOfEachStep } from "./support/leafFactsFixtures.mjs"
-import { createRepoWithLaunchedLeaf } from "./support/launchedLeaf.mjs"
+import {
+  createRepoWithLaunchedLeaf,
+  openPullRequestOfLaunchedLeaf,
+} from "./support/launchedLeaf.mjs"
 import { buildReportOfNc1435 } from "./support/sessionFixtures.mjs"
 
 /**
@@ -164,6 +167,7 @@ test("an agent records its steps one by one; the gate opens only when all those 
       "services/frontend/src/dayTimeline.tsx",
     ],
   })
+  openPullRequestOfLaunchedLeaf(repo)
   assert.equal(repo.runPrTree(worktree, "report", "report.json").exitCode, 0)
 
   assert.deepEqual(readStepStates(repo, ""), {
@@ -174,12 +178,12 @@ test("an agent records its steps one by one; the gate opens only when all those 
     smoke: "done",
     simplify: "done",
     review: "done",
-    pr: "waiting",
+    pr: "done",
     "captures-pr": "waiting",
     report: "done",
-    ci: "waiting",
+    ci: "done",
     "orchestrator-check": "waiting",
-    "developer-review": "waiting",
+    "developer-review": "yours",
     merged: "waiting",
   })
   const status = repo.runPrTree("", "status", "NC-1499")

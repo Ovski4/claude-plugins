@@ -3,6 +3,7 @@
 // that the commands and the page that run together ask GitHub once per poll and not once
 // each. When GitHub cannot be read, the last good answer stays, with the reason and the
 // time of the next try.
+import fs from "node:fs"
 import path from "node:path"
 import { fetchPullRequestOfEachBranch, GithubFailure } from "./githubFacts.mjs"
 import { readJsonFileIfThere, writeJsonFile } from "./jsonFiles.mjs"
@@ -35,6 +36,14 @@ const LONGEST_WAIT_BEFORE_RETRY_SECONDS = 300
  * @property {number} failureCount the failures in a row since GitHub last answered
  * @property {string | null} retryAt
  */
+
+/**
+ * Forgets what GitHub last said of a plan's branches, so that it is asked again at the
+ * next reading: for a command that knows a pull request has just changed.
+ * @param {string} planFolder
+ */
+export const forgetGithubFacts = (planFolder) =>
+  fs.rmSync(path.join(planFolder, CACHE_FILE), { force: true })
 
 /** @type {GithubCache} */
 const NOTHING_READ_YET = {

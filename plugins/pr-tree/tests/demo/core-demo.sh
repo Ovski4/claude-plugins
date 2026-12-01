@@ -100,7 +100,7 @@ run run checks
 run run smoke
 run gate
 
-say "Step 10: a report that lies about its size is refused, the right one is accepted"
+say "Steps 8 and 10: without its pull request the report is refused; so is one that lies about its size"
 report() { cat <<JSON
 { "prUrl": "https://github.com/example-org/navixis/pull/2067", "diffLines": $1,
   "exports": [], "tests": ["draws one block per planning slot"],
@@ -112,9 +112,12 @@ report() { cat <<JSON
   "unsettledChoices": [], "briefProblems": [] }
 JSON
 }
+report 3 > "$DEMO/report.json"; refused 3 report "$DEMO/report.json"
+# The plan's sub-task has this one leaf: its pull request goes to the main branch.
+github_has_pull_request NC-1520-day-timeline 2067 main
 report 120 > "$DEMO/report.json"; refused 3 report "$DEMO/report.json"
 report 3 > "$DEMO/report.json"; run report "$DEMO/report.json"
 
-say "From the main checkout: the leaf's checklist"
+say "From the main checkout: the leaf's checklist, with what GitHub says of its pull request"
 cd "$REPO"
 run status NC-1499

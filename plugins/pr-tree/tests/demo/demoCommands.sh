@@ -1,6 +1,7 @@
 # What the demos of this folder share. Sourced by each of them, never run by itself.
 # Gives: PLUGIN (the plugin's folder), DEMO (a temporary folder, deleted when the demo
-# ends unless KEEP=1 is set), and the functions say, run and refused. Git ignores the
+# ends unless KEEP=1 is set), and the functions say, run, refused and
+# github_has_pull_request. Git ignores the
 # machine's own configuration, so that a signing key or a commit template changes nothing.
 
 PLUGIN=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -10,6 +11,22 @@ DEMO=$(mktemp -d)
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 export GIT_AUTHOR_NAME=Demo GIT_AUTHOR_EMAIL=demo@example.com
 export GIT_COMMITTER_NAME=Demo GIT_COMMITTER_EMAIL=demo@example.com
+
+# GitHub is played by a stand-in for the `gh` command, which answers from the files of
+# this folder: a demo opens no real pull request and uses no network.
+export PR_TREE_FAKE_GH="$DEMO/github" PATH="$PLUGIN/tests/support/fakeGh:$PATH"
+mkdir -p "$PR_TREE_FAKE_GH"
+# github_has_pull_request <head branch> <number> <base branch>: from now on GitHub has
+# this draft pull request, reviewed by its author, its checks green.
+github_has_pull_request() {
+  HEAD_BRANCH=$1 NUMBER=$2 BASE_BRANCH=$3 node --input-type=module --eval "
+    import fs from 'node:fs'
+    import { buildPullRequestNode } from '$PLUGIN/tests/support/githubFixtures.mjs'
+    const { HEAD_BRANCH, NUMBER, BASE_BRANCH, PR_TREE_FAKE_GH } = process.env
+    fs.writeFileSync(PR_TREE_FAKE_GH + '/pullRequests.json', JSON.stringify({
+      [HEAD_BRANCH]: [buildPullRequestNode({ number: Number(NUMBER), base: BASE_BRANCH })],
+    }))"
+}
 
 # say "<title>": the title of the demo's next part.
 say() { printf '\n\033[1m── %s\033[0m\n' "$1"; }

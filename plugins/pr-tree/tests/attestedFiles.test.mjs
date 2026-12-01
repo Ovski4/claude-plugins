@@ -7,7 +7,11 @@ import path from "node:path"
 import { test } from "node:test"
 import { readAcceptedFindings } from "../scripts/lib/findings.mjs"
 import { readAcceptedReport } from "../scripts/lib/report.mjs"
-import { createRepoWithLaunchedLeaf } from "./support/launchedLeaf.mjs"
+import { buildCheckRun, writeGithubAnswers } from "./support/githubFixtures.mjs"
+import {
+  createRepoWithLaunchedLeaf,
+  openPullRequestOfLaunchedLeaf,
+} from "./support/launchedLeaf.mjs"
 import { ISO_TIME } from "./support/temporaryRepo.mjs"
 import { buildReportOfNc1435 } from "./support/sessionFixtures.mjs"
 
@@ -158,7 +162,7 @@ test("report compares the agent's report with the diff and the findings, then ke
     exitCode: 3,
     output: "",
     errorOutput:
-      'report.json is refused:\n- "diffLines" is 300, and the leaf\'s diff counts 3 added or modified lines (pr-tree lines)\n- no findings file was accepted for simplify: register it first (pr-tree findings simplify <file>)\n- no findings file was accepted for review: register it first (pr-tree findings review <file>)\n',
+      "report.json is refused:\n- the leaf's branch has no pull request on GitHub: open the draft PR before the report\n- \"diffLines\" is 300, and the leaf's diff counts 3 added or modified lines (pr-tree lines)\n- no findings file was accepted for simplify: register it first (pr-tree findings simplify <file>)\n- no findings file was accepted for review: register it first (pr-tree findings review <file>)\n",
   })
   assert.equal(readAcceptedReport(leafFolder), null)
   assert.deepEqual(repo.runPrTree(worktree, "report", "missing.json"), {
@@ -174,10 +178,33 @@ test("report compares the agent's report with the diff and the findings, then ke
     steps: { review: { enabled: false } },
   })
   repo.write(path.join(worktree, "report.json"), report)
+  // GitHub cannot be read: the report is neither refused nor kept.
+  writeGithubAnswers(repo, { failure: "gh: HTTP 502: Bad Gateway" })
+  assert.deepEqual(repo.runPrTree(worktree, "report", "report.json"), {
+    exitCode: 2,
+    output: "",
+    errorOutput:
+      "GitHub could not be read, so the report cannot be compared with the leaf's pull request: gh: HTTP 502: Bad Gateway. Run pr-tree report report.json again.\n",
+  })
+  assert.equal(readAcceptedReport(leafFolder), null)
+
+  // The agent opened its draft: the report is accepted, and answered with the leaf in
+  // five lines the script composed itself.
+  openPullRequestOfLaunchedLeaf(repo, {
+    checks: [
+      buildCheckRun("lint", "SUCCESS"),
+      buildCheckRun("storybook", "FAILURE"),
+    ],
+  })
   assert.deepEqual(repo.runPrTree(worktree, "report", "report.json"), {
     exitCode: 0,
-    output:
-      "Report accepted for the leaf 4.2, with 2 question(s) for the developer. It was your last act: stop here.\n",
+    output: `Report accepted for the leaf 4.2. It was your last act: stop here.
+PR: https://github.com/example-org/navixis/pull/2105 (draft, into feature/NC-1520)
+Size: 3 added or modified lines (target 300, limit 400)
+Checks: waiting on the last commit; CI of the PR: failed (storybook)
+Smoke run: waiting on the last commit
+Decisions for the developer: ${report.questions.map((question) => `${question.id}: ${question.text}`).join(" · ")}
+`,
     errorOutput: "",
   })
   const accepted = readAcceptedReport(leafFolder)

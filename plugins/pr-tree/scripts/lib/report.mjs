@@ -2,9 +2,9 @@
 // The final report of a leaf's agent: its last act, and what the orchestrator and the
 // developer read instead of the agent's conversation. A model writes it, so the step it
 // proves is attested; every field a script can compute itself is cross-checked here.
-// TODO: three cross-checks are missing. `prUrl` is only checked for its form, and
-// `lockfileChanges` and `regression` not at all: they need the leaf's PR and the
-// lockfile's diff, which come with the reading of GitHub.
+// TODO: two cross-checks are missing. `lockfileChanges` is not compared with the
+// lockfile's diff, which needs the lockfile's format; `regression` is the agent's word:
+// no script compares the captures.
 import path from "node:path"
 import { keepProblems } from "./commandFailure.mjs"
 import { countFindingsByDecision, FINDINGS_STEPS } from "./findings.mjs"
@@ -122,6 +122,8 @@ const PULL_REQUEST_URL = /^https:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/pull\/\d+$/
  * @property {number} lineCount the leaf's size
  * @property {number} declaredMovedLines the lines the agent declared as only moved
  *   before the gate; 0 when it declared none
+ * @property {string | null} pullRequestUrl the pull request of the leaf's branch, as
+ *   GitHub gives it; null when the branch has none
  * @property {Partial<Record<import("./findings.mjs").FindingsStep, import("./findings.mjs").FindingsFile | null>>} acceptedFindings
  *   per findings step of the leaf, the accepted file or null; a step the repo turned
  *   off is absent
@@ -134,7 +136,14 @@ const PULL_REQUEST_URL = /^https:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/pull\/\d+$/
  */
 function listProblemsAgainstFacts(
   report,
-  { leaf, changedFiles, lineCount, declaredMovedLines, acceptedFindings },
+  {
+    leaf,
+    changedFiles,
+    lineCount,
+    declaredMovedLines,
+    pullRequestUrl,
+    acceptedFindings,
+  },
 ) {
   const changedPaths = changedFiles.map((changedFile) => changedFile.path)
   const ownedPaths = leaf.owns.map((owned) => owned.path)
@@ -146,6 +155,11 @@ function listProblemsAgainstFacts(
     ...keepProblems([
       !PULL_REQUEST_URL.test(report.prUrl) &&
         '"prUrl" must be the URL of the leaf\'s pull request',
+      pullRequestUrl === null &&
+        "the leaf's branch has no pull request on GitHub: open the draft PR before the report",
+      pullRequestUrl !== null &&
+        report.prUrl !== pullRequestUrl &&
+        `"prUrl" is ${report.prUrl}, and the pull request of the leaf's branch is ${pullRequestUrl}`,
       (report.movedLines ?? 0) !== declaredMovedLines &&
         `"movedLines" is ${report.movedLines ?? "absent"}, and ${declaredMovedLines} line(s) were declared as only moved before the gate (pr-tree lines --moved <n>)`,
       report.diffLines !== lineCount &&
