@@ -153,7 +153,7 @@ test("init writes the settings and the fixed brief a repo starts from, keeps wha
     exitCode: 2,
     output: "",
     errorOutput:
-      ".pr-tree/brief-fixed.md is refused:\n- the slot {gate} is missing\n- the slot {authorization} is missing\n- the slot {forbidden} is missing\n- the slot {whenInDoubt} is missing\n- the slot {reportFormat} is missing\n- {team} is a slot nothing fills\n",
+      ".pr-tree/brief-fixed.md is refused:\n- the slot {where} is missing\n- the slot {context} is missing\n- the slot {leaf} is missing\n- the slot {gate} is missing\n- the slot {authorization} is missing\n- the slot {forbidden} is missing\n- the slot {whenInDoubt} is missing\n- the slot {reportFormat} is missing\n- {team} is a slot nothing fills\n",
   })
 
   // A repo without a .gitignore gets one.

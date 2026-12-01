@@ -2,12 +2,7 @@
 // pr-tree settings check: lists every problem of the repo's settings, of the developer's
 // preferences and of the fixed text of the agent brief, or says what a new plan would
 // start from.
-import {
-  BRIEF_FIXED_PATH,
-  listBriefFixedProblems,
-  readBriefFixed,
-} from "../lib/briefFixed.mjs"
-import { EXIT_CODE_NOT_USABLE, failOnProblems } from "../lib/commandFailure.mjs"
+import { readBriefFixed } from "../lib/briefFixed.mjs"
 import { findMainCheckout } from "../lib/mainCheckout.mjs"
 import {
   readPreferences,
@@ -23,11 +18,7 @@ export const settingsCheckCommand = {
     const mainCheckout = findMainCheckout(currentFolder)
     const settings = readSettings(mainCheckout)
     const preferences = readPreferences(mainCheckout, homeFolder, settings)
-    failOnProblems(
-      `${BRIEF_FIXED_PATH} is refused`,
-      listBriefFixedProblems(readBriefFixed(mainCheckout)),
-      EXIT_CODE_NOT_USABLE,
-    )
+    readBriefFixed(mainCheckout)
     const packageNames = Object.keys(settings.packages)
     print(
       [

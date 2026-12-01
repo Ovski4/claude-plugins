@@ -2,6 +2,7 @@
 // The rules on the order of the work: what each leaf needs, the wave it is proposed in,
 // the open PR it may be stacked on, and what the leaves of one wave share.
 import { keepProblems } from "../commandFailure.mjs"
+import { listWaves } from "../plan.mjs"
 import { listRepeatedValues } from "../shape.mjs"
 
 // A leaf that needs code from another feature branch waits for that branch's own PR to
@@ -111,10 +112,7 @@ const listStackingProblems = ({ plan, leafById, targetOfLeaf }) =>
  * @returns {import("../planRules.mjs").PlanProblem[]}
  */
 function listWaveProblems({ plan }) {
-  const waves = [...new Set(plan.leaves.map((leaf) => leaf.wave))].sort(
-    (wave, otherWave) => wave - otherWave,
-  )
-  return waves.flatMap((wave) => {
+  return listWaves(plan).flatMap((wave) => {
     const leavesOfWave = plan.leaves.filter((leaf) => leaf.wave === wave)
     const idsOfLeavesWithAgent = leavesOfWave
       .filter((leaf) => leaf.writtenBy !== "orchestrator")

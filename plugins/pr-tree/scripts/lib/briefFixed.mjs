@@ -6,7 +6,11 @@
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { keepProblems } from "./commandFailure.mjs"
+import {
+  EXIT_CODE_NOT_USABLE,
+  failOnProblems,
+  keepProblems,
+} from "./commandFailure.mjs"
 
 export const BRIEF_FIXED_PATH = ".pr-tree/brief-fixed.md"
 const DEFAULT_BRIEF_FIXED_FILE = fileURLToPath(
@@ -15,9 +19,13 @@ const DEFAULT_BRIEF_FIXED_FILE = fileURLToPath(
 
 /**
  * The slots a fixed text must hold, whatever the repo writes around them: without one of
- * them an agent would miss a rule it may not break.
+ * them an agent would not know where to work, what its leaf is, or a rule it may not
+ * break.
  */
 export const REQUIRED_BRIEF_SLOTS = /** @type {const} */ ([
+  "where",
+  "context",
+  "leaf",
   "steps",
   "gate",
   "authorization",
@@ -25,12 +33,9 @@ export const REQUIRED_BRIEF_SLOTS = /** @type {const} */ ([
   "whenInDoubt",
   "reportFormat",
 ])
-/** The slots a repo may leave out of its fixed text. */
+/** The slots a repo may leave out of its fixed text, or write its own way. */
 const OPTIONAL_BRIEF_SLOTS = /** @type {const} */ ([
   "intro",
-  "where",
-  "context",
-  "leaf",
   "decided",
   "regressionProof",
   "design",
@@ -44,17 +49,6 @@ const SLOT_PATTERN = /(?<!\$)\{([A-Za-z]+)\}/g
 /** @returns {string} the fixed text a repo starts from */
 export const readDefaultBriefFixed = () =>
   fs.readFileSync(DEFAULT_BRIEF_FIXED_FILE, "utf8")
-
-/**
- * @param {string} mainCheckout
- * @returns {string} the repo's fixed text, or the default one when the repo has none
- */
-export function readBriefFixed(mainCheckout) {
-  const briefFixedFile = path.join(mainCheckout, BRIEF_FIXED_PATH)
-  return fs.existsSync(briefFixedFile)
-    ? fs.readFileSync(briefFixedFile, "utf8")
-    : readDefaultBriefFixed()
-}
 
 /**
  * What is wrong with a fixed text: a required slot it lacks, a slot nothing fills.
@@ -74,6 +68,25 @@ export function listBriefFixedProblems(briefFixed) {
         !knownSlots.includes(slot) && `{${slot}} is a slot nothing fills`,
     ),
   ])
+}
+
+/**
+ * The repo's fixed text, or the default one when the repo has none. A fixed text with a
+ * problem stops the command: a brief written from it would miss a rule.
+ * @param {string} mainCheckout
+ * @returns {string}
+ */
+export function readBriefFixed(mainCheckout) {
+  const briefFixedFile = path.join(mainCheckout, BRIEF_FIXED_PATH)
+  const briefFixed = fs.existsSync(briefFixedFile)
+    ? fs.readFileSync(briefFixedFile, "utf8")
+    : readDefaultBriefFixed()
+  failOnProblems(
+    `${BRIEF_FIXED_PATH} is refused`,
+    listBriefFixedProblems(briefFixed),
+    EXIT_CODE_NOT_USABLE,
+  )
+  return briefFixed
 }
 
 /**

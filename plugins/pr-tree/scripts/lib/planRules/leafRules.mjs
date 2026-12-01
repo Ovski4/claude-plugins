@@ -4,7 +4,7 @@
 // writes it.
 import { keepProblems } from "../commandFailure.mjs"
 import { listUnknownPlaceholders } from "../commandPlaceholders.mjs"
-import { listRepeatedValues } from "../shape.mjs"
+import { joinOrNone, listRepeatedValues } from "../shape.mjs"
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
@@ -31,8 +31,6 @@ export function listLeafProblems({ plan, facts }) {
   const { settings, specsSources, knownTickets } = facts
   const packageNames = Object.keys(settings.packages)
   const portNames = Object.keys(settings.agentSlots.ports)
-  const nameOrNone = (/** @type {string[]} */ names) =>
-    names.join(", ") || "none"
   return [
     ...listSharedNames(plan.leaves, "id"),
     ...listSharedNames(plan.leaves, "slug"),
@@ -73,7 +71,7 @@ export function listLeafProblems({ plan, facts }) {
           problem(
             "L2",
             leaf.package,
-            `is of the package "${leaf.package}", which the settings do not declare (packages: ${nameOrNone(packageNames)})`,
+            `is of the package "${leaf.package}", which the settings do not declare (packages: ${joinOrNone(packageNames)})`,
           ),
         !isTicketOfStory &&
           problem(
@@ -99,7 +97,7 @@ export function listLeafProblems({ plan, facts }) {
           problem(
             "L4",
             specs.file,
-            `names the specs file ${specs.file}, which is not one of the plan's sources (${nameOrNone(specsSources.map((source) => source.file))})`,
+            `names the specs file ${specs.file}, which is not one of the plan's sources (${joinOrNone(specsSources.map((source) => source.file))})`,
           ),
         ...(specs && specsSource
           ? specs.components
@@ -129,7 +127,7 @@ export function listLeafProblems({ plan, facts }) {
             problem(
               "X1",
               resource,
-              `uses "${resource}", which is not an exclusive resource of the settings (${nameOrNone(settings.exclusiveResources)})`,
+              `uses "${resource}", which is not an exclusive resource of the settings (${joinOrNone(settings.exclusiveResources)})`,
             ),
         ),
         leaf.writtenBy === "orchestrator" &&

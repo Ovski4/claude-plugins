@@ -19,6 +19,7 @@ import {
   runConfiguredCommands,
 } from "../lib/runs.mjs"
 import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
+import { joinOrNone } from "../lib/shape.mjs"
 import { listStepIdsOfLeaf } from "../lib/stepCatalog.mjs"
 
 /** @type {import("../cli.mjs").Command} */
@@ -35,7 +36,7 @@ export const runCommand = {
     const packageSettings = settings.packages[leaf.package]
     if (!packageSettings)
       throw new CommandFailure(
-        `The leaf ${leaf.id} is of the package "${leaf.package}", which the settings do not declare. Packages: ${Object.keys(settings.packages).join(", ") || "none"}.`,
+        `The leaf ${leaf.id} is of the package "${leaf.package}", which the settings do not declare. Packages: ${joinOrNone(Object.keys(settings.packages))}.`,
         EXIT_CODE_NOT_USABLE,
       )
     if (!listStepIdsOfLeaf(leaf, settings).includes(step))

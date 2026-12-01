@@ -3,6 +3,7 @@
 // writes it from the plan's sources and the repo's settings, so that the orchestrator
 // starts from what was read and not from what it remembers.
 import { PLAN_RULES } from "./planRules/ruleCatalog.mjs"
+import { joinOrNone } from "./shape.mjs"
 
 /**
  * @param {object} facts
@@ -53,7 +54,7 @@ export function buildPlanBrief({
           "- none: the settings must declare the package of each leaf before the plan renders",
         ]),
     "",
-    `Exclusive resources, that one agent at a time may use: ${settings.exclusiveResources.join(", ") || "none"}.`,
+    `Exclusive resources, that one agent at a time may use: ${joinOrNone(settings.exclusiveResources)}.`,
     "",
     "## The plan's settings",
     "",

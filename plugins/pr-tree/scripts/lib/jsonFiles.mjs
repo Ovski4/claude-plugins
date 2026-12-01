@@ -71,3 +71,20 @@ export const readAcceptedFile = (acceptedFile) =>
         acceptedAt: fs.statSync(acceptedFile).mtime.toISOString(),
       }
     : null
+
+/**
+ * @param {string} file a JSON file only the CLI writes
+ * @returns {any} what it holds; null when there is no such file
+ */
+export const readJsonFileIfThere = (file) =>
+  fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null
+
+/**
+ * Writes a JSON file the way a person reads it: indented, with a last line break.
+ * @param {string} file
+ * @param {unknown} content
+ */
+export function writeJsonFile(file, content) {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, `${JSON.stringify(content, null, 2)}\n`)
+}

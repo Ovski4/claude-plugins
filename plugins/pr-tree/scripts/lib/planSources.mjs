@@ -6,6 +6,7 @@
 import crypto from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
+import { keepProblems } from "./commandFailure.mjs"
 
 /** Where the copies are kept, from the plan folder. A leaf names its specs file this way. */
 const SPECS_SOURCES_FOLDER = "sources/specs"
@@ -59,18 +60,12 @@ export function listSpecsFilesProblems(specsFiles) {
   return specsFiles.flatMap((specsFile, fileIndex) => {
     if (!fs.existsSync(specsFile)) return [`${specsFile} does not exist`]
     const { approvedOn } = parseSpecsFile(fs.readFileSync(specsFile, "utf8"))
-    return [
-      ...(approvedOn === null
-        ? [
-            `${specsFile} is a draft: it has no line "Approved by the developer on <date>"`,
-          ]
-        : []),
-      ...(copyNames.indexOf(copyNames[fileIndex]) === fileIndex
-        ? []
-        : [
-            `${specsFile} would be copied as ${copyNames[fileIndex]}, like another specs file: give files of folders with different names`,
-          ]),
-    ]
+    return keepProblems([
+      approvedOn === null &&
+        `${specsFile} is a draft: it has no line "Approved by the developer on <date>"`,
+      copyNames.indexOf(copyNames[fileIndex]) !== fileIndex &&
+        `${specsFile} would be copied as ${copyNames[fileIndex]}, like another specs file: give files of folders with different names`,
+    ])
   })
 }
 

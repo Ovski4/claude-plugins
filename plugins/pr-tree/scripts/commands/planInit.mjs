@@ -15,6 +15,7 @@ import { findMainCheckout } from "../lib/mainCheckout.mjs"
 import {
   buildEmptyPlan,
   listStoriesWithPlan,
+  locatePlanFile,
   locatePlanFolder,
   readPlan,
   STORY_KEY,
@@ -49,12 +50,6 @@ export const planInitCommand = {
         `"${story}" cannot name a plan: a story is a ticket key or a slug, made of letters and digits joined by hyphens (NC-1499, week-view).`,
         EXIT_CODE_NOT_USABLE,
       )
-    const { tool } = preferences
-    if (tool === null)
-      throw new CommandFailure(
-        'No AI tool is chosen for the plan: set "defaultTool" in .pr-tree/settings.json, or "tool" in the preferences.',
-        EXIT_CODE_NOT_USABLE,
-      )
     const planFolder = locatePlanFolder(mainCheckout, story)
     const specsFiles = (listOptions.specs ?? []).map((specsFile) =>
       path.resolve(currentFolder, specsFile),
@@ -72,13 +67,19 @@ export const planInitCommand = {
         EXIT_CODE_NOT_USABLE,
       )
 
-    const hasPlan = fs.existsSync(path.join(planFolder, "plan.json"))
-    const isPlanKept = hasPlan && !flags.includes("reset")
+    const isPlanKept =
+      fs.existsSync(locatePlanFile(planFolder)) && !flags.includes("reset")
+    const { tool } = preferences
+    if (!isPlanKept && tool === null)
+      throw new CommandFailure(
+        'No AI tool is chosen for the plan: set "defaultTool" in .pr-tree/settings.json, or "tool" in the preferences.',
+        EXIT_CODE_NOT_USABLE,
+      )
     const plan = isPlanKept
       ? readPlan(planFolder)
       : buildEmptyPlan(
           { key: story, title: options.title ?? story },
-          { ...preferences, tool },
+          { ...preferences, tool: /** @type {string} */ (tool) },
         )
     if (!isPlanKept) writePlan(planFolder, plan)
     fs.writeFileSync(
@@ -99,7 +100,7 @@ export const planInitCommand = {
         isPlanKept
           ? `plan.json is kept as it is, with its ${plan.leaves.length} leaf or leaves (--reset empties it).`
           : "plan.json is written with no leaf.",
-        `Next: read ${path.join(planFolder, "plan-brief.md")} and the code the leaves will touch, fill ${path.join(planFolder, "plan.json")}, then run pr-tree plan render ${story}.`,
+        `Next: read ${path.join(planFolder, "plan-brief.md")} and the code the leaves will touch, fill ${locatePlanFile(planFolder)}, then run pr-tree plan render ${story}.`,
       ].join("\n"),
     )
   },

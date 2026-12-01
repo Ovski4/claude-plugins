@@ -7,6 +7,7 @@ import {
   listBriefFixedProblems,
   readDefaultBriefFixed,
 } from "../scripts/lib/briefFixed.mjs"
+import { LEAF_STEPS } from "../scripts/lib/stepCatalog.mjs"
 import { buildSettings } from "./support/leafFactsFixtures.mjs"
 import { buildLeaf, buildPlan } from "./support/planFixtures.mjs"
 
@@ -278,6 +279,15 @@ test("a brief says what the leaf is stacked on, what it copies, who writes besid
   )
 })
 
+test("every step an agent does has its instruction in a brief", () => {
+  const stepsOfAgent = LEAF_STEPS.filter((step) => step.doneBy === "agent")
+  const stepLines = buildBriefSections()
+    ["Steps, in order"].split("\n")
+    .filter((line) => /^\d+\. /.test(line))
+  // The fixtures' leaf has a screen and a smoke command: it goes through all of them.
+  assert.equal(stepLines.length, stepsOfAgent.length)
+})
+
 test("a repo's fixed text must hold the slots no brief goes without, and only slots something fills", () => {
   assert.deepEqual(listBriefFixedProblems(readDefaultBriefFixed()), [])
   assert.deepEqual(
@@ -285,6 +295,9 @@ test("a repo's fixed text must hold the slots no brief goes without, and only sl
       'Our rules.\n{steps}\n{gate}\n{authorization}\n{intro} {intro}\nA JSON example: {"a": 1}, a shell variable: ${HOME}.\n{team} {team}',
     ),
     [
+      "the slot {where} is missing",
+      "the slot {context} is missing",
+      "the slot {leaf} is missing",
       "the slot {forbidden} is missing",
       "the slot {whenInDoubt} is missing",
       "the slot {reportFormat} is missing",

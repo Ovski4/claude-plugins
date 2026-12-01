@@ -6,7 +6,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { CommandFailure, EXIT_CODE_NOT_USABLE } from "./commandFailure.mjs"
-import { readCheckedJsonFile } from "./jsonFiles.mjs"
+import { readCheckedJsonFile, writeJsonFile } from "./jsonFiles.mjs"
 import { LOCAL_FOLDER } from "./settings.mjs"
 import {
   checkJsonText,
@@ -186,6 +186,7 @@ const PLAN_SHAPE = objectOf({
 export const STORY_KEY = /^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$/
 
 const PLANS_FOLDER = `${LOCAL_FOLDER}/plans`
+const PLAN_FILE = "plan.json"
 /**
  * The stories that have a plan folder in this clone.
  * @param {string} mainCheckout
@@ -206,6 +207,12 @@ export const locatePlanFolder = (mainCheckout, story) =>
 
 /**
  * @param {string} planFolder
+ * @returns {string} the file the orchestrator writes the plan in
+ */
+export const locatePlanFile = (planFolder) => path.join(planFolder, PLAN_FILE)
+
+/**
+ * @param {string} planFolder
  * @param {string} leafId
  * @returns {string} the folder that holds the proofs of one leaf
  */
@@ -217,7 +224,7 @@ export const locateLeafFolder = (planFolder, leafId) =>
  * @returns {Plan} the plan as written, or the command stops with every problem of its shape
  */
 export function readPlan(planFolder) {
-  const planFile = path.join(planFolder, "plan.json")
+  const planFile = locatePlanFile(planFolder)
   const plan = /** @type {Plan | null} */ (
     readCheckedJsonFile(planFile, PLAN_SHAPE)
   )
@@ -235,7 +242,7 @@ export function readPlan(planFolder) {
  *   wrong shape, for what lists several plans and must not stop on one of them
  */
 export function readPlanIfUsable(planFolder) {
-  const planFile = path.join(planFolder, "plan.json")
+  const planFile = locatePlanFile(planFolder)
   if (!fs.existsSync(planFile)) return null
   const { problems, content } = checkJsonText(
     fs.readFileSync(planFile, "utf8"),
@@ -248,13 +255,17 @@ export function readPlanIfUsable(planFolder) {
  * @param {string} planFolder
  * @param {Plan} plan
  */
-export function writePlan(planFolder, plan) {
-  fs.mkdirSync(planFolder, { recursive: true })
-  fs.writeFileSync(
-    path.join(planFolder, "plan.json"),
-    `${JSON.stringify(plan, null, 2)}\n`,
+export const writePlan = (planFolder, plan) =>
+  writeJsonFile(locatePlanFile(planFolder), plan)
+
+/**
+ * @param {{ leaves: { wave: number }[] }} plan
+ * @returns {number[]} the waves the plan proposes, in order
+ */
+export const listWaves = (plan) =>
+  [...new Set(plan.leaves.map((leaf) => leaf.wave))].sort(
+    (wave, otherWave) => wave - otherWave,
   )
-}
 
 /**
  * The plan of a story before the orchestrator fills it: no leaf yet, and the settings

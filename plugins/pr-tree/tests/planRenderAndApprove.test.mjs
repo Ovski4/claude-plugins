@@ -139,7 +139,7 @@ test("plan render reads the repo's prompts, its fixed brief and the other plans,
   repo.write(".pr-tree/brief-fixed.md", "Our rules.\n{steps}\n")
   assert.match(
     runPlan("render", "NC-1499").errorOutput,
-    /^\.pr-tree\/brief-fixed\.md is refused:\n- the slot \{gate\} is missing\n/,
+    /^\.pr-tree\/brief-fixed\.md is refused:\n- the slot \{where\} is missing\n/,
   )
   writePlan(plan)
 })
@@ -209,6 +209,14 @@ test("plan approve stamps a rendered plan that holds every rule, writes plan.md 
   )
 
   runPlan("render", "NC-1499")
+  // A fixed brief that lost a slot since the render stops the approval before its stamp.
+  repo.write(".pr-tree/brief-fixed.md", "Our rules.\n{steps}\n")
+  assert.match(
+    refusalOf("--authorization", AUTHORIZATION),
+    /^2 \.pr-tree\/brief-fixed\.md is refused:\n/,
+  )
+  assert.equal(readJson("plan.json").approval, undefined)
+  fs.rmSync(path.join(repo.root, ".pr-tree/brief-fixed.md"))
   assert.deepEqual(
     runPlan("approve", "NC-1499", "--authorization", AUTHORIZATION),
     {

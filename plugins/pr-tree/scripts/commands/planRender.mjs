@@ -2,12 +2,8 @@
 // pr-tree plan render <story> [--corrected <leaf>]…: checks the story's plan against the
 // rules, lists every broken one, and writes the brief of each leaf and the index of the
 // plans. The orchestrator runs it after each change of plan.json.
-import path from "node:path"
-import {
-  BRIEF_FIXED_PATH,
-  listBriefFixedProblems,
-  readBriefFixed,
-} from "../lib/briefFixed.mjs"
+import { locateBriefsFolder, writeBriefs } from "../lib/briefFiles.mjs"
+import { readBriefFixed } from "../lib/briefFixed.mjs"
 import {
   CommandFailure,
   EXIT_CODE_NOT_USABLE,
@@ -16,17 +12,8 @@ import {
 } from "../lib/commandFailure.mjs"
 import { openStoryPlan } from "../lib/mainCheckout.mjs"
 import { writePlanIndex } from "../lib/planIndex.mjs"
-import { renderPlan, writeBriefs } from "../lib/planRender.mjs"
-
-/**
- * @param {import("../lib/planRules.mjs").PlanProblem[]} problems
- * @returns {string[]} "F1 (4.2, 4.3): the sentence"
- */
-export const describePlanProblems = (problems) =>
-  problems.map(
-    ({ rule, leafIds, text }) =>
-      `${rule}${leafIds.length ? ` (${leafIds.join(", ")})` : ""}: ${text}`,
-  )
+import { renderPlan } from "../lib/planRender.mjs"
+import { describePlanProblems } from "../lib/planRules.mjs"
 
 /** @type {import("../cli.mjs").Command} */
 export const planRenderCommand = {
@@ -38,11 +25,7 @@ export const planRenderCommand = {
       currentFolder,
       story,
     )
-    failOnProblems(
-      `${BRIEF_FIXED_PATH} is refused`,
-      listBriefFixedProblems(readBriefFixed(mainCheckout)),
-      EXIT_CODE_NOT_USABLE,
-    )
+    const briefFixed = readBriefFixed(mainCheckout)
     const correctedLeafIds = listOptions.corrected ?? []
     const unknownLeafId = correctedLeafIds.find(
       (leafId) => !plan.leaves.some((leaf) => leaf.id === leafId),
@@ -65,6 +48,7 @@ export const planRenderCommand = {
       planFolder,
       settings,
       plan,
+      briefFixed,
     })
     writePlanIndex(mainCheckout)
     const warningLines = warnings.length
@@ -84,7 +68,7 @@ export const planRenderCommand = {
     )
     print(
       [
-        `The plan of ${story} holds every rule: ${plan.leaves.length} leaf or leaves, ${briefedLeafIds.length} brief(s) written in ${path.join(planFolder, "briefs")}.`,
+        `The plan of ${story} holds every rule: ${plan.leaves.length} leaf or leaves, ${briefedLeafIds.length} brief(s) written in ${locateBriefsFolder(planFolder)}.`,
         ...warningLines,
         `Next: show the plan to the developer and apply their corrections. Once they approve it and give their authorization in their own words: pr-tree plan approve ${story} --authorization "<their words>".`,
       ].join("\n"),

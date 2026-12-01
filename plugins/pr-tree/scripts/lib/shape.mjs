@@ -178,3 +178,9 @@ export function checkJsonText(fileText, shape) {
 export const listRepeatedValues = (values) => [
   ...new Set(values.filter((value, index) => values.indexOf(value) !== index)),
 ]
+
+/**
+ * @param {string[]} values
+ * @returns {string} the values in one line, or the word that says there is none
+ */
+export const joinOrNone = (values) => values.join(", ") || "none"

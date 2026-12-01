@@ -1,21 +1,19 @@
 // @ts-check
 // Rendering a plan: checking it against the rules with what the repo and the plan folder
-// say, keeping the result for what reads it next (the page, the approval), and writing
-// the brief of each leaf, so that the developer reads them before approving.
-import fs from "node:fs"
+// say, and keeping the result for what reads it next: the page, the approval, the next
+// render. The plan as it was approved is kept here too: it is what tells what a launched
+// leaf promised.
 import path from "node:path"
 import { hashPlan } from "./approval.mjs"
-import { buildBrief } from "./brief.mjs"
-import { readBriefFixed } from "./briefFixed.mjs"
-import { readRepoAtHead } from "./gitFacts.mjs"
+import { listPathsAtHead } from "./gitFacts.mjs"
+import { readJsonFileIfThere, writeJsonFile } from "./jsonFiles.mjs"
 import { readLaunches } from "./launches.mjs"
 import { listPlanProblems, listPlanWarnings } from "./planRules.mjs"
 import { readSpecsSources } from "./planSources.mjs"
+import { listStepsWithPrompt } from "./settings.mjs"
 
 const RENDER_FILE = "render.json"
 const APPROVED_PLAN_FILE = "plan-approved.json"
-const BRIEFS_FOLDER = "briefs"
-const PROMPTS_FOLDER = ".pr-tree/prompts"
 
 /**
  * @typedef {object} PlanRender what the last render of a plan found
@@ -27,13 +25,6 @@ const PROMPTS_FOLDER = ".pr-tree/prompts"
  * @property {import("./plan.mjs").Leaf[]} leavesDecidedByDeveloper the leaves the
  *   developer corrected, as they decided them: what a model may not change afterwards
  */
-
-/**
- * @param {string} file
- * @returns {any} what the JSON file holds; null when there is no such file
- */
-const readJsonFileIfThere = (file) =>
-  fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null
 
 /**
  * @param {string} planFolder
@@ -57,43 +48,7 @@ export const readApprovedPlan = (planFolder) =>
  * @param {import("./plan.mjs").Plan} plan
  */
 export const keepApprovedPlan = (planFolder, plan) =>
-  fs.writeFileSync(
-    path.join(planFolder, APPROVED_PLAN_FILE),
-    `${JSON.stringify(plan, null, 2)}\n`,
-  )
-
-/**
- * @param {string} planFolder
- * @param {string} leafId
- * @returns {string} where the brief of a leaf is written
- */
-export const locateBrief = (planFolder, leafId) =>
-  path.join(planFolder, BRIEFS_FOLDER, `${leafId}.md`)
-
-/**
- * Writes the brief of each leaf no agent was started on. The brief of a launched leaf is
- * what its agent received: it is left as it is.
- * @param {object} facts
- * @param {string} facts.mainCheckout
- * @param {string} facts.planFolder
- * @param {import("./settings.mjs").Settings} facts.settings
- * @param {import("./plan.mjs").Plan} facts.plan
- * @returns {string[]} the ids of the leaves whose brief was written
- */
-export function writeBriefs({ mainCheckout, planFolder, settings, plan }) {
-  const launchedLeafIds = readLaunches(planFolder).map((launch) => launch.leaf)
-  const briefFixed = readBriefFixed(mainCheckout)
-  const leavesToBrief = plan.leaves.filter(
-    (leaf) => !launchedLeafIds.includes(leaf.id),
-  )
-  fs.mkdirSync(path.join(planFolder, BRIEFS_FOLDER), { recursive: true })
-  for (const leaf of leavesToBrief)
-    fs.writeFileSync(
-      locateBrief(planFolder, leaf.id),
-      buildBrief({ plan, leaf, settings, mainCheckout, briefFixed }),
-    )
-  return leavesToBrief.map((leaf) => leaf.id)
-}
+  writeJsonFile(path.join(planFolder, APPROVED_PLAN_FILE), plan)
 
 /**
  * Checks the plan and keeps what was found.
@@ -115,8 +70,7 @@ export function renderPlan({
   correctedLeafIds,
   now,
 }) {
-  const promptsFolder = path.join(mainCheckout, PROMPTS_FOLDER)
-  const pathsInRepo = readRepoAtHead(mainCheckout).paths
+  const pathsInRepo = listPathsAtHead(mainCheckout)
   const launchedLeafIds = readLaunches(planFolder).map((launch) => launch.leaf)
   const decidedBefore = (
     readPlanRender(planFolder)?.leavesDecidedByDeveloper ?? []
@@ -124,12 +78,7 @@ export function renderPlan({
   /** @type {import("./planRules.mjs").PlanFacts} */
   const planFacts = {
     settings,
-    stepsWithPrompt: fs.existsSync(promptsFolder)
-      ? fs
-          .readdirSync(promptsFolder)
-          .filter((file) => file.endsWith(".md"))
-          .map((file) => path.basename(file, ".md"))
-      : [],
+    stepsWithPrompt: listStepsWithPrompt(mainCheckout),
     specsSources: readSpecsSources(planFolder).map((source) => ({
       file: source.file,
       sections: source.components.map((component) => component.name),
@@ -165,9 +114,6 @@ export function renderPlan({
       ),
     ],
   }
-  fs.writeFileSync(
-    path.join(planFolder, RENDER_FILE),
-    `${JSON.stringify(render, null, 2)}\n`,
-  )
+  writeJsonFile(path.join(planFolder, RENDER_FILE), render)
   return render
 }

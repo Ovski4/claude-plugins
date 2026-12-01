@@ -7,6 +7,7 @@
 import path from "node:path"
 import { fillBriefSlots } from "./briefFixed.mjs"
 import { locatePlanFolder } from "./plan.mjs"
+import { PROMPTS_FOLDER } from "./settings.mjs"
 import { listStepsOfLeaf } from "./stepCatalog.mjs"
 import {
   buildLeafBranchName,
@@ -64,7 +65,7 @@ function nameStepForTool({ plan, settings }, stepId) {
   const nameInTool = settings.tools[plan.settings.tool]?.steps[stepId]
   return nameInTool
     ? `\`${nameInTool}\``
-    : `the prompt \`.pr-tree/prompts/${stepId}.md\``
+    : `the prompt \`${PROMPTS_FOLDER}/${stepId}.md\``
 }
 
 /**

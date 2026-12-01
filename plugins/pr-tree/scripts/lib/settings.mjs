@@ -29,6 +29,11 @@ import { STEP_OVERRIDES_SHAPE } from "./stepCatalog.mjs"
 export const SETTINGS_PATH = ".pr-tree/settings.json"
 /** Git-ignored: the plans, their leaves' proofs, this clone's preferences. */
 export const LOCAL_FOLDER = ".pr-tree/local"
+/**
+ * Versioned: the repo's own prompt for a step its AI tool has no command for, one file
+ * per step, "<step id>.md".
+ */
+export const PROMPTS_FOLDER = ".pr-tree/prompts"
 const CLONE_PREFERENCES_PATH = `${LOCAL_FOLDER}/preferences.json`
 const DEVELOPER_PREFERENCES_PATH = ".config/pr-tree/preferences.json"
 
@@ -384,4 +389,18 @@ export function readPreferences(mainCheckout, homeFolder, settings) {
     EXIT_CODE_NOT_USABLE,
   )
   return preferences
+}
+
+/**
+ * @param {string} mainCheckout
+ * @returns {string[]} the ids of the steps the repo gives a prompt for
+ */
+export function listStepsWithPrompt(mainCheckout) {
+  const promptsFolder = path.join(mainCheckout, PROMPTS_FOLDER)
+  return fs.existsSync(promptsFolder)
+    ? fs
+        .readdirSync(promptsFolder)
+        .filter((file) => file.endsWith(".md"))
+        .map((file) => path.basename(file, ".md"))
+    : []
 }

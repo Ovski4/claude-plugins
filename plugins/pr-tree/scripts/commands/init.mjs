@@ -6,10 +6,11 @@ import fs from "node:fs"
 import path from "node:path"
 import { BRIEF_FIXED_PATH, readDefaultBriefFixed } from "../lib/briefFixed.mjs"
 import { findMainCheckout } from "../lib/mainCheckout.mjs"
-import { LOCAL_FOLDER, SETTINGS_PATH } from "../lib/settings.mjs"
-
-/** Where a repo keeps its own prompt for a step its AI tool has no command for. */
-const PROMPTS_FOLDER = ".pr-tree/prompts"
+import {
+  LOCAL_FOLDER,
+  PROMPTS_FOLDER,
+  SETTINGS_PATH,
+} from "../lib/settings.mjs"
 
 /**
  * The settings a repo starts from: no package yet, and Claude Code as the tool, a cheaper

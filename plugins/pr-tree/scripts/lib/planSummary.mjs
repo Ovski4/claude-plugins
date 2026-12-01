@@ -1,6 +1,8 @@
 // @ts-check
 // plan.md: the approved plan as a text, written when the developer approves it. It is
 // what a person or a later step reads to know what was agreed, without the JSON.
+import { listWaves } from "./plan.mjs"
+import { joinOrNone } from "./shape.mjs"
 import { findTargetBranches } from "./targetBranches.mjs"
 
 /** @type {Record<import("./targetBranches.mjs").TargetReason, string>} */
@@ -10,9 +12,6 @@ const WHY_THIS_TARGET = {
   "story-branch": "the branch of the story: every sub-task has a single leaf",
   main: "the main branch, for the leaves that would be alone on a feature branch",
 }
-
-/** @param {string[]} values */
-const listOrNone = (values) => values.join(", ") || "none"
 
 /**
  * @param {import("./plan.mjs").Leaf} leaf
@@ -31,10 +30,10 @@ const describeLeaf = (leaf) => [
   `| Lane | ${leaf.lane} |`,
   `| Written by | ${leaf.writtenBy ?? "agent"} |`,
   `| Wave | ${leaf.wave} |`,
-  `| Needs | ${listOrNone(leaf.needs)} |`,
+  `| Needs | ${joinOrNone(leaf.needs)} |`,
   `| Stacked on | ${leaf.stackedOn ?? "nothing"} |`,
   `| Estimate | ${leaf.estimateLines} lines |`,
-  `| Exclusive resources | ${listOrNone(leaf.uses)} |`,
+  `| Exclusive resources | ${joinOrNone(leaf.uses)} |`,
   `| Smoke command | ${leaf.smokeRun ? `\`${leaf.smokeRun}\`` : "none"} |`,
   `| No-regression proof | ${leaf.regressionProof ? "before / after captures with their pixel diff" : "not asked"} |`,
   `| Decided by | ${leaf.decidedBy ?? "the plan"} |`,
@@ -44,7 +43,7 @@ const describeLeaf = (leaf) => [
   "Files it owns:",
   ...leaf.owns.map((owned) => `- \`${owned.path}\` (${owned.change})`),
   "",
-  `Tests expected: ${listOrNone(leaf.tests)}`,
+  `Tests expected: ${joinOrNone(leaf.tests)}`,
   "",
   `Context: ${leaf.context}`,
   ...(leaf.decided.length
@@ -67,7 +66,7 @@ const describeLeaf = (leaf) => [
   ...(leaf.sourceToCopy
     ? [
         "",
-        `Source to copy: \`${leaf.sourceToCopy.ref}\`; left out: ${listOrNone(leaf.sourceToCopy.leaveOut)}`,
+        `Source to copy: \`${leaf.sourceToCopy.ref}\`; left out: ${joinOrNone(leaf.sourceToCopy.leaveOut)}`,
         ...leaf.sourceToCopy.knownDefects.map(
           ({ defect, fix }) => `- known defect: ${defect} → ${fix}`,
         ),
@@ -85,13 +84,10 @@ const describeLeaf = (leaf) => [
 export function buildPlanSummary(plan, settings) {
   const { approval } = plan
   const { fingerprint } = approval
-  const waves = [...new Set(plan.leaves.map((leaf) => leaf.wave))].sort(
-    (wave, otherWave) => wave - otherWave,
-  )
   return [
     `# Plan — ${plan.story.key}: ${plan.story.title}`,
     "",
-    `Approved by the developer on ${approval.at}, in the ${approval.via}. Built on commit ${fingerprint.gitCommit}; specs: ${listOrNone(fingerprint.specs.map((specs) => specs.file))}.`,
+    `Approved by the developer on ${approval.at}, in the ${approval.via}. Built on commit ${fingerprint.gitCommit}; specs: ${joinOrNone(fingerprint.specs.map((specs) => specs.file))}.`,
     "",
     `Authorization, in the developer's own words: « ${approval.authorization} »`,
     "",
@@ -131,7 +127,7 @@ export function buildPlanSummary(plan, settings) {
     ]),
     "## Waves, as proposed",
     "",
-    ...waves.map(
+    ...listWaves(plan).map(
       (wave) =>
         `- wave ${wave}: ${plan.leaves
           .filter((leaf) => leaf.wave === wave)

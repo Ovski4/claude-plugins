@@ -18,6 +18,7 @@ import {
   readPlan,
 } from "./plan.mjs"
 import { readSettings } from "./settings.mjs"
+import { joinOrNone } from "./shape.mjs"
 
 /**
  * @param {string} currentFolder the folder the command is run from
@@ -123,7 +124,7 @@ export function openStoryPlan(currentFolder, story) {
   // The story names a folder: only one that exists is taken.
   if (!stories.includes(story))
     throw new CommandFailure(
-      `No plan for the story "${story}". Stories with a plan: ${stories.join(", ") || "none"}.`,
+      `No plan for the story "${story}". Stories with a plan: ${joinOrNone(stories)}.`,
       EXIT_CODE_NOT_USABLE,
     )
   const planFolder = locatePlanFolder(mainCheckout, story)

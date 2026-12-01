@@ -113,3 +113,13 @@ export function listPlanProblems(plan, facts) {
  */
 export const listPlanWarnings = (plan, facts) =>
   listWarnings(buildPlanContext(plan, facts))
+
+/**
+ * @param {PlanProblem[]} problems
+ * @returns {string[]} one line per problem: "F1 (4.2, 4.3): the sentence"
+ */
+export const describePlanProblems = (problems) =>
+  problems.map(
+    ({ rule, leafIds, text }) =>
+      `${rule}${leafIds.length ? ` (${leafIds.join(", ")})` : ""}: ${text}`,
+  )

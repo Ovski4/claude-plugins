@@ -2,7 +2,8 @@
 // The rules on what describes the story as a whole: the plan's own settings, the AI tool
 // that runs it, and the questions left to the developer.
 import { keepProblems } from "../commandFailure.mjs"
-import { listPlanSizeProblems } from "../settings.mjs"
+import { listPlanSizeProblems, PROMPTS_FOLDER } from "../settings.mjs"
+import { joinOrNone } from "../shape.mjs"
 import { listStepsOfLeaf } from "../stepCatalog.mjs"
 
 /**
@@ -44,7 +45,7 @@ export function listSettingsProblems({ plan, facts }) {
       problem(
         "T1",
         tool,
-        `the plan's tool "${tool}" is not a key of "tools" in the settings (${Object.keys(settings.tools).join(", ") || "none"})`,
+        `the plan's tool "${tool}" is not a key of "tools" in the settings (${joinOrNone(Object.keys(settings.tools))})`,
       ),
     ...(toolSettings
       ? idsOfStepsNamedByTool
@@ -57,7 +58,7 @@ export function listSettingsProblems({ plan, facts }) {
             problem(
               "T1",
               stepId,
-              `nobody knows how to do the step "${stepId}" with the tool ${tool}: name it in "tools.${tool}.steps" of the settings, or write .pr-tree/prompts/${stepId}.md`,
+              `nobody knows how to do the step "${stepId}" with the tool ${tool}: name it in "tools.${tool}.steps" of the settings, or write ${PROMPTS_FOLDER}/${stepId}.md`,
             ),
           )
       : []),

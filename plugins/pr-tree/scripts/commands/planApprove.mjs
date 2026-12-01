@@ -7,24 +7,22 @@
 import fs from "node:fs"
 import path from "node:path"
 import { buildApproval, hashPlan } from "../lib/approval.mjs"
+import { writeBriefs } from "../lib/briefFiles.mjs"
+import { readBriefFixed } from "../lib/briefFixed.mjs"
 import {
   CommandFailure,
   EXIT_CODE_NOT_USABLE,
   EXIT_CODE_RULE_BROKEN,
   failOnProblems,
 } from "../lib/commandFailure.mjs"
-import { readRepoAtHead } from "../lib/gitFacts.mjs"
+import { readHeadCommit } from "../lib/gitFacts.mjs"
 import { openStoryPlan } from "../lib/mainCheckout.mjs"
 import { writePlan } from "../lib/plan.mjs"
 import { writePlanIndex } from "../lib/planIndex.mjs"
-import {
-  keepApprovedPlan,
-  readPlanRender,
-  writeBriefs,
-} from "../lib/planRender.mjs"
+import { keepApprovedPlan, readPlanRender } from "../lib/planRender.mjs"
+import { describePlanProblems } from "../lib/planRules.mjs"
 import { readSpecsSources } from "../lib/planSources.mjs"
 import { buildPlanSummary } from "../lib/planSummary.mjs"
-import { describePlanProblems } from "./planRender.mjs"
 
 const ISO_DAY_LENGTH = "2026-11-26".length
 
@@ -45,6 +43,8 @@ export const planApproveCommand = {
         `The developer's authorization is missing: give their own words with --authorization. Usage: ${planApproveCommand.usage}`,
         EXIT_CODE_NOT_USABLE,
       )
+    // A fixed text that lost a slot is refused before anything is stamped.
+    const briefFixed = readBriefFixed(mainCheckout)
     const render = readPlanRender(planFolder)
     if (render?.planHash !== hashPlan(plan))
       throw new CommandFailure(
@@ -56,7 +56,7 @@ export const planApproveCommand = {
       describePlanProblems(render.problems),
       EXIT_CODE_RULE_BROKEN,
     )
-    const { commit } = readRepoAtHead(mainCheckout)
+    const commit = readHeadCommit(mainCheckout)
     if (commit === null)
       throw new CommandFailure(
         "The repo has no commit yet: a plan is approved for the code of a commit.",
@@ -80,7 +80,13 @@ export const planApproveCommand = {
       buildPlanSummary(approvedPlan, settings),
     )
     // The briefs quote the authorization: they are written again with it.
-    writeBriefs({ mainCheckout, planFolder, settings, plan: approvedPlan })
+    writeBriefs({
+      mainCheckout,
+      planFolder,
+      settings,
+      plan: approvedPlan,
+      briefFixed,
+    })
     writePlanIndex(mainCheckout)
     print(
       [
