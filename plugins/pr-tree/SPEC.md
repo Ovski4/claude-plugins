@@ -2016,6 +2016,8 @@ Decision added to § 19:
 | Q9 | Change 4 of § 26.2: how is a leaf written by the orchestrator proven, when it has no worktree of its own, no branch and no PR, and is left uncommitted? (a) its own hand-over `uncommitted`, with only the steps that make sense without a PR; (b) it still gets a branch and a PR, only the agent is skipped; (c) it is not a leaf: the plan merges it into a neighbouring leaf. | change 4 |
 | Q10 | Change 4 of § 26.2: the threshold (about 80 lines) is an estimate in the plan, so a plan setting or a preference? And what if the real size passes it? | change 4 |
 
+Answered by the developer on 2026-11-27, except Q4: see § 26.3.
+
 ### 25.3 Known limits found while building M1
 
 Added to § 20.2:
@@ -2070,3 +2072,47 @@ Source: the retrospective of the story NC-1394 (4 leaves, 4 agents, about 120,00
 - How to build it is open: Q9 and Q10.
 
 Where each change lands in § 18: change 1 in the report already built (M1 code) and in the brief (M5); change 2 in the brief and the Claude Code adapter (M5); change 3 in the queues (M4) and the page (M3, M4); change 4 in the plan (M2) and the loop (M4), once Q9 is answered.
+
+### 26.3 2026-11-27 — Answers to the open questions of § 25.2
+
+The developer answered Q1 to Q3 and Q5 to Q10. Q4 stays open: the developer will write a new `specs.md`, for work still to do, to serve as the fixture of `plan init --specs`.
+
+| # | Answer | What it changes |
+| --- | --- | --- |
+| Q1 | § 25 is kept as the record of M1's departures; the sections it amends are not rewritten. | Nothing: § 25 wins over the sections it names, as it says. |
+| Q2 | `pr-tree` is added to `.claude-plugin/marketplace.json` when M5 is delivered. | § 18, M5: one more thing to deliver. |
+| Q3 | M2's acceptance uses the NC-1499 breakdown taken from the orchestrator session of 2026-11-26, anonymized. | § 18, M2. |
+| Q5 | M2 does not read Jira: it starts from a `specs.md` and the plan as entered. Jira's first real call comes with `jira sync`, in M4. | § 18: M2 no longer needs Jira; § 9.3's `--jira` is built in M4. |
+| Q6 | The gate names the untracked files that are not ignored, and never refuses on them. | Nothing: as built (§ 25.1). |
+| Q7 | The smoke run is a step proven by a command, like `checks`: a leaf of the plan may give its smoke command (`smokeRun`), and `pr-tree run smoke` runs it from the worktree's root and records it (observed). The report's summary (§ 26.2, change 1) takes its result from there. | § 9.2: `Leaf.smokeRun?: string`. § 8.1: a step `smoke` after `checks`, for the leaves whose plan gives a command; it must pass on the branch's last commit, as `checks`. § 8.9: the gate waits for it. § 15: `run smoke`. |
+| Q8 | A `review` item of the developer's queue is tagged quick when other leaves wait for the leaf's merge and its diff is under 100 lines; the number is a preference of the developer (`quickReviewUnder`, default 100), like the line target. | § 13.3, § 16.4 (the tag on the card), § 6.2 and § 6.3. |
+| Q9 | A small leaf written by the orchestrator keeps its worktree, its branch, its draft PR and every step: only the agent is not launched. The orchestrator records the steps with the same commands and passes the same gate. The economy is the agent's own cost. | § 9.2: `Leaf.writtenBy: "agent" \| "orchestrator"`, default `agent`. § 11.2: `pr-tree launch` records the launch with no agent to start. § 3 and § 14.1: the orchestrator may write a leaf no agent owns. § 26.2 change 4's contradictions with § 1.1, § 5.3, § 8, § 8.9 and § 13.2 no longer arise: the hand-over stays `draft-pr`. The "left uncommitted" of the retrospective is dropped. |
+| Q10 | The size under which a leaf goes to the orchestrator is a preference of the developer (`orchestratorLeafUnder`, default 80 estimated lines), copied into the plan's settings and frozen at approval. A leaf that passes it in reality stays with the orchestrator, and the drift is shown (§ 13.5, a new kind `over-orchestrator-size`). | § 6.2, § 6.3, § 9.5 (a rule: `writtenBy: "orchestrator"` only under that size), § 13.5. |
+
+Decisions added to § 19:
+
+| # | Decision |
+| --- | --- |
+| D49 | M1's departures stay recorded in § 25; the sections they amend are not rewritten. |
+| D50 | The smoke run of a leaf is a command the plan gives and the CLI runs: an observed step. |
+| D51 | A quick review is a review of a leaf others wait for, under a size the developer sets. |
+| D52 | A leaf the orchestrator writes goes through the same branch, steps, gate and draft PR as an agent's. |
+| D53 | M2 starts without Jira; Jira is read and moved from M4. |
+
+### 26.4 2026-11-27 — A cheaper model writes, a stronger one reviews
+
+Decided by the developer. Until now the orchestrator and every agent ran on Opus (§ 14.3). The code and `simplify` are most of a leaf's work, on a small diff with a precise brief: Sonnet is enough there, and costs less. The review is where a stronger model finds the bugs a weaker one lets through. A weaker agent cannot skip a step unseen, since the gate checks them (§ 8.9).
+
+- **One agent per leaf still does everything**, on the model `agent` (Sonnet by default for Claude Code). At the `review` step it starts its reviewers on the model `review` (Opus by default), then sorts their findings, commits each kept one and writes the report itself.
+- **Settings**: `tools.<tool>.models` gains `review`, the model of the reviewers an agent starts at the `review` step. Absent, the reviewers run on the agent's model. Claude Code defaults: `{ "orchestrator": "opus", "agent": "sonnet", "review": "opus" }`. The reviewer of the plan (§ 9.9) keeps the `agent` model unless a later edit says otherwise.
+- **Brief**: the step `review` of the brief names the model to give the reviewers (for Claude Code, `model: opus` on each reviewer the agent starts, including those `/code-review` starts).
+- **Level of proof**: no script can see which model reviewed. The findings file may say it (`reviewModel`, attested); the checklist shows it as the agent's statement, never as observed (P10).
+- **To check on a real leaf before relying on it**: that the reviewers `/code-review` starts from a Sonnet agent run on Opus when the brief asks, and do not take the model of the agent that starts them. If they do not, the fallback is a reviewer agent on Opus, started by the agent itself, that runs `/code-review` and returns the findings.
+
+What it changes: § 6.1 (the default `models`), § 7.4 and § 14.3 (the adapter says which model reviews), § 10 and Appendix A (the brief's `review` step), § 8.4 (`FindingsFile.reviewModel?: string`).
+
+Decision added to § 19:
+
+| # | Decision |
+| --- | --- |
+| D54 | The agent of a leaf may run on a cheaper model than its reviewers: `tools.<tool>.models.review` names the reviewers' model. Which model reviewed is attested, never observed. |
