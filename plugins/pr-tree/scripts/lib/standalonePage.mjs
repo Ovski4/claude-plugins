@@ -18,9 +18,17 @@ const readPageFile = (file) =>
 const PAGE_SCRIPTS = [
   "pageTexts.mjs",
   "scripts/browserMemory.mjs",
+  "scripts/dom.mjs",
   "scripts/corrections.mjs",
   "scripts/compose.mjs",
   "scripts/header.mjs",
+  "scripts/dialogs.mjs",
+  "scripts/choices.mjs",
+  "scripts/breakdown.mjs",
+  "scripts/leafPanel.mjs",
+  "scripts/planFacts.mjs",
+  "scripts/bar.mjs",
+  "scripts/planView.mjs",
   "scripts/main.mjs",
 ]
 

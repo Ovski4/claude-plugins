@@ -18,3 +18,53 @@ test("the snapshot of a draft opens without a server and without a script error,
   assert.equal(await page.locator("#approval").textContent(), "Brouillon")
   assert.deepEqual(scriptErrors, [])
 })
+
+test("a developer reads a leaf, asks for a change and gets the text to paste; the plan corrected and rendered again shows the page without it", async (testContext) => {
+  const { page, scriptErrors, plan, writePlan, runPlan, takeSnapshot } =
+    await openSnapshotInBrowser(testContext)
+  assert.deepEqual(
+    await page.locator("#breakdown tr[data-leaf] .leaf-pick").allTextContents(),
+    ["4.1 · Planning types", "4.2 · Compact day timeline"],
+  )
+  await page.locator('tr[data-leaf="4.2"] .leaf-pick').click()
+  await page.locator("#brief-read").click()
+  assert.match(
+    (await page.locator("#brief-text").textContent()) ?? "",
+    /^You write ONE leaf of the story NC-1499 /,
+  )
+  await page.keyboard.press("Escape")
+  await page
+    .locator('textarea[data-correction="leaf:4.2"]')
+    .fill("Estimate it at 150 lines.")
+  await page.locator("#feedback-copy").click()
+  assert.match(
+    await page.locator("#feedback-text").inputValue(),
+    /^Corrections to the plan of NC-1499 \(plan [0-9a-f]{8}\):\n- leaf 4\.2: Estimate it at 150 lines\.\n/,
+  )
+
+  // The orchestrator applies the correction and renders: the page of the new version
+  // starts without the correction, and offers the approval.
+  writePlan({
+    ...plan,
+    developerDecisions: ["Estimate it at 150 lines."],
+    leaves: [
+      plan.leaves[0],
+      { ...plan.leaves[1], estimateLines: 150, decidedBy: "developer" },
+    ],
+  })
+  assert.equal(runPlan("render", "NC-1499", "--corrected", "4.2").exitCode, 0)
+  await takeSnapshot()
+  assert.equal(await page.locator("#feedback-lines li").count(), 0)
+  assert.equal(
+    await page.locator('tr[data-leaf="4.2"] td').nth(3).textContent(),
+    "150",
+  )
+  await page.locator("#approve-button").click()
+  await page.locator("#approval-agreed").check()
+  await page.locator("#approval-confirm").click()
+  assert.match(
+    await page.locator("#feedback-text").inputValue(),
+    /^I approve the plan of NC-1499 \(plan [0-9a-f]{8}\)\.\nMy authorization, in my own words: « For this plan only, /,
+  )
+  assert.deepEqual(scriptErrors, [])
+})

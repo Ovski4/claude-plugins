@@ -3,12 +3,9 @@
 // each part. It is the last script pasted into the page.
 import { buildTranslate, PAGE_LANGUAGES } from "../pageTexts.mjs"
 import { readKept } from "./browserMemory.mjs"
-import {
-  getElement,
-  LANGUAGE_STORAGE_KEY,
-  showHeader,
-  writeNamedTexts,
-} from "./header.mjs"
+import { getElement, writeNamedTexts } from "./dom.mjs"
+import { LANGUAGE_STORAGE_KEY, showHeader } from "./header.mjs"
+import { showPlanView } from "./planView.mjs"
 
 /**
  * The language the page is read in: the one the developer picked in the settings, else
@@ -34,4 +31,5 @@ export function startPage() {
   const translate = buildTranslate(language)
   writeNamedTexts(translate)
   showHeader(pageData, language, translate)
+  showPlanView(pageData, translate)
 }

@@ -22,6 +22,8 @@ import { findTargetBranches } from "./targetBranches.mjs"
  * @property {{ gitCommit: string | null, specs: { file: string, approvedOn: string }[], tool: string }} fingerprint
  *   what the plan is built on; `gitCommit` is null until the plan is approved
  * @property {import("./plan.mjs").PlanSettings} settings
+ * @property {string[]} toolNames the AI tools of the repo's settings: what the plan's
+ *   tool can be
  * @property {import("./targetBranches.mjs").TargetBranch[]} targetBranches the groups of
  *   the breakdown
  * @property {PageLeaf[]} leaves
@@ -67,6 +69,7 @@ export function buildPlanPageData({
       tool: plan.settings.tool,
     },
     settings: plan.settings,
+    toolNames: Object.keys(settings.tools),
     targetBranches: findTargetBranches(plan, settings),
     leaves: plan.leaves.map((leaf) => ({
       ...leaf,

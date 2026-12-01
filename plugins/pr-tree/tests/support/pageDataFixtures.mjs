@@ -18,7 +18,9 @@ export const buildPageData = ({
 } = {}) =>
   buildPlanPageData({
     plan,
-    settings: buildSettings(),
+    settings: buildSettings({
+      tools: { "claude-code": { steps: {} }, codex: { steps: {} } },
+    }),
     render: {
       at: "2026-11-26T10:00:00.000Z",
       planHash: "0f3a",

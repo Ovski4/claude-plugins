@@ -15,6 +15,20 @@ export function readKept(storageKey) {
 }
 
 /**
+ * A list the page keeps: what the developer ticked, their corrections.
+ * @param {string} storageKey
+ * @returns {any[]} none when nothing is kept, or when what is kept is not a list
+ */
+export function readKeptList(storageKey) {
+  try {
+    const kept = JSON.parse(readKept(storageKey) ?? "[]")
+    return Array.isArray(kept) ? kept : []
+  } catch {
+    return []
+  }
+}
+
+/**
  * @param {string} storageKey
  * @param {string} value
  */

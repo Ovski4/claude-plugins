@@ -3,34 +3,10 @@
 // the settings panel with the language.
 import { PAGE_LANGUAGES } from "../pageTexts.mjs"
 import { keep } from "./browserMemory.mjs"
+import { getElement } from "./dom.mjs"
 
 /** The name the browser keeps the developer's language under, for every pr-tree page. */
 export const LANGUAGE_STORAGE_KEY = "pr-tree.language"
-
-/**
- * @param {string} id
- * @returns {HTMLElement} the element of the page with that id
- */
-export const getElement = (id) =>
-  /** @type {HTMLElement} */ (document.getElementById(id))
-
-/**
- * Writes the texts page.html names in `data-text` and `data-text-aria-label`.
- * @param {import("../pageTexts.mjs").Translate} translate
- */
-export function writeNamedTexts(translate) {
-  for (const element of document.querySelectorAll("[data-text]"))
-    element.textContent = translate(
-      /** @type {string} */ (element.getAttribute("data-text")),
-    )
-  for (const element of document.querySelectorAll("[data-text-aria-label]"))
-    element.setAttribute(
-      "aria-label",
-      translate(
-        /** @type {string} */ (element.getAttribute("data-text-aria-label")),
-      ),
-    )
-}
 
 /**
  * @param {import("../../lib/planPageData.mjs").PlanPageData} pageData

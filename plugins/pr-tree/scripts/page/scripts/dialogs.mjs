@@ -1,0 +1,65 @@
+// @ts-check
+// The two dialogs of the page, over a veil: the whole brief of a leaf, and the approval
+// of the plan with the authorization the developer agrees to.
+import { getElement } from "./dom.mjs"
+
+const DIALOG_IDS = ["brief-dialog", "approval-dialog"]
+
+/** @returns {boolean} whether a dialog is shown */
+export const isDialogOpen = () => !getElement("dialog-veil").hidden
+
+export function closeDialogs() {
+  getElement("dialog-veil").hidden = true
+  for (const dialogId of DIALOG_IDS) getElement(dialogId).hidden = true
+}
+
+/**
+ * @param {string} dialogId
+ * @param {string} idOfElementToFocus where the keyboard goes when the dialog opens
+ */
+function openDialog(dialogId, idOfElementToFocus) {
+  closeDialogs()
+  getElement("dialog-veil").hidden = false
+  getElement(dialogId).hidden = false
+  getElement(idOfElementToFocus).focus()
+}
+
+/**
+ * @param {string} title
+ * @param {string} briefText
+ */
+export function openBriefDialog(title, briefText) {
+  getElement("brief-title").textContent = title
+  getElement("brief-text").textContent = briefText
+  openDialog("brief-dialog", "brief-text")
+}
+
+export function openApprovalDialog() {
+  const agreed = /** @type {HTMLInputElement} */ (getElement("approval-agreed"))
+  agreed.checked = false
+  getElement("approval-confirm").toggleAttribute("disabled", true)
+  openDialog("approval-dialog", "approval-agreed")
+}
+
+/**
+ * Wires the dialogs, once.
+ * @param {() => void} onApprovalConfirmed called when the developer ticked the
+ *   authorization and asks for their approval text
+ */
+export function wireDialogs(onApprovalConfirmed) {
+  const agreed = /** @type {HTMLInputElement} */ (getElement("approval-agreed"))
+  agreed.addEventListener("change", () =>
+    getElement("approval-confirm").toggleAttribute("disabled", !agreed.checked),
+  )
+  getElement("approval-confirm").addEventListener("click", () => {
+    closeDialogs()
+    onApprovalConfirmed()
+  })
+  getElement("approval-cancel").addEventListener("click", closeDialogs)
+  getElement("brief-close").addEventListener("click", closeDialogs)
+  // A click on the veil, outside the dialog, closes it.
+  const veil = getElement("dialog-veil")
+  veil.addEventListener("click", (event) => {
+    if (event.target === veil) closeDialogs()
+  })
+}
