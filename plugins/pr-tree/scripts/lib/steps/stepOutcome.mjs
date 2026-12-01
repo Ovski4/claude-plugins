@@ -8,9 +8,9 @@
  */
 /**
  * @typedef {object} StepOutcome
- * @property {"done" | "failed" | "running" | "waiting" | null} state null when the
- *   step's own rule does not decide: the step is then running or waiting by the rule
- *   common to all steps (computeState.mjs)
+ * @property {"done" | "failed" | "running" | "waiting" | "yours" | "cancelled" | null} state
+ *   null when the step's own rule does not decide: the step is then running or waiting
+ *   by the rule common to all steps (computeState.mjs)
  * @property {string | null} at when the step reached its state, ISO 8601 in UTC; null
  *   when nothing dates it
  * @property {StepFacts} facts
@@ -23,6 +23,10 @@
  * @property {import("../countLeafLines.mjs").LeafSize | null} size the leaf's size; null
  *   before the leaf has a branch
  * @property {boolean} isLaunchLive whether an agent is at work on the leaf
+ * @property {import("../leafPlace.mjs").LeafPlace} place where the leaf stands among
+ *   the leaves of its plan
+ * @property {boolean} isSelfReviewRequired whether the repo asks the author of a pull
+ *   request to review it
  * @property {string[]} stepIds the steps the leaf has, in checklist order
  * @property {Record<string, StepOutcome["state"]>} stateOfEarlierSteps per step id, what
  *   the rules of the steps before this one in the checklist decided

@@ -10,6 +10,7 @@ import {
   buildSettings,
   computeLeafOfNc1435,
   FACTS_OF_LEAF_NEVER_LAUNCHED,
+  GITHUB_JUST_READ,
   NC_1435_CHECKS_RUN,
   NC_1435_LEAF,
   NC_1435_SETUP_RUN,
@@ -40,6 +41,7 @@ test("a plan is printed leaf by leaf, each step with its state, its proof and wh
       3: buildFactsOfNc1435(),
       4.2: FACTS_OF_LEAF_NEVER_LAUNCHED,
     },
+    githubHealth: GITHUB_JUST_READ,
     now: "2026-11-27T09:00:00.000Z",
   })
   assert.equal(
@@ -78,7 +80,7 @@ Leaf 4.2: Compact day timeline (ui, NC-1520, lane Week view); about 220 lines ex
   [ ] 13. Reviewed by you (developer-review): waiting, observed by github
   [ ] 14. Merged (merged): waiting, observed by github
 
-[x] done  [>] running  [ ] waiting  [!] failed   -  not applicable. An attested step rests on a file a model wrote; an observed one on what a script saw.`,
+[x] done  [>] running  [ ] waiting  [@] yours  [~] cancelled, to run again  [!] failed   -  not applicable. An attested step rests on a file a model wrote; an observed one on what a script saw.`,
   )
   assert.match(
     describeState(

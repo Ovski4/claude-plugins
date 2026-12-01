@@ -4,10 +4,26 @@
 import path from "node:path"
 import { locateLeafFolder, locatePlanFolder } from "../../scripts/lib/plan.mjs"
 import { buildPlan } from "./planFixtures.mjs"
+import { buildPullRequestNode, writeGithubAnswers } from "./githubFixtures.mjs"
 import { createTemporaryRepo } from "./temporaryRepo.mjs"
 
 export const LEAF_BRANCH = "NC-1520-day-timeline"
 export const LEAF_BASE = "feature/NC-1520"
+
+/**
+ * The agent of the leaf 4.2 opened its draft pull request: GitHub has it from now on.
+ * @param {import("./temporaryRepo.mjs").TemporaryRepo} repo
+ * @param {Parameters<typeof buildPullRequestNode>[0]} [changes] what differs from a
+ *   draft into the leaf's target branch, reviewed by its author, its checks green
+ */
+export const openPullRequestOfLaunchedLeaf = (repo, changes = {}) =>
+  writeGithubAnswers(repo, {
+    pullRequests: {
+      [LEAF_BRANCH]: [
+        buildPullRequestNode({ number: 2105, base: LEAF_BASE, ...changes }),
+      ],
+    },
+  })
 
 /**
  * @param {import("node:test").TestContext} testContext

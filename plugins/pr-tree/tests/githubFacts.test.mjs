@@ -40,7 +40,7 @@ test("the query asks each branch under its own name, and takes the branches as v
 test("a draft an agent opened gives its number, its base, its self-reviews and its checks", () => {
   assert.deepEqual(readFactsOf(buildPullRequestNode()), {
     number: 2077,
-    url: "https://github.com/example-org/shop/pull/2077",
+    url: "https://github.com/example-org/navixis/pull/2077",
     base: "feature/NC-1520",
     headCommit: "10e7f9c91a7209a0f723fccf607189070c7a786a",
     state: "open",
@@ -126,15 +126,15 @@ test("reviews, threads and images are counted; a thread says whether the author 
       resolvedThreadCount: 1,
       openThreads: [
         {
-          url: "https://github.com/example-org/shop/pull/2077#discussion_r2",
+          url: "https://github.com/example-org/navixis/pull/2077#discussion_r2",
           isByAuthor: true,
         },
         {
-          url: "https://github.com/example-org/shop/pull/2077#discussion_r3",
+          url: "https://github.com/example-org/navixis/pull/2077#discussion_r3",
           isByAuthor: false,
         },
         {
-          url: "https://github.com/example-org/shop/pull/2077#discussion_r4",
+          url: "https://github.com/example-org/navixis/pull/2077#discussion_r4",
           isByAuthor: false,
         },
       ],

@@ -2,8 +2,7 @@
 // pr-tree status <story> [--json]: prints each leaf of the story's plan with its
 // checklist; --json prints the computed state itself.
 import { computeState } from "../lib/computeState.mjs"
-import { readLaunches } from "../lib/launches.mjs"
-import { readLeafFacts } from "../lib/leafFacts.mjs"
+import { readFactsOfPlan } from "../lib/factsOfPlan.mjs"
 import { openStoryPlan } from "../lib/mainCheckout.mjs"
 import { describeState } from "../lib/statusText.mjs"
 import { listEnglishStepLabels } from "../lib/stepCatalog.mjs"
@@ -18,17 +17,12 @@ export const statusCommand = {
       currentFolder,
       story,
     )
-    const launches = readLaunches(planFolder)
+    const now = new Date().toISOString()
     const state = computeState({
       plan,
       settings,
-      factsOfLeaves: Object.fromEntries(
-        plan.leaves.map((leaf) => [
-          leaf.id,
-          readLeafFacts(mainCheckout, planFolder, leaf.id, launches),
-        ]),
-      ),
-      now: new Date().toISOString(),
+      ...readFactsOfPlan({ mainCheckout, planFolder, plan, settings, now }),
+      now,
     })
     print(
       flags.includes("json")

@@ -13,6 +13,7 @@ import {
   listUntrackedFiles,
 } from "../lib/gitFacts.mjs"
 import { readLeafFolderFacts } from "../lib/leafFacts.mjs"
+import { findLeafPlace } from "../lib/leafPlace.mjs"
 import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
 import { listEnglishStepLabels } from "../lib/stepCatalog.mjs"
 
@@ -23,11 +24,19 @@ export const gateCommand = {
   run(_, { currentFolder, print }) {
     const { settings, plan, leaf, planFolder, launchesOfPlan, worktree, git } =
       openCurrentLeaf(currentFolder)
+    // The gate comes before the pull request: GitHub is not asked.
     const leafFacts = {
       ...readLeafFolderFacts(planFolder, leaf.id, launchesOfPlan),
       git,
+      pr: null,
     }
-    const leafState = computeLeafState(leaf, leafFacts, plan.settings, settings)
+    const leafState = computeLeafState(
+      leaf,
+      leafFacts,
+      plan.settings,
+      settings,
+      findLeafPlace(plan, settings, { [leaf.id]: leafFacts }, leaf),
+    )
     failOnProblems(
       `The gate is closed for the leaf ${leaf.id}: do not open the PR`,
       listWhatGateWaitsFor(leafState, listEnglishStepLabels(settings.steps), {

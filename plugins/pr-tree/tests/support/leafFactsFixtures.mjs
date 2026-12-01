@@ -97,6 +97,25 @@ export const NC_1435_SMOKE_RUN = {
 }
 
 /**
+ * Where the leaf stood in its plan: stacked on the leaf 2, whose pull request was open,
+ * both ending on the feature branch of their story.
+ * @type {import("../../scripts/lib/leafPlace.mjs").LeafPlace}
+ */
+export const NC_1435_PLACE = {
+  targetBranch: "feature/NC-1394",
+  parentBranch: "NC-1434-seed-serial-selection",
+  isParentMerged: false,
+  neededLeafIdsNotMerged: ["2"],
+}
+
+/** How far GitHub can be trusted when it answered at the time the state is computed. */
+export const GITHUB_JUST_READ = {
+  readAt: "2026-11-27T09:00:00.000Z",
+  error: null,
+  retryAt: null,
+}
+
+/**
  * @param {Partial<import("../../scripts/lib/leafFacts.mjs").LeafFacts>} [changes]
  * @returns {import("../../scripts/lib/leafFacts.mjs").LeafFacts}
  */
@@ -120,6 +139,7 @@ export const buildFactsOfNc1435 = (changes = {}) => ({
   },
   declaredMovedLines: 0,
   git: NC_1435_GIT_FACTS,
+  pr: null,
   ...changes,
 })
 
@@ -149,16 +169,19 @@ export const buildSettings = (
  * @param {object} [options]
  * @param {import("../../scripts/lib/plan.mjs").Leaf} [options.leaf]
  * @param {import("../../scripts/lib/settings.mjs").Settings} [options.settings]
+ * @param {Partial<import("../../scripts/lib/leafPlace.mjs").LeafPlace>} [options.place]
+ *   what differs from the leaf's place in the real session
  */
 export const computeLeafOfNc1435 = (
   factChanges,
-  { leaf = NC_1435_LEAF, settings = buildSettings() } = {},
+  { leaf = NC_1435_LEAF, settings = buildSettings(), place = {} } = {},
 ) =>
   computeLeafState(
     leaf,
     buildFactsOfNc1435(factChanges),
     buildPlan().settings,
     settings,
+    { ...NC_1435_PLACE, ...place },
   )
 
 /**

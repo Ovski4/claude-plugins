@@ -10,6 +10,8 @@ const MARK_OF_STATE = {
   done: "[x]",
   running: "[>]",
   waiting: "[ ]",
+  yours: "[@]",
+  cancelled: "[~]",
   failed: "[!]",
   "not-applicable": " - ",
 }
@@ -43,6 +45,49 @@ const describeFindingsStep = (facts) =>
     ? facts.problems.join("; ")
     : `${describeFindingsCounts(facts)}; commits cross-checked on the branch`
 
+/**
+ * @param {import("./steps/pr.mjs").PrStepFacts} facts
+ * @param {import("./computeState.mjs").StepStateName} state
+ */
+function describePr(facts, state) {
+  const pullRequest = `#${facts.number} ${
+    facts.prState === "open"
+      ? facts.isDraft
+        ? "draft"
+        : "ready"
+      : facts.prState === "merged"
+        ? "merged"
+        : "closed without being merged"
+  }, into ${facts.base}`
+  const whatIsWrong = [
+    ...(facts.expectedBases.includes(facts.base)
+      ? []
+      : [`it must target ${facts.expectedBases.join(" or ")}`]),
+    ...(facts.wasOpenedAsDraft ? [] : ["it was not opened as a draft"]),
+    ...(facts.isSelfReviewRequired && facts.selfReviews === 0
+      ? ["its author has not reviewed it"]
+      : []),
+  ]
+  return state === "done"
+    ? `${pullRequest}; ${facts.selfReviews} self-review(s), ${facts.resolvedThreads} thread(s) resolved, ${facts.openThreads} open`
+    : [pullRequest, ...whatIsWrong].join("; ")
+}
+
+/**
+ * @param {import("./steps/developerReview.mjs").DeveloperReviewFacts} facts
+ * @param {import("./computeState.mjs").StepStateName} state
+ */
+function describeDeveloperReview(facts, state) {
+  if (facts.wasPushedAfterReady)
+    return "a push reached the PR after it was marked ready: make it a draft and mark it ready again once reviewed"
+  if (state === "yours")
+    return "the agent reported: review the PR on GitHub and mark it ready"
+  if (state !== "done") return "the PR is a draft"
+  return `${facts.markedReadyAt ? `marked ready ${facts.markedReadyAt}` : "the PR is ready"}${
+    facts.isLastPushKnown ? "" : "; pushes after that could not be read"
+  }`
+}
+
 /** @type {Record<string, DescribeWhatWasSeen>} */
 const WHAT_WAS_SEEN_OF_STEP = {
   setup: describeCommandStep,
@@ -62,6 +107,49 @@ const WHAT_WAS_SEEN_OF_STEP = {
   review: describeFindingsStep,
   report: (/** @type {import("./steps/reportStep.mjs").ReportFacts} */ facts) =>
     `${facts.questions} question(s) for the developer, ${facts.diffLines} lines`,
+  pr: describePr,
+  "captures-pr": (
+    /** @type {import("./steps/capturesPr.mjs").CapturesPrFacts} */ facts,
+  ) =>
+    [
+      `${facts.images} image(s) in the PR's description`,
+      ...(facts.isRegressionProofRequired
+        ? [
+            facts.regressionPairs === undefined
+              ? "the regression proof the plan asks for is not in the report"
+              : `${facts.regressionPairs} before / after pair(s), ${facts.differingPixels} differing pixel(s), as the agent says`,
+          ]
+        : []),
+    ].join("; "),
+  ci: (/** @type {import("./steps/ci.mjs").CiFacts} */ facts, state) =>
+    [
+      ...(facts.failed.length ? [`failed: ${facts.failed.join(", ")}`] : []),
+      ...(facts.cancelled.length
+        ? [
+            `cancelled: ${facts.cancelled.join(", ")}${state === "cancelled" ? " (nothing failed: to run again)" : ""}`,
+          ]
+        : []),
+      ...(facts.running.length ? [`running: ${facts.running.join(", ")}`] : []),
+      `${facts.passed.length} passed, ${facts.skipped.length} skipped`,
+    ].join("; "),
+  "developer-review": describeDeveloperReview,
+  merged: (
+    /** @type {import("./steps/merged.mjs").MergedFacts} */ facts,
+    state,
+  ) =>
+    state === "done"
+      ? `merged ${facts.mergedAt}`
+      : state === "yours"
+        ? "can be merged now"
+        : [
+            ...(facts.waitsForLeaves.length
+              ? [`waits for the leaves ${facts.waitsForLeaves.join(", ")}`]
+              : []),
+            ...(facts.waitsForNewBase
+              ? ["its PR still targets the branch of the leaf it is stacked on"]
+              : []),
+            "not merged",
+          ].join("; "),
 }
 
 /**
@@ -125,5 +213,15 @@ export const describeState = (state, stepLabels) =>
     }; tool ${state.plan.tool}`,
     ...state.leaves.flatMap((leaf) => ["", ...describeLeaf(leaf, stepLabels)]),
     "",
-    "[x] done  [>] running  [ ] waiting  [!] failed   -  not applicable. An attested step rests on a file a model wrote; an observed one on what a script saw.",
+    ...(state.sources.github.error === null
+      ? []
+      : [
+          `GitHub could not be read: ${state.sources.github.error}. ${
+            state.sources.github.readAt === null
+              ? "Nothing is known of the pull requests"
+              : `What is shown of the pull requests was read ${state.sources.github.readAt}`
+          }; next try ${state.sources.github.retryAt}.`,
+          "",
+        ]),
+    "[x] done  [>] running  [ ] waiting  [@] yours  [~] cancelled, to run again  [!] failed   -  not applicable. An attested step rests on a file a model wrote; an observed one on what a script saw.",
   ].join("\n")

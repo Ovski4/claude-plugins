@@ -8,8 +8,10 @@ import {
   computeLeafOfNc1435,
   listStateOfEachStep,
   FACTS_OF_LEAF_NEVER_LAUNCHED,
+  GITHUB_JUST_READ,
   NC_1435_CHECKS_RUN,
   NC_1435_LEAF,
+  NC_1435_PLACE,
   NC_1435_SETUP_RUN,
   NC_1435_SMOKE_COMMAND,
   NC_1435_SMOKE_RUN,
@@ -202,6 +204,7 @@ test("a leaf that was never launched waits on every step, and has no size yet", 
     FACTS_OF_LEAF_NEVER_LAUNCHED,
     PLAN_SETTINGS,
     buildSettings(),
+    NC_1435_PLACE,
   )
   assert.deepEqual(leafState.lines, {
     count: null,
@@ -585,6 +588,7 @@ test("the state of a plan holds every leaf, with the steps the repo turned off a
       3: buildFactsOfNc1435(),
       4.2: FACTS_OF_LEAF_NEVER_LAUNCHED,
     },
+    githubHealth: GITHUB_JUST_READ,
     now: "2026-11-27T09:00:00.000Z",
   })
   assert.deepEqual(
@@ -598,6 +602,7 @@ test("the state of a plan holds every leaf, with the steps the repo turned off a
         changedSinceApproval: false,
         tool: "claude-code",
       },
+      sources: { github: GITHUB_JUST_READ },
       leaves: ["3", "4.2"],
     },
   )
@@ -607,6 +612,7 @@ test("the state of a plan holds every leaf, with the steps the repo turned off a
       plan: { ...plan, approval: undefined, leaves: [] },
       settings: buildSettings(),
       factsOfLeaves: {},
+      githubHealth: GITHUB_JUST_READ,
       now: "2026-11-27T09:00:00.000Z",
     }).plan,
     {
@@ -622,6 +628,7 @@ test("the state of a plan holds every leaf, with the steps the repo turned off a
       plan: { ...plan, leaves: [] },
       settings: buildSettings(),
       factsOfLeaves: {},
+      githubHealth: GITHUB_JUST_READ,
       now: "2026-11-27T09:00:00.000Z",
     }).plan,
     {

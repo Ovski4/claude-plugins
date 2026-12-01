@@ -21,6 +21,9 @@ import { readRuns } from "./runs.mjs"
  *   when it declared none
  * @property {import("./gitFacts.mjs").LeafGitFacts | null} git null for a leaf that was
  *   never launched, or whose branch or base is gone
+ * @property {import("./githubFacts.mjs").PrFacts | null} pr the pull request of the
+ *   branch of the leaf's last launch, as GitHub last said; null without one, and when
+ *   GitHub was not asked
  */
 
 /**
@@ -28,7 +31,7 @@ import { readRuns } from "./runs.mjs"
  * @param {string} planFolder
  * @param {string} leafId
  * @param {import("./launches.mjs").Launch[]} launchesOfPlan
- * @returns {Omit<LeafFacts, "git">}
+ * @returns {Omit<LeafFacts, "git" | "pr">}
  */
 export function readLeafFolderFacts(planFolder, leafId, launchesOfPlan) {
   const leafFolder = locateLeafFolder(planFolder, leafId)
@@ -50,10 +53,18 @@ export function readLeafFolderFacts(planFolder, leafId, launchesOfPlan) {
  * @param {string} planFolder
  * @param {string} leafId
  * @param {import("./launches.mjs").Launch[]} launchesOfPlan
- * @returns {LeafFacts} the folder's facts, and what Git says of the branch of the leaf's
- *   last launch
+ * @param {Record<string, import("./githubFacts.mjs").PrFacts | null>} prOfBranch the
+ *   pull requests GitHub gave, per head branch; a branch missing there has none
+ * @returns {LeafFacts} the folder's facts, and what Git and GitHub say of the branch of
+ *   the leaf's last launch
  */
-export function readLeafFacts(repoFolder, planFolder, leafId, launchesOfPlan) {
+export function readLeafFacts(
+  repoFolder,
+  planFolder,
+  leafId,
+  launchesOfPlan,
+  prOfBranch,
+) {
   const folderFacts = readLeafFolderFacts(planFolder, leafId, launchesOfPlan)
   const lastLaunch = folderFacts.launches.at(-1)
   return {
@@ -61,5 +72,6 @@ export function readLeafFacts(repoFolder, planFolder, leafId, launchesOfPlan) {
     git: lastLaunch
       ? readLeafGitFacts(repoFolder, lastLaunch.branch, lastLaunch.base)
       : null,
+    pr: (lastLaunch && prOfBranch[lastLaunch.branch]) ?? null,
   }
 }

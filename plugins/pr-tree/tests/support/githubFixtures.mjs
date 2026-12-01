@@ -3,6 +3,7 @@
 // scripts/lib/githubFacts.mjs, and what the stand-in for `gh` answers in a test. The
 // shapes are those of real answers, read on 2026-12-01; the values are made up.
 import fs from "node:fs"
+import { readPullRequestsAnswer } from "../../scripts/lib/githubFacts.mjs"
 
 /**
  * A check run of a pull request's last commit.
@@ -33,7 +34,7 @@ export const buildReviewThread = (isResolved, authorLogin, position = 1) => ({
   comments: {
     nodes: [
       {
-        url: `https://github.com/example-org/shop/pull/2077#discussion_r${position}`,
+        url: `https://github.com/example-org/navixis/pull/2077#discussion_r${position}`,
         author: authorLogin === null ? null : { login: authorLogin },
       },
     ],
@@ -82,7 +83,7 @@ export const buildPullRequestNode = ({
     nodes: events.filter((event) => "createdAt" in event).slice(-1),
   },
   number,
-  url: `https://github.com/example-org/shop/pull/${number}`,
+  url: `https://github.com/example-org/navixis/pull/${number}`,
   baseRefName: base,
   headRefOid: headCommit,
   isDraft,
@@ -108,6 +109,28 @@ export const buildPullRequestNode = ({
       },
     ],
   },
+})
+
+/**
+ * What the scripts keep of a pull request GitHub returned.
+ * @param {Parameters<typeof buildPullRequestNode>[0]} [changes] what differs from the
+ *   draft an agent just opened
+ * @param {string | null} [lastPushedAt] when its branch last received a push; null when
+ *   GitHub was not asked, or did not say
+ * @returns {import("../../scripts/lib/githubFacts.mjs").PrFacts}
+ */
+export const buildPrFacts = (changes, lastPushedAt = null) => ({
+  .../** @type {import("../../scripts/lib/githubFacts.mjs").PrFacts} */ (
+    readPullRequestsAnswer(
+      {
+        data: {
+          repository: { branch0: { nodes: [buildPullRequestNode(changes)] } },
+        },
+      },
+      ["the-branch"],
+    )["the-branch"]
+  ),
+  lastPushedAt,
 })
 
 /**

@@ -3,25 +3,32 @@
 // each step. Pure: facts in, state out. Everything that shows a leaf or decides on it
 // reads this state: `status` for a person or an orchestrator, `gate` for the agent.
 // TODO: the state stops short of what the spec describes. Missing, with what brings
-// each: the leaves grouped by target branch (the page); the steps read from
-// GitHub, the leaf's status word and the drift from the plan (the reading of GitHub);
-// the queues of the developer and of the orchestrator (the inbox and the questions).
+// each: the leaves grouped by target branch, the leaf's status word and the drift from
+// the plan (the Follow view); the queues of the developer and of the orchestrator (the
+// inbox and the questions).
 import { findApprovalState } from "./approval.mjs"
 import { measureLeaf } from "./countLeafLines.mjs"
+import { findLeafPlace } from "./leafPlace.mjs"
 import { LEAF_STEPS, listStepsOfLeaf } from "./stepCatalog.mjs"
 import { evaluateCapturesBefore } from "./steps/capturesBefore.mjs"
+import { evaluateCapturesPr } from "./steps/capturesPr.mjs"
+import { evaluateCi } from "./steps/ci.mjs"
 import { evaluateCode } from "./steps/code.mjs"
 import { evaluateRunOnLastCommit } from "./steps/commandRunStep.mjs"
+import { evaluateDeveloperReview } from "./steps/developerReview.mjs"
 import { evaluateFindingsStep } from "./steps/findingsStep.mjs"
+import { evaluateMerged } from "./steps/merged.mjs"
+import { evaluatePr } from "./steps/pr.mjs"
 import { evaluateReport } from "./steps/reportStep.mjs"
 import { evaluateSetup } from "./steps/setup.mjs"
 import { hasStartMarker } from "./runs.mjs"
 import { UNDECIDED } from "./steps/stepOutcome.mjs"
 
 /**
- * @typedef {"done" | "running" | "waiting" | "failed" | "not-applicable"} StepStateName
+ * @typedef {"done" | "running" | "waiting" | "yours" | "cancelled" | "failed" | "not-applicable"} StepStateName
  * `done`: the proof is there. `running`: being done now. `waiting`: not yet, nothing
- * wrong. `failed`: the proof says no. `not-applicable`: the leaf has no such step.
+ * wrong. `yours`: the developer's move. `cancelled`: stopped with no failure, to run
+ * again. `failed`: the proof says no. `not-applicable`: the leaf has no such step.
  */
 /**
  * @typedef {object} StepState
@@ -53,14 +60,15 @@ import { UNDECIDED } from "./steps/stepOutcome.mjs"
  *   `approved`: the plan is the one the developer approved. `approvedAt`: the day of its
  *   last approval. `changedSinceApproval`: it was approved, then changed, so it is a
  *   draft again and no new agent may be started
+ * @property {{ github: import("./githubCache.mjs").SourceHealth }} sources how far
+ *   what the state says of each outside source can be trusted
  * @property {LeafState[]} leaves
  */
 
 /**
  * The rule of each step that has one.
- * TODO: pr, captures-pr, ci, developer-review and merged are read from GitHub, and
- * orchestrator-check from a file the orchestrator registers: until those exist, these
- * steps wait.
+ * TODO: orchestrator-check is read from a file the orchestrator registers with the
+ * command `check`: until it exists, the step waits.
  * @type {Record<string, import("./steps/stepOutcome.mjs").StepRule>}
  */
 const RULE_OF_STEP = {
@@ -71,7 +79,12 @@ const RULE_OF_STEP = {
   smoke: evaluateRunOnLastCommit("smoke"),
   simplify: evaluateFindingsStep("simplify"),
   review: evaluateFindingsStep("review"),
+  pr: evaluatePr,
+  "captures-pr": evaluateCapturesPr,
   report: evaluateReport,
+  ci: evaluateCi,
+  "developer-review": evaluateDeveloperReview,
+  merged: evaluateMerged,
 }
 
 /**
@@ -79,9 +92,17 @@ const RULE_OF_STEP = {
  * @param {import("./leafFacts.mjs").LeafFacts} leafFacts
  * @param {import("./plan.mjs").PlanSettings} planSettings
  * @param {import("./settings.mjs").Settings} settings
+ * @param {import("./leafPlace.mjs").LeafPlace} place where the leaf stands among the
+ *   leaves of its plan
  * @returns {LeafState}
  */
-export function computeLeafState(leaf, leafFacts, planSettings, settings) {
+export function computeLeafState(
+  leaf,
+  leafFacts,
+  planSettings,
+  settings,
+  place,
+) {
   const lastLaunch = leafFacts.launches.at(-1)
   // TODO: a launch the orchestrator ended, and a follow-up launched after a report,
   // are not told apart yet: they come with the command `launch`.
@@ -101,6 +122,10 @@ export function computeLeafState(leaf, leafFacts, planSettings, settings) {
     planSettings,
     excludedGlobs,
     isLaunchLive,
+    place,
+    isSelfReviewRequired:
+      /** @type {{ selfReview?: string } | undefined} */ (settings.steps.pr)
+        ?.selfReview !== "off",
     size,
     stepIds: applicableSteps.map((step) => step.id),
   }
@@ -176,10 +201,17 @@ export function computeLeafState(leaf, leafFacts, planSettings, settings) {
  * @param {import("./plan.mjs").Plan} facts.plan
  * @param {import("./settings.mjs").Settings} facts.settings
  * @param {Record<string, import("./leafFacts.mjs").LeafFacts>} facts.factsOfLeaves per leaf id
+ * @param {import("./githubCache.mjs").SourceHealth} facts.githubHealth
  * @param {string} facts.now ISO 8601 in UTC
  * @returns {State}
  */
-export function computeState({ plan, settings, factsOfLeaves, now }) {
+export function computeState({
+  plan,
+  settings,
+  factsOfLeaves,
+  githubHealth,
+  now,
+}) {
   const approvalState = findApprovalState(plan)
   return {
     story: plan.story,
@@ -190,8 +222,15 @@ export function computeState({ plan, settings, factsOfLeaves, now }) {
       changedSinceApproval: approvalState === "changed-since-approval",
       tool: plan.settings.tool,
     },
+    sources: { github: githubHealth },
     leaves: plan.leaves.map((leaf) =>
-      computeLeafState(leaf, factsOfLeaves[leaf.id], plan.settings, settings),
+      computeLeafState(
+        leaf,
+        factsOfLeaves[leaf.id],
+        plan.settings,
+        settings,
+        findLeafPlace(plan, settings, factsOfLeaves, leaf),
+      ),
     ),
   }
 }
