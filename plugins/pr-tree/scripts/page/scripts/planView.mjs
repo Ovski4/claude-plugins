@@ -11,15 +11,8 @@ import {
   removeCorrection,
   setCorrection,
 } from "./corrections.mjs"
-import {
-  closeDialogs,
-  isDialogOpen,
-  openApprovalDialog,
-  openBriefDialog,
-  wireDialogs,
-} from "./dialogs.mjs"
+import { openApprovalDialog, openBriefDialog, wireDialogs } from "./dialogs.mjs"
 import { getElement } from "./dom.mjs"
-import { isPageSettingsOpen, showPageSettings } from "./header.mjs"
 import { drawLeafPanel } from "./leafPanel.mjs"
 import { drawPlanFacts } from "./planFacts.mjs"
 
@@ -82,6 +75,7 @@ function findFocusedControl() {
 /**
  * @param {import("../../lib/planPageData.mjs").PlanPageData} pageData
  * @param {import("../pageTexts.mjs").Translate} translate
+ * @returns {PlanView}
  */
 export function showPlanView(pageData, translate) {
   const tickedKey = `pr-tree.checked.${pageData.story.key}`
@@ -184,16 +178,6 @@ export function showPlanView(pageData, translate) {
       buildApprovalText(pageData, translate("approve.sentence")),
     ),
   )
-  // Escape closes what is open, innermost first: a dialog, then the page's settings,
-  // then the field the caret is in, then the picked leaf.
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return
-    const focused = /** @type {HTMLElement | null} */ (document.activeElement)
-    if (isDialogOpen()) closeDialogs()
-    else if (isPageSettingsOpen()) showPageSettings(false)
-    else if (focused?.matches("input, textarea, select")) focused.blur()
-    else view.pickLeaf(null)
-  })
   draw()
   return view
 }

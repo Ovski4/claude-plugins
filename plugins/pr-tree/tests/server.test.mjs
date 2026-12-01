@@ -108,6 +108,10 @@ test("the page of a story is served with what it draws; a plan that is not rende
   )
   assert.match(page.body, /^<!doctype html>/i)
   assert.match(page.body, /"story":\{"key":"NC-1499"/)
+  // The page carries the server's token, and receives the state once it listens.
+  assert.ok(
+    page.body.includes(`"follow":{"state":null,"token":"${server.token}"`),
+  )
   assert.equal(
     (await server.ask(`${pageAddress}&story=NC-1499`, { token: null })).body,
     page.body,

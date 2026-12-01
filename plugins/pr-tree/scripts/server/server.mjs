@@ -12,7 +12,7 @@ import {
   locatePlanFolder,
   readPlan,
 } from "../lib/plan.mjs"
-import { readPlanPageData } from "../lib/planPage.mjs"
+import { addFollowToPageData, readPlanPageData } from "../lib/planPage.mjs"
 import { readSettings } from "../lib/settings.mjs"
 import { buildStandalonePage } from "../lib/standalonePage.mjs"
 import { answerApiRequest, answerError } from "./routes.mjs"
@@ -55,9 +55,10 @@ function decodeIfWellFormed(word) {
  * The page of a story: the one the address names with "story", else the first one.
  * @param {string} mainCheckout
  * @param {string | null} storyAsked
+ * @param {string} token the server's, which the page's own requests carry
  * @returns {import("./routes.mjs").Answer}
  */
-function answerPage(mainCheckout, storyAsked) {
+function answerPage(mainCheckout, storyAsked, token) {
   const stories = listStoriesWithPlan(mainCheckout)
   const story = storyAsked ?? stories[0]
   if (!stories.includes(story))
@@ -74,11 +75,17 @@ function answerPage(mainCheckout, storyAsked) {
     contentType: "text/html; charset=utf-8",
     body: buildStandalonePage({
       projectLanguage: settings.language,
-      pageData: readPlanPageData({
-        story,
-        planFolder,
-        plan: readPlan(planFolder),
+      pageData: addFollowToPageData({
+        planPageData: readPlanPageData({
+          story,
+          planFolder,
+          plan: readPlan(planFolder),
+          settings,
+        }),
         settings,
+        // The page receives the state from the server once it listens.
+        state: null,
+        token,
       }),
     }),
   }
@@ -146,7 +153,7 @@ export async function startServer({
         "The token is missing or is not this server's: open the address pr-tree serve printed.",
       )
     if (isPage)
-      return answerPage(mainCheckout, address.searchParams.get("story"))
+      return answerPage(mainCheckout, address.searchParams.get("story"), token)
     const [, api, ...words] = address.pathname
       .split("/")
       .map(decodeIfWellFormed)

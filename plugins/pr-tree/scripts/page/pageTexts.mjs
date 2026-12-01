@@ -8,6 +8,7 @@
 // The length of this file is not complexity: it is a dictionary.
 
 import { PLAN_RULES } from "../lib/planRules/ruleCatalog.mjs"
+import { FOLLOW_TEXTS } from "./followTexts.mjs"
 
 /** The languages of the page, each under the name its own speakers give it. */
 export const PAGE_LANGUAGES = { fr: "Français", en: "English" }
@@ -216,6 +217,7 @@ export const PAGE_TEXTS = {
     "rule.modify-outside-package.sentence":
       "Elle modifie un fichier hors de son package.",
     "problem.about": "{sentence} ({subject})",
+    ...FOLLOW_TEXTS.fr,
   },
   en: {
     "page.title": "PR tree",
@@ -379,6 +381,7 @@ export const PAGE_TEXTS = {
     ...Object.fromEntries(
       PLAN_RULES.map((rule) => [`rule.${rule.id}.sentence`, rule.sentence]),
     ),
+    ...FOLLOW_TEXTS.en,
   },
 }
 

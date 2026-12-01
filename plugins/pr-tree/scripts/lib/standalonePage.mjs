@@ -17,6 +17,7 @@ const readPageFile = (file) =>
  */
 const PAGE_SCRIPTS = [
   "../lib/planRules/ruleCatalog.mjs",
+  "followTexts.mjs",
   "pageTexts.mjs",
   "scripts/browserMemory.mjs",
   "scripts/dom.mjs",
@@ -31,6 +32,15 @@ const PAGE_SCRIPTS = [
   "scripts/planFacts.mjs",
   "scripts/bar.mjs",
   "scripts/planView.mjs",
+  "scripts/followProof.mjs",
+  "scripts/followCompose.mjs",
+  "scripts/followMarks.mjs",
+  "scripts/followTree.mjs",
+  "scripts/followNodePanel.mjs",
+  "scripts/followQueue.mjs",
+  "scripts/followView.mjs",
+  "scripts/liveState.mjs",
+  "scripts/viewTabs.mjs",
   "scripts/main.mjs",
 ]
 

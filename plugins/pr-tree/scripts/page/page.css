@@ -267,3 +267,237 @@
   outline: 2px solid var(--text);
   outline-offset: 2px;
 }
+
+/* The Follow view. */
+:root {
+  /* The states of a step, of a leaf and of a feature branch. */
+  --state-done: var(--approval-given);
+  --state-running: #0369a1;
+  --state-waiting: #64748b;
+  --state-yours: var(--text);
+  --state-cancelled: #a16207;
+  --state-failed: var(--approval-missing);
+}
+/* The pill that says whether the page is live: a dot, and words that say the same. */
+.live-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 12px;
+}
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--state-waiting);
+}
+.live-pill.live .live-dot {
+  background: var(--state-done);
+}
+.live-pill.stale .live-dot {
+  background: var(--state-cancelled);
+}
+.live-pill.disconnected .live-dot,
+.live-pill.refused .live-dot {
+  background: var(--state-failed);
+}
+.tabs button[aria-selected="true"] {
+  border-color: var(--text);
+}
+.follow-summary {
+  margin: 0 0 16px;
+  font-weight: 600;
+}
+.follow-queue {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+}
+.queue {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.queue-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 220px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--page-background);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.queue-item:hover {
+  border-color: var(--text);
+}
+.queue-item .item-badge {
+  background: var(--text);
+  color: var(--surface);
+}
+.queue-item .blocks {
+  color: var(--state-cancelled);
+  font-weight: 600;
+}
+.follow-tree {
+  width: 100%;
+  border-collapse: collapse;
+}
+.follow-tree td,
+.follow-tree th {
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.follow-tree thead th {
+  border-top: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.follow-tree .target-branch th {
+  background: var(--page-background);
+}
+.follow-tree code,
+.side-panel code {
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}
+.node-pick[aria-pressed="true"] {
+  background: var(--page-background);
+  box-shadow: 0 0 0 2px var(--text);
+}
+.integration-row td {
+  background: var(--page-background);
+}
+.drift-tag {
+  color: var(--state-cancelled);
+  font-weight: 600;
+}
+.size.over-target {
+  color: var(--state-cancelled);
+  font-weight: 600;
+}
+.size.over-limit {
+  color: var(--state-failed);
+  font-weight: 600;
+}
+/* The marks of the steps: the agent's, a gap, then what comes after the agent. */
+.step-marks {
+  white-space: nowrap;
+}
+.step-group {
+  display: inline-flex;
+  gap: 2px;
+  margin-right: 10px;
+  vertical-align: middle;
+}
+.step-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--state-waiting);
+  border-radius: 3px;
+  color: var(--state-waiting);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.step-mark.attested {
+  border-radius: 50%;
+}
+.step-mark.done {
+  border-color: var(--state-done);
+  background: var(--state-done);
+  color: var(--surface);
+}
+.step-mark.running {
+  border-color: var(--state-running);
+  color: var(--state-running);
+}
+.step-mark.yours {
+  border-color: var(--state-yours);
+  background: var(--state-yours);
+  color: var(--surface);
+}
+.step-mark.cancelled {
+  border-color: var(--state-cancelled);
+  color: var(--state-cancelled);
+}
+.step-mark.failed {
+  border-color: var(--state-failed);
+  background: var(--state-failed);
+  color: var(--surface);
+}
+.step-mark.not-applicable {
+  border-color: transparent;
+}
+.node-status {
+  font-weight: 600;
+}
+.node-status.merged,
+.node-status.ready {
+  color: var(--state-done);
+}
+.node-status.running {
+  color: var(--state-running);
+}
+.node-status.failed {
+  color: var(--state-problem);
+}
+.node-status.blocked,
+.node-status.planned,
+.node-status.waiting,
+.node-status.reported,
+.node-status.launchable {
+  color: var(--text-muted);
+}
+.developers-move {
+  display: inline-block;
+  margin: 0 0 4px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--surface);
+  font-weight: 600;
+  text-decoration: none;
+}
+.step-list {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.step-list li {
+  margin: 0 0 8px;
+}
+.step-list .step-mark {
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.step-state {
+  margin-left: 6px;
+  color: var(--text-muted);
+}
+.step-state.failed {
+  color: var(--state-problem);
+}
+.side-panel .proof-line {
+  margin: 2px 0 0 22px;
+  color: var(--text-muted);
+  font-size: 12px;
+}

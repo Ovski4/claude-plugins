@@ -19,15 +19,19 @@ import { buildStandalonePage } from "../../scripts/lib/standalonePage.mjs"
  * @property {(field: HTMLElement, value: string, eventName?: string) => void} fill writes
  *   in a field as the developer does: its value, then the event the browser sends
  * @property {(key: string) => void} press presses a key on the page
+ * @property {(hash: string) => void} goToAddressHash changes what follows the page's
+ *   address, as the browser's "back" does
  * @property {() => Promise<void>} settle lets what the page awaits finish
  */
 
 /**
  * @param {object} input
- * @param {import("../../scripts/lib/planPageData.mjs").PlanPageData} input.pageData
+ * @param {import("../../scripts/lib/planPage.mjs").PageData} input.pageData
  * @param {"fr" | "en"} [input.projectLanguage]
  * @param {Record<string, string>} [input.kept] what the browser kept from earlier visits
  * @param {"works" | "refuses"} [input.clipboard] whether the browser lets the page copy
+ * @param {string} [input.addressHash] what follows the page's address: "#follow"
+ * @param {typeof fetch} [input.fetch] what answers the page's requests to its server
  * @returns {Promise<OpenedPage>}
  */
 export async function openPage({
@@ -35,6 +39,8 @@ export async function openPage({
   projectLanguage = "fr",
   kept = {},
   clipboard = "works",
+  addressHash = "",
+  fetch: fetchOfPage,
 }) {
   // Its scripts are not run by jsdom: the test loads them itself, as modules.
   const { window } = new JSDOM(
@@ -56,7 +62,8 @@ export async function openPage({
     window,
     document: window.document,
     localStorage: window.localStorage,
-    location: { reload: () => (reloads.count += 1) },
+    location: { reload: () => (reloads.count += 1), hash: addressHash },
+    fetch: fetchOfPage,
     Option: window.Option,
     Node: window.Node,
     HTMLElement: window.HTMLElement,
@@ -107,6 +114,10 @@ export async function openPage({
     },
     press: (key) =>
       document.dispatchEvent(new window.KeyboardEvent("keydown", { key })),
+    goToAddressHash(hash) {
+      location.hash = hash
+      window.dispatchEvent(new window.Event("hashchange"))
+    },
     settle: () => new Promise((resolve) => setImmediate(resolve)),
   }
 }

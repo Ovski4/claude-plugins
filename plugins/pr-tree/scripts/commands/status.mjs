@@ -3,8 +3,7 @@
 // branch of the story's plan with its leaves, each leaf with its status, its checklist
 // and where it departs from the plan; --json prints the computed state itself, the
 // leaves under `groups`.
-import { computeState } from "../lib/computeState.mjs"
-import { readFactsOfPlan } from "../lib/factsOfPlan.mjs"
+import { readStateOfPlan } from "../lib/factsOfPlan.mjs"
 import { openStoryPlan } from "../lib/mainCheckout.mjs"
 import { describeState } from "../lib/statusText.mjs"
 import { listEnglishStepLabels } from "../lib/stepCatalog.mjs"
@@ -19,13 +18,7 @@ export const statusCommand = {
       currentFolder,
       story,
     )
-    const now = new Date().toISOString()
-    const state = computeState({
-      plan,
-      settings,
-      ...readFactsOfPlan({ mainCheckout, planFolder, plan, settings, now }),
-      now,
-    })
+    const state = readStateOfPlan({ mainCheckout, planFolder, plan, settings })
     print(
       flags.includes("json")
         ? JSON.stringify(state, null, 2)

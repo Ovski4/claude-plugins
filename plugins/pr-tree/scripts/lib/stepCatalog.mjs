@@ -298,3 +298,22 @@ export const listEnglishStepLabels = (stepOverrides) =>
  */
 export const findStepOfChecklist = (steps, stepId) =>
   /** @type {Step} */ (steps.find((step) => step.id === stepId))
+
+/**
+ * @typedef {object} PageStep what a page needs of a step to name it and say who did it
+ * @property {string} id
+ * @property {{ en: string, fr: string }} label as the repo names it
+ * @property {StepDefinition["doneBy"]} doneBy
+ */
+
+/**
+ * The steps of a leaf as a page shows them, in checklist order.
+ * @param {StepOverrides} stepOverrides the "steps" field of the settings
+ * @returns {PageStep[]}
+ */
+export const listStepsForPage = (stepOverrides) =>
+  LEAF_STEPS.map(({ id, label, doneBy }) => ({
+    id,
+    label: { ...label, ...stepOverrides[id]?.label },
+    doneBy,
+  }))

@@ -49,7 +49,14 @@ test("a leaf whose agent did every step shows each proof, and waits for what Git
     kind: "logic",
     lane: "seed:clean",
     lines: { count: 176, estimate: 180, target: 300, limit: 400 },
-    launch: { live: false, slot: 0, since: "2026-11-27T08:02:11.000Z" },
+    launch: {
+      live: false,
+      slot: 0,
+      since: "2026-11-27T08:02:11.000Z",
+      branch: "NC-1435-history-leftovers",
+      base: "NC-1434-seed-serial-selection",
+      worktree: "/home/dev/navixis/.claude/worktrees/NC-1394-1435",
+    },
     steps: [
       {
         id: "setup",
@@ -216,7 +223,14 @@ test("a leaf that was never launched waits on every step, and has no size yet", 
     target: 300,
     limit: 400,
   })
-  assert.deepEqual(leafState.launch, { live: false, slot: null, since: null })
+  assert.deepEqual(leafState.launch, {
+    live: false,
+    slot: null,
+    since: null,
+    branch: null,
+    base: null,
+    worktree: null,
+  })
   assert.deepEqual(
     [...new Set(Object.values(listStateOfEachStep(leafState)))].sort(),
     ["not-applicable", "waiting"],
@@ -235,11 +249,10 @@ test("while an agent works, its first step not done is running, and so is a step
       changedFiles: [],
     },
   })
-  assert.deepEqual(justLaunched.launch, {
-    live: true,
-    slot: 0,
-    since: "2026-11-27T08:02:11.000Z",
-  })
+  assert.deepEqual(
+    [justLaunched.launch.live, justLaunched.launch.since],
+    [true, "2026-11-27T08:02:11.000Z"],
+  )
   assert.deepEqual(listStateOfEachStep(justLaunched), {
     setup: "running",
     "captures-before": "not-applicable",

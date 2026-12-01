@@ -31,7 +31,27 @@ test("snapshot writes the plan as it was last rendered in one page, with each le
         )?.[1]
       ),
     )
+  /** @returns {import("../scripts/lib/planPage.mjs").PageData} */
+  const readWholePageData = () => /** @type {any} */ (readPageData())
   const pageData = readPageData()
+  // The page holds the state as it is when the command runs, and is not live.
+  const { follow } = readWholePageData()
+  assert.deepEqual(
+    [
+      follow.token,
+      follow.mainBranch,
+      follow.state?.counts,
+      follow.steps.length,
+      follow.integrationSteps.map((step) => step.id),
+    ],
+    [
+      null,
+      "main",
+      { leaves: 2, merged: 0, running: 0, yours: 0 },
+      14,
+      ["branch", "leaves-merged", "pr", "ci", "merged"],
+    ],
+  )
   assert.deepEqual(
     {
       story: pageData.story,

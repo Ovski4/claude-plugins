@@ -2,6 +2,7 @@
 // Everything the scripts know of one plan, gathered once: what each leaf's folder holds,
 // what Git says of its branch, what GitHub says of its pull request and of the feature
 // branches', and the plan as it was approved.
+import { computeState } from "./computeState.mjs"
 import { hasRemoteBranch } from "./gitFacts.mjs"
 import { readGithubFacts } from "./githubCache.mjs"
 import { findBranchOfLaunchedLeaf, readLaunches } from "./launches.mjs"
@@ -77,4 +78,23 @@ export function readFactsOfPlan({
     ),
     githubHealth: health,
   }
+}
+
+/**
+ * The state of a plan as it is now: its facts read, then its state computed from them.
+ * @param {object} input
+ * @param {string} input.mainCheckout
+ * @param {string} input.planFolder
+ * @param {import("./plan.mjs").Plan} input.plan
+ * @param {import("./settings.mjs").Settings} input.settings
+ * @returns {import("./computeState.mjs").State}
+ */
+export function readStateOfPlan({ mainCheckout, planFolder, plan, settings }) {
+  const now = new Date().toISOString()
+  return computeState({
+    plan,
+    settings,
+    ...readFactsOfPlan({ mainCheckout, planFolder, plan, settings, now }),
+    now,
+  })
 }

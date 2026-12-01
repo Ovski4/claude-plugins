@@ -63,8 +63,10 @@ import {
  * @property {{ count: number | null, estimate: number, target: number, limit: number }} lines
  *   `count`: the leaf's size as measured, null before it has a branch
  * @property {StepState[]} steps the whole catalog, in order
- * @property {{ live: boolean, slot: number | null, since: string | null }} launch `live`:
- *   an agent is at work on the leaf; `since`: when its last agent was started
+ * @property {{ live: boolean, slot: number | null, since: string | null, branch: string | null, base: string | null, worktree: string | null }} launch
+ *   `live`: an agent is at work on the leaf. The rest is of its last launch, null for a
+ *   leaf never launched: `since`, when its agent was started; `branch`, the leaf's own;
+ *   `base`, the ref the branch was created from; `worktree`, its folder
  */
 /**
  * @typedef {object} LeafInPlan what the other leaves of the plan add to a leaf's checklist
@@ -232,6 +234,9 @@ export function computeLeafChecklist(
       live: isLaunchLive,
       slot: lastLaunch?.slot ?? null,
       since: lastLaunch?.at ?? null,
+      branch: lastLaunch?.branch ?? null,
+      base: lastLaunch?.base ?? null,
+      worktree: lastLaunch?.worktree ?? null,
     },
   }
 }
