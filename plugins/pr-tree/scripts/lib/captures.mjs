@@ -16,7 +16,16 @@ import { listRepeatedValues } from "./shape.mjs"
  *   captures/before/
  */
 
-const IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".webp", ".gif"]
+/** Per extension of an image that can be registered, the type a browser is told. */
+export const CONTENT_TYPE_OF_IMAGE_EXTENSION =
+  /** @type {Record<string, string>} */ ({
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+  })
+const IMAGE_EXTENSIONS = Object.keys(CONTENT_TYPE_OF_IMAGE_EXTENSION)
 const BEFORE_CAPTURES_FOLDER = "captures/before"
 const CAPTURES_FILE = "captures.json"
 
@@ -127,5 +136,20 @@ export function readBeforeCaptures(leafFolder) {
   )
   return fs.existsSync(capturesFile)
     ? JSON.parse(fs.readFileSync(capturesFile, "utf8"))
+    : null
+}
+
+/**
+ * @param {string} leafFolder
+ * @param {string} file an image's name, as a request gives it
+ * @returns {string | null} where the registered "before" capture of that name is kept;
+ *   null when the leaf has no capture registered under it, whatever the name holds
+ */
+export function locateBeforeCapture(leafFolder, file) {
+  const isRegistered = readBeforeCaptures(leafFolder)?.captures.some(
+    (capture) => capture.file === file,
+  )
+  return isRegistered
+    ? path.join(leafFolder, BEFORE_CAPTURES_FOLDER, file)
     : null
 }

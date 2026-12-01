@@ -1,0 +1,132 @@
+// @ts-check
+// The state of each story as the server hands it out: computed again at a steady pace
+// while a page listens to the story, and pushed to the pages each time it changes. The
+// server keeps nothing else: a state is always computed from the plan folder, Git and
+// GitHub, so that killing the server loses nothing.
+// TODO: the plan folder is read again at each tick and is not watched, so a change
+// shows after one tick at most; and `git fetch` is not run with the GitHub polls, so
+// what the remote has of a feature branch is what the clone last fetched or pushed.
+import { hashJsonValue } from "../lib/approval.mjs"
+import { computeStateOfStory } from "./stateOfStory.mjs"
+
+/** @typedef {import("./stateOfStory.mjs").StateOrProblem} StateOrProblem */
+/**
+ * @typedef {(eventName: "state" | "problem" | "heartbeat", data: object) => void} SendEvent
+ * What sends one event to one page. `state`: the story's state, at first and after each
+ * change. `problem`: why the state cannot be computed, as { problem }. `heartbeat`:
+ * nothing changed and the server is alive.
+ */
+/**
+ * @typedef {object} StateFeed what the server keeps of one story while pages listen
+ * @property {Set<SendEvent>} listeners
+ * @property {{ hash: string, stateOrProblem: StateOrProblem } | null} last what was
+ *   last computed, with the hash that tells a change
+ * @property {Promise<StateOrProblem> | null} computing the computation under way
+ * @property {NodeJS.Timeout[]} timers
+ */
+
+/**
+ * @param {StateOrProblem} stateOrProblem
+ * @returns {string} the same for two states that differ only by when they were computed
+ */
+const hashWithoutItsTime = (stateOrProblem) =>
+  hashJsonValue(
+    "state" in stateOrProblem
+      ? { ...stateOrProblem.state, generatedAt: null }
+      : stateOrProblem,
+  )
+
+/**
+ * @param {SendEvent} send
+ * @param {StateOrProblem} stateOrProblem
+ */
+const sendStateOrProblem = (send, stateOrProblem) =>
+  "state" in stateOrProblem
+    ? send("state", stateOrProblem.state)
+    : send("problem", stateOrProblem)
+
+/**
+ * @param {object} input
+ * @param {string} input.mainCheckout
+ * @param {number} input.refreshMs how often the state of a story a page listens to is
+ *   computed again
+ * @param {number} input.heartbeatMs how often a listening page is told the server is alive
+ */
+export function createStateFeeds({ mainCheckout, refreshMs, heartbeatMs }) {
+  /** @type {Map<string, StateFeed>} */
+  const feedOfStory = new Map()
+
+  /** @param {string} story */
+  function findFeed(story) {
+    const knownFeed = feedOfStory.get(story)
+    if (knownFeed) return knownFeed
+    /** @type {StateFeed} */
+    const feed = {
+      listeners: new Set(),
+      last: null,
+      computing: null,
+      timers: [],
+    }
+    feedOfStory.set(story, feed)
+    return feed
+  }
+
+  /**
+   * Computes the state of a story now, unless a computation is under way, and tells
+   * the listening pages when it changed.
+   * @param {string} story
+   * @returns {Promise<StateOrProblem>}
+   */
+  function refresh(story) {
+    const feed = findFeed(story)
+    feed.computing ??= computeStateOfStory(mainCheckout, story).then(
+      (stateOrProblem) => {
+        feed.computing = null
+        const hash = hashWithoutItsTime(stateOrProblem)
+        if (hash !== feed.last?.hash)
+          for (const send of feed.listeners)
+            sendStateOrProblem(send, stateOrProblem)
+        feed.last = { hash, stateOrProblem }
+        return stateOrProblem
+      },
+    )
+    return feed.computing
+  }
+
+  return {
+    refresh,
+    /**
+     * A page starts listening to a story: it receives the state at once, then each change.
+     * @param {string} story
+     * @param {SendEvent} send
+     * @returns {() => void} what the page's leaving calls
+     */
+    subscribe(story, send) {
+      const feed = findFeed(story)
+      // Beside other pages, what they were last sent shows at once. For the first page
+      // to listen, what was computed before it came may be old: it is forgotten, and
+      // the refresh below sends the state as it is.
+      if (feed.listeners.size === 0) feed.last = null
+      else if (feed.last) sendStateOrProblem(send, feed.last.stateOrProblem)
+      feed.listeners.add(send)
+      if (feed.listeners.size === 1)
+        feed.timers = [
+          setInterval(() => refresh(story), refreshMs),
+          setInterval(() => {
+            for (const sendToPage of feed.listeners) sendToPage("heartbeat", {})
+          }, heartbeatMs),
+        ]
+      refresh(story)
+      return () => {
+        feed.listeners.delete(send)
+        // Nobody listens: Git and GitHub are left alone until a page comes back.
+        if (feed.listeners.size === 0) feed.timers.forEach(clearInterval)
+      }
+    },
+    /** Stops every timer: the server is closing. */
+    stop() {
+      for (const feed of feedOfStory.values())
+        feed.timers.forEach(clearInterval)
+    },
+  }
+}

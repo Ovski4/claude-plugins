@@ -1,0 +1,225 @@
+// @ts-check
+// The server of a clone: it shows the plans of .pr-tree/local/plans to the developer's
+// browser, on this machine only. It answers reads only, runs no model, starts no agent
+// and writes nothing.
+// TODO: POST /api/plans/<story>/inbox, by which the page sends the developer's
+// decisions, is missing: it comes with the inbox.
+import crypto from "node:crypto"
+import http from "node:http"
+import { CommandFailure } from "../lib/commandFailure.mjs"
+import {
+  listStoriesWithPlan,
+  locatePlanFolder,
+  readPlan,
+} from "../lib/plan.mjs"
+import { readPlanPageData } from "../lib/planPage.mjs"
+import { readSettings } from "../lib/settings.mjs"
+import { buildStandalonePage } from "../lib/standalonePage.mjs"
+import { answerApiRequest, answerError } from "./routes.mjs"
+import { LOCAL_ADDRESS, TOKEN_HEADER } from "./serverFile.mjs"
+import { createStateFeeds } from "./stateFeeds.mjs"
+
+/** What every answer carries: nothing is kept by the browser nor sent on to other sites. */
+const HEADERS_OF_EVERY_ANSWER = {
+  "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+}
+
+/**
+ * @param {unknown} given what a request gave as the token
+ * @param {string} token
+ */
+function isRightToken(given, token) {
+  const givenBytes = Buffer.from(typeof given === "string" ? given : "")
+  const tokenBytes = Buffer.from(token)
+  return (
+    givenBytes.length === tokenBytes.length &&
+    crypto.timingSafeEqual(givenBytes, tokenBytes)
+  )
+}
+
+/**
+ * @param {string} word a part of an address, between two slashes
+ * @returns {string} the word decoded; "" when it is not well formed, which names nothing
+ */
+function decodeIfWellFormed(word) {
+  try {
+    return decodeURIComponent(word)
+  } catch {
+    return ""
+  }
+}
+
+/**
+ * The page of a story: the one the address names with "story", else the first one.
+ * @param {string} mainCheckout
+ * @param {string | null} storyAsked
+ * @returns {import("./routes.mjs").Answer}
+ */
+function answerPage(mainCheckout, storyAsked) {
+  const stories = listStoriesWithPlan(mainCheckout)
+  const story = storyAsked ?? stories[0]
+  if (!stories.includes(story))
+    return answerError(
+      404,
+      storyAsked === null
+        ? "This clone has no plan yet: start one with pr-tree plan init <story>."
+        : `No plan for the story "${storyAsked}".`,
+    )
+  const planFolder = locatePlanFolder(mainCheckout, story)
+  const settings = readSettings(mainCheckout)
+  return {
+    status: 200,
+    contentType: "text/html; charset=utf-8",
+    body: buildStandalonePage({
+      projectLanguage: settings.language,
+      pageData: readPlanPageData({
+        story,
+        planFolder,
+        plan: readPlan(planFolder),
+        settings,
+      }),
+    }),
+  }
+}
+
+/**
+ * Starts the server of a clone.
+ * @param {object} input
+ * @param {string} input.mainCheckout
+ * @param {string} input.homeFolder the developer's home folder
+ * @param {number} input.port the port to listen on; 0 for any free one
+ * @param {boolean} input.canTryNextPorts whether a taken port makes the next ones be
+ *   tried, or the start fail
+ * @param {number} [input.refreshMs] how often the state of a story a page listens to is
+ *   computed again
+ * @param {number} [input.heartbeatMs] how often a listening page is told the server is alive
+ * @returns {Promise<{ port: number, token: string, stop: () => Promise<void> }>}
+ * @throws {NodeJS.ErrnoException} when no port could be listened on
+ */
+export async function startServer({
+  mainCheckout,
+  homeFolder,
+  port,
+  canTryNextPorts,
+  refreshMs = 5000,
+  heartbeatMs = 15000,
+}) {
+  const token = crypto.randomBytes(24).toString("base64url")
+  const stateFeeds = createStateFeeds({ mainCheckout, refreshMs, heartbeatMs })
+  let listenedPort = port
+
+  /**
+   * @param {http.IncomingMessage} request
+   * @param {http.ServerResponse} response
+   * @returns {Promise<import("./routes.mjs").Answer | null>} null when the answer is a
+   *   stream of events, which this function started
+   */
+  async function answerRequest(request, response) {
+    // A page of another site that reached this server under a name of its own is
+    // refused: its requests name that site as the host.
+    const allowedHosts = [LOCAL_ADDRESS, "localhost"].map(
+      (name) => `${name}:${listenedPort}`,
+    )
+    if (!allowedHosts.includes(String(request.headers.host)))
+      return answerError(403, "This server answers on this machine only.")
+    if (request.method !== "GET")
+      return answerError(405, "This server answers reads only.")
+    const address = new URL(
+      /** @type {string} */ (request.url),
+      `http://${request.headers.host}`,
+    )
+    const isPage = address.pathname === "/"
+    const givenToken = isPage
+      ? address.searchParams.get("t")
+      : request.headers[TOKEN_HEADER]
+    if (!isRightToken(givenToken, token))
+      return answerError(
+        401,
+        "The token is missing or is not this server's: open the address pr-tree serve printed.",
+      )
+    if (isPage)
+      return answerPage(mainCheckout, address.searchParams.get("story"))
+    const [, api, ...words] = address.pathname
+      .split("/")
+      .map(decodeIfWellFormed)
+    if (api !== "api") return answerError(404, "Nothing at this address.")
+    const [, story, storyRoute] = words
+    if (
+      storyRoute === "events" &&
+      words.length === 3 &&
+      listStoriesWithPlan(mainCheckout).includes(story)
+    ) {
+      response.writeHead(200, {
+        ...HEADERS_OF_EVERY_ANSWER,
+        "Content-Type": "text/event-stream; charset=utf-8",
+      })
+      const leave = stateFeeds.subscribe(story, (eventName, data) =>
+        response.write(
+          `event: ${eventName}\ndata: ${JSON.stringify(data)}\n\n`,
+        ),
+      )
+      response.on("close", leave)
+      return null
+    }
+    return answerApiRequest(words, { mainCheckout, homeFolder, stateFeeds })
+  }
+
+  const server = http.createServer(async (request, response) => {
+    /** @type {import("./routes.mjs").Answer | null} */
+    let answer
+    try {
+      answer = await answerRequest(request, response)
+    } catch (error) {
+      // A plan or a settings file that is refused says why; anything else is a mistake
+      // of the code, whose details stay in the server's terminal.
+      if (error instanceof CommandFailure)
+        answer = answerError(409, error.message)
+      else {
+        console.error(error)
+        answer = answerError(500, "The server failed: see its terminal.")
+      }
+    }
+    if (answer === null) return
+    response.writeHead(answer.status, {
+      ...HEADERS_OF_EVERY_ANSWER,
+      "Content-Type": answer.contentType,
+    })
+    response.end(answer.body)
+  })
+
+  /** @param {number} portToTry */
+  const listen = (portToTry) =>
+    /** @type {Promise<void>} */ (
+      new Promise((resolve, reject) => {
+        server.once("error", reject)
+        server.listen(portToTry, LOCAL_ADDRESS, () => {
+          server.off("error", reject)
+          resolve()
+        })
+      })
+    )
+  for (let attempt = 0; ; attempt += 1)
+    try {
+      await listen(port + attempt)
+      break
+    } catch (error) {
+      const isPortTaken =
+        /** @type {NodeJS.ErrnoException} */ (error).code === "EADDRINUSE"
+      if (!isPortTaken || !canTryNextPorts) throw error
+    }
+  listenedPort = /** @type {import("node:net").AddressInfo} */ (
+    server.address()
+  ).port
+
+  return {
+    port: listenedPort,
+    token,
+    stop() {
+      stateFeeds.stop()
+      server.closeAllConnections()
+      return new Promise((resolve) => server.close(() => resolve()))
+    },
+  }
+}

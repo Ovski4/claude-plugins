@@ -1,0 +1,274 @@
+// @ts-check
+// The server asked for real, on this machine: who it answers to, and what each address
+// gives.
+import assert from "node:assert/strict"
+import fs from "node:fs"
+import path from "node:path"
+import { test } from "node:test"
+import { startServer } from "../scripts/server/server.mjs"
+import { createRepoWithLaunchedLeaf } from "./support/launchedLeaf.mjs"
+import { createRepoWithFilledPlan } from "./support/repoWithPlan.mjs"
+import { startServerOfRepo } from "./support/runningServer.mjs"
+import { createTemporaryRepo } from "./support/temporaryRepo.mjs"
+
+test("the server answers only to this machine, to reads, and to who carries its token", async (testContext) => {
+  const { repo } = createRepoWithLaunchedLeaf(testContext)
+  const server = await startServerOfRepo(testContext, repo)
+  /** @param {Parameters<typeof server.ask>} request */
+  const askForStatusAndError = async (...request) => {
+    const { status, body } = await server.ask(...request)
+    return [status, JSON.parse(body).error]
+  }
+  const tokenRefused =
+    "The token is missing or is not this server's: open the address pr-tree serve printed."
+  assert.deepEqual(
+    [
+      await askForStatusAndError("/api/plans", { host: "evil.example" }),
+      await askForStatusAndError("/api/plans", {
+        host: `evil.example:${server.port}`,
+      }),
+      await askForStatusAndError("/api/plans", { method: "POST" }),
+      await askForStatusAndError("/api/plans", { token: null }),
+      await askForStatusAndError("/api/plans", { token: "x".repeat(32) }),
+      await askForStatusAndError("/api/plans", { token: "short" }),
+      // The page takes the token in its address, not in the header.
+      await askForStatusAndError("/"),
+      await askForStatusAndError("/?t=wrong"),
+    ],
+    [
+      [403, "This server answers on this machine only."],
+      [403, "This server answers on this machine only."],
+      [405, "This server answers reads only."],
+      [401, tokenRefused],
+      [401, tokenRefused],
+      [401, tokenRefused],
+      [401, tokenRefused],
+      [401, tokenRefused],
+    ],
+  )
+  assert.equal(
+    (await server.ask("/api/plans", { host: `localhost:${server.port}` }))
+      .status,
+    200,
+  )
+})
+
+test("an address that names nothing the clone holds finds nothing, whatever it is made of", async (testContext) => {
+  const { repo } = createRepoWithLaunchedLeaf(testContext)
+  const server = await startServerOfRepo(testContext, repo)
+  const addresses = [
+    "/elsewhere",
+    "/api",
+    "/api/secrets",
+    "/api/settings/more",
+    "/api/plans/NC-9999/state",
+    "/api/plans/NC-1499",
+    "/api/plans/NC-1499/toString",
+    "/api/plans/NC-1499/state/more",
+    "/api/plans/NC-1499/plan/more",
+    "/api/plans/NC-1499/events/more",
+    "/api/plans/NC-9999/events",
+    // A leaf id or a file name that climbs out of the plan folder.
+    "/api/plans/NC-1499/briefs/..",
+    "/api/plans/NC-1499/briefs/%2E%2E%2Fplan.json",
+    "/api/plans/NC-1499/briefs/4.2/more",
+    "/api/plans/NC-1499/briefs/9.9",
+    "/api/plans/NC-1499/captures/4.2",
+    "/api/plans/NC-1499/captures/4.2/..%2F..%2Fplan.json",
+    "/api/plans/NC-1499/captures/9.9/week.png",
+    "/api/plans/%E0%A4%A/state",
+    "/api/plans/..%2F..%2Fsettings.json/state",
+  ]
+  for (const address of addresses)
+    assert.deepEqual(
+      [address, (await server.ask(address)).status],
+      [address, 404],
+    )
+})
+
+test("the page of a story is served with what it draws; a plan that is not rendered says what to run", async (testContext) => {
+  const { repo, runPlan } = createRepoWithFilledPlan(testContext)
+  const server = await startServerOfRepo(testContext, repo)
+  const pageAddress = `/?t=${server.token}`
+  assert.deepEqual(await server.ask(pageAddress, { token: null }), {
+    status: 409,
+    contentType: "application/json; charset=utf-8",
+    body: JSON.stringify({
+      error:
+        "plan.json was never rendered: run pr-tree plan render NC-1499 first, so that the page shows the plan as it is.",
+    }),
+  })
+  assert.equal((await server.ask("/api/plans/NC-1499/plan")).status, 409)
+
+  runPlan("render", "NC-1499")
+  const page = await server.ask(pageAddress, { token: null })
+  assert.deepEqual(
+    [page.status, page.contentType],
+    [200, "text/html; charset=utf-8"],
+  )
+  assert.match(page.body, /^<!doctype html>/i)
+  assert.match(page.body, /"story":\{"key":"NC-1499"/)
+  assert.equal(
+    (await server.ask(`${pageAddress}&story=NC-1499`, { token: null })).body,
+    page.body,
+  )
+  assert.deepEqual(
+    JSON.parse(
+      (await server.ask(`${pageAddress}&story=NC-9999`, { token: null })).body,
+    ),
+    { error: 'No plan for the story "NC-9999".' },
+  )
+
+  // What the page draws of the plan, a leaf's brief, and the plans of the clone.
+  const pageData = await server.askJson("/api/plans/NC-1499/plan")
+  assert.deepEqual(
+    [
+      pageData.story.key,
+      pageData.leaves.map((/** @type {{ id: string }} */ leaf) => leaf.id),
+    ],
+    ["NC-1499", ["4.1", "4.2"]],
+  )
+  const brief = await server.ask("/api/plans/NC-1499/briefs/4.2")
+  assert.deepEqual(
+    [brief.status, brief.contentType, brief.body],
+    [200, "text/plain; charset=utf-8", pageData.leaves[1].brief],
+  )
+  fs.mkdirSync(path.join(repo.root, ".pr-tree/local/plans/NC-0001"))
+  const plans = await server.askJson("/api/plans")
+  assert.match(plans[1].changedAt, /^\d{4}-\d\d-\d\dT/)
+  assert.deepEqual(
+    plans.map((/** @type {object} */ plan) => ({
+      ...plan,
+      changedAt: undefined,
+    })),
+    [
+      { story: "NC-0001", isUsable: false, changedAt: undefined },
+      {
+        story: "NC-1499",
+        title: "FLOW regulation editor: planning mode",
+        isUsable: true,
+        approval: "never-approved",
+        leafCount: 2,
+        changedAt: undefined,
+      },
+    ],
+  )
+
+  // A settings file that is refused: the server says why, and goes on answering.
+  const { settings, preferences } = await server.askJson("/api/settings")
+  assert.deepEqual(
+    [settings.mainBranch, settings.server, preferences.lineTarget],
+    ["main", { port: 4777 }, 300],
+  )
+  repo.write(".pr-tree/settings.json", { langage: "fr" })
+  const refused = await server.ask("/api/settings")
+  assert.equal(refused.status, 409)
+  assert.match(JSON.parse(refused.body).error, /"langage" is not a known field/)
+})
+
+test("a clone without a plan has no page yet", async (testContext) => {
+  const repo = createTemporaryRepo(testContext)
+  repo.write(".pr-tree/settings.json", {})
+  const server = await startServerOfRepo(testContext, repo)
+  const withoutPlan = await server.ask(`/?t=${server.token}`, { token: null })
+  assert.deepEqual(
+    [withoutPlan.status, JSON.parse(withoutPlan.body)],
+    [
+      404,
+      {
+        error:
+          "This clone has no plan yet: start one with pr-tree plan init <story>.",
+      },
+    ],
+  )
+  assert.deepEqual(await server.askJson("/api/plans"), [])
+})
+
+test("a registered capture is served as its image, and the state of a story as status --json gives it", async (testContext) => {
+  const { repo, worktree } = createRepoWithLaunchedLeaf(testContext)
+  repo.write(
+    path.join(path.dirname(repo.root), "captures/week.png"),
+    "an image",
+  )
+  repo.runPrTree(worktree, "capture", "before", "../captures")
+  const server = await startServerOfRepo(testContext, repo)
+  assert.deepEqual(
+    await server.ask("/api/plans/NC-1499/captures/4.2/week.png"),
+    {
+      status: 200,
+      contentType: "image/png",
+      body: "an image",
+    },
+  )
+  assert.equal(
+    (await server.ask("/api/plans/NC-1499/captures/4.2/day.png")).status,
+    404,
+  )
+  assert.equal(
+    (await server.ask("/api/plans/NC-1499/captures/4.1/week.png")).status,
+    404,
+  )
+
+  const state = await server.askJson("/api/plans/NC-1499/state")
+  assert.deepEqual(
+    [state.story.key, state.groups[0].branch, state.counts],
+    [
+      "NC-1499",
+      "feature/NC-1520",
+      { leaves: 2, merged: 0, running: 1, yours: 0 },
+    ],
+  )
+  // A file registered by hand whose name is no image's is never served as a page.
+  const capturesFolder =
+    ".pr-tree/local/plans/NC-1499/leaves/4.2/captures/before"
+  repo.write(`${capturesFolder}/notes.html`, "<p>notes</p>")
+  repo.write(`${capturesFolder}/captures.json`, {
+    takenAt: "2026-11-26T09:13:00.000Z",
+    head: "34ee98aa6",
+    captures: [{ file: "notes.html", sha256: "0f3a" }],
+  })
+  assert.equal(
+    (await server.ask("/api/plans/NC-1499/captures/4.2/notes.html"))
+      .contentType,
+    "application/octet-stream",
+  )
+
+  // A file of the plan folder that is not what the code wrote: a mistake the server
+  // answers without its details, which stay in its terminal.
+  repo.write(
+    ".pr-tree/local/plans/NC-1499/leaves/4.2/captures/before/captures.json",
+    "{",
+  )
+  const errorOutput = testContext.mock.method(console, "error", () => {})
+  const failed = await server.ask("/api/plans/NC-1499/captures/4.2/week.png")
+  assert.deepEqual(
+    [failed.status, JSON.parse(failed.body)],
+    [500, { error: "The server failed: see its terminal." }],
+  )
+  assert.equal(errorOutput.mock.callCount(), 1)
+
+  repo.write(".pr-tree/local/plans/NC-1499/plan.json", "{")
+  const refused = await server.ask("/api/plans/NC-1499/state")
+  assert.equal(refused.status, 409)
+  assert.match(JSON.parse(refused.body).error, /plan\.json/)
+})
+
+test("a taken port makes the server try the next one, or fail when that port was asked for", async (testContext) => {
+  const repo = createTemporaryRepo(testContext)
+  const first = await startServerOfRepo(testContext, repo)
+  const second = await startServerOfRepo(testContext, repo, {
+    port: first.port,
+    canTryNextPorts: true,
+  })
+  assert.ok(second.port > first.port)
+  assert.notEqual(second.token, first.token)
+  await assert.rejects(
+    startServer({
+      mainCheckout: repo.root,
+      homeFolder: repo.homeFolder,
+      port: first.port,
+      canTryNextPorts: false,
+    }),
+    /EADDRINUSE/,
+  )
+})

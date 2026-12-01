@@ -1,0 +1,174 @@
+// @ts-check
+// What the server answers to each address under /api: reads only. Every value a request
+// gives is matched against what the clone holds before it names a file: a story against
+// the plan folders, a leaf against the plan's leaves, a capture against those registered.
+import fs from "node:fs"
+import path from "node:path"
+import { findApprovalState } from "../lib/approval.mjs"
+import { readBrief } from "../lib/briefFiles.mjs"
+import {
+  CONTENT_TYPE_OF_IMAGE_EXTENSION,
+  locateBeforeCapture,
+} from "../lib/captures.mjs"
+import {
+  listStoriesWithPlan,
+  locateLeafFolder,
+  locatePlanFile,
+  locatePlanFolder,
+  readPlan,
+  readPlanIfUsable,
+} from "../lib/plan.mjs"
+import { readPlanPageData } from "../lib/planPage.mjs"
+import { readPreferences, readSettings } from "../lib/settings.mjs"
+
+/**
+ * @typedef {object} Answer what the server sends back
+ * @property {number} status the HTTP status: 200, 404…
+ * @property {string} contentType
+ * @property {string | Buffer} body
+ */
+/**
+ * @typedef {object} RouteContext
+ * @property {string} mainCheckout
+ * @property {string} homeFolder the developer's home folder
+ * @property {ReturnType<typeof import("./stateFeeds.mjs").createStateFeeds>} stateFeeds
+ */
+
+// What a registered file is served as when its extension is no image's: never as a page.
+const CONTENT_TYPE_OF_UNKNOWN_FILE = "application/octet-stream"
+
+/**
+ * @param {unknown} content
+ * @param {number} [status]
+ * @returns {Answer}
+ */
+export const answerJson = (content, status = 200) => ({
+  status,
+  contentType: "application/json; charset=utf-8",
+  body: JSON.stringify(content),
+})
+
+/**
+ * @param {number} status
+ * @param {string} reason one sentence a person can read
+ * @returns {Answer} { error: reason }
+ */
+export const answerError = (status, reason) =>
+  answerJson({ error: reason }, status)
+
+const NOT_FOUND = answerError(404, "Nothing at this address.")
+
+/**
+ * The stories of the clone, each with where its plan stands.
+ * @param {RouteContext} context
+ */
+function listPlans({ mainCheckout }) {
+  return listStoriesWithPlan(mainCheckout).map((story) => {
+    const planFolder = locatePlanFolder(mainCheckout, story)
+    // One plan that cannot be read must not keep the others out of the list.
+    const plan = readPlanIfUsable(planFolder)
+    return plan
+      ? {
+          story,
+          title: plan.story.title,
+          isUsable: true,
+          approval: findApprovalState(plan),
+          leafCount: plan.leaves.length,
+          changedAt: fs
+            .statSync(locatePlanFile(planFolder))
+            .mtime.toISOString(),
+        }
+      : { story, isUsable: false }
+  })
+}
+
+/**
+ * @param {string} planFolder
+ * @param {string | undefined} leafId as a request gives it
+ */
+const isLeafOfPlan = (planFolder, leafId) =>
+  readPlan(planFolder).leaves.some((leaf) => leaf.id === leafId)
+
+/**
+ * What a story's address answers, per word that follows the story. Each receives the
+ * words after its own, and what is read of the story.
+ * @type {Record<string, (words: string[], story: { story: string, planFolder: string, context: RouteContext }) => Answer | Promise<Answer>>}
+ */
+const ANSWER_OF_STORY_ROUTE = {
+  async state(words, { story, context }) {
+    if (words.length) return NOT_FOUND
+    const stateOrProblem = await context.stateFeeds.refresh(story)
+    return "state" in stateOrProblem
+      ? answerJson(stateOrProblem.state)
+      : answerError(409, stateOrProblem.problem)
+  },
+  plan(words, { story, planFolder, context }) {
+    if (words.length) return NOT_FOUND
+    return answerJson(
+      readPlanPageData({
+        story,
+        planFolder,
+        plan: readPlan(planFolder),
+        settings: readSettings(context.mainCheckout),
+      }),
+    )
+  },
+  briefs([leafId, ...otherWords], { planFolder }) {
+    const brief = isLeafOfPlan(planFolder, leafId)
+      ? readBrief(planFolder, leafId)
+      : ""
+    return brief === "" || otherWords.length
+      ? NOT_FOUND
+      : { status: 200, contentType: "text/plain; charset=utf-8", body: brief }
+  },
+  captures([leafId, file, ...otherWords], { planFolder }) {
+    const captureFile =
+      file !== undefined &&
+      otherWords.length === 0 &&
+      isLeafOfPlan(planFolder, leafId)
+        ? locateBeforeCapture(locateLeafFolder(planFolder, leafId), file)
+        : null
+    return captureFile
+      ? {
+          status: 200,
+          contentType:
+            CONTENT_TYPE_OF_IMAGE_EXTENSION[
+              path.extname(captureFile).toLowerCase()
+            ] ?? CONTENT_TYPE_OF_UNKNOWN_FILE,
+          body: fs.readFileSync(captureFile),
+        }
+      : NOT_FOUND
+  },
+}
+
+/**
+ * @param {string[]} words the address under /api, cut at its slashes and decoded:
+ *   ["plans", "NC-1499", "state"]
+ * @param {RouteContext} context
+ * @returns {Promise<Answer>}
+ * @throws {import("../lib/commandFailure.mjs").CommandFailure} when a settings file or a
+ *   plan is refused
+ */
+export async function answerApiRequest(words, context) {
+  const { mainCheckout, homeFolder } = context
+  const [resource, story, storyRoute, ...otherWords] = words
+  if (resource === "settings" && words.length === 1) {
+    const settings = readSettings(mainCheckout)
+    return answerJson({
+      settings,
+      preferences: readPreferences(mainCheckout, homeFolder, settings),
+    })
+  }
+  if (resource !== "plans") return NOT_FOUND
+  if (words.length === 1) return answerJson(listPlans(context))
+  if (
+    !listStoriesWithPlan(mainCheckout).includes(story) ||
+    !Object.hasOwn(ANSWER_OF_STORY_ROUTE, storyRoute)
+  )
+    return NOT_FOUND
+  return ANSWER_OF_STORY_ROUTE[storyRoute](otherWords, {
+    story,
+    planFolder: locatePlanFolder(mainCheckout, story),
+    context,
+  })
+}
