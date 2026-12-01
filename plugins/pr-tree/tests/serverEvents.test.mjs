@@ -89,6 +89,7 @@ test("a state that did not change is not sent again", async (testContext) => {
   const server = await startServerOfRepo(testContext, repo, {
     refreshMs: 100,
     heartbeatMs: 100,
+    reuseMs: 0,
   })
   // Two pages come together: one computation serves both.
   const page = server.listenToEvents("NC-1499")

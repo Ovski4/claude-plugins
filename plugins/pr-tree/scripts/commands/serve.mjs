@@ -49,12 +49,21 @@ export const serveCommand = {
         EXIT_CODE_NOT_USABLE,
       )
     })
-    writeServerFile(mainCheckout, {
-      port: server.port,
-      pid: process.pid,
-      token: server.token,
-      startedAt: new Date().toISOString(),
-    })
+    try {
+      writeServerFile(mainCheckout, {
+        port: server.port,
+        pid: process.pid,
+        token: server.token,
+        startedAt: new Date().toISOString(),
+      })
+    } catch (error) {
+      // Without its file the server could not be found again: it does not stay.
+      await server.stop()
+      throw new CommandFailure(
+        `The server was stopped: its file could not be written. ${/** @type {Error} */ (error).message}`,
+        EXIT_CODE_NOT_USABLE,
+      )
+    }
     // Ctrl+C, a kill, and the terminal being closed.
     for (const signal of /** @type {const} */ (["SIGINT", "SIGTERM", "SIGHUP"]))
       process.once(signal, () => {

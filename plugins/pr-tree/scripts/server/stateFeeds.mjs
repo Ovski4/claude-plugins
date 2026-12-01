@@ -19,8 +19,8 @@ import { computeStateOfStory } from "./stateOfStory.mjs"
 /**
  * @typedef {object} StateFeed what the server keeps of one story while pages listen
  * @property {Set<SendEvent>} listeners
- * @property {{ hash: string, stateOrProblem: StateOrProblem } | null} last what was
- *   last computed, with the hash that tells a change
+ * @property {{ hash: string, stateOrProblem: StateOrProblem, computedAtMs: number } | null} last
+ *   what was last computed, with the hash that tells a change, and when
  * @property {Promise<StateOrProblem> | null} computing the computation under way
  * @property {NodeJS.Timeout[]} timers
  */
@@ -51,8 +51,15 @@ const sendStateOrProblem = (send, stateOrProblem) =>
  * @param {number} input.refreshMs how often the state of a story a page listens to is
  *   computed again
  * @param {number} input.heartbeatMs how often a listening page is told the server is alive
+ * @param {number} input.reuseMs how long a state that was just computed answers the
+ *   requests that ask for it, instead of a new computation each
  */
-export function createStateFeeds({ mainCheckout, refreshMs, heartbeatMs }) {
+export function createStateFeeds({
+  mainCheckout,
+  refreshMs,
+  heartbeatMs,
+  reuseMs,
+}) {
   /** @type {Map<string, StateFeed>} */
   const feedOfStory = new Map()
 
@@ -86,7 +93,7 @@ export function createStateFeeds({ mainCheckout, refreshMs, heartbeatMs }) {
         if (hash !== feed.last?.hash)
           for (const send of feed.listeners)
             sendStateOrProblem(send, stateOrProblem)
-        feed.last = { hash, stateOrProblem }
+        feed.last = { hash, stateOrProblem, computedAtMs: Date.now() }
         return stateOrProblem
       },
     )
@@ -94,7 +101,18 @@ export function createStateFeeds({ mainCheckout, refreshMs, heartbeatMs }) {
   }
 
   return {
-    refresh,
+    /**
+     * The state of a story for a request that asks for it: the one just computed when
+     * there is one, so that requests in a row do not start a computation each.
+     * @param {string} story
+     * @returns {Promise<StateOrProblem>}
+     */
+    async readState(story) {
+      const { last } = findFeed(story)
+      return last && Date.now() - last.computedAtMs < reuseMs
+        ? last.stateOrProblem
+        : refresh(story)
+    },
     /**
      * A page starts listening to a story: it receives the state at once, then each change.
      * @param {string} story

@@ -191,7 +191,7 @@ test("a registered capture is served as its image, and the state of a story as s
     "an image",
   )
   repo.runPrTree(worktree, "capture", "before", "../captures")
-  const server = await startServerOfRepo(testContext, repo)
+  const server = await startServerOfRepo(testContext, repo, { reuseMs: 60_000 })
   assert.deepEqual(
     await server.ask("/api/plans/NC-1499/captures/4.2/week.png"),
     {
@@ -247,8 +247,14 @@ test("a registered capture is served as its image, and the state of a story as s
   )
   assert.equal(errorOutput.mock.callCount(), 1)
 
+  // A state that was just computed answers the requests that follow; past that time,
+  // it is computed again.
   repo.write(".pr-tree/local/plans/NC-1499/plan.json", "{")
-  const refused = await server.ask("/api/plans/NC-1499/state")
+  assert.equal((await server.ask("/api/plans/NC-1499/state")).status, 200)
+  const serverWithoutReuse = await startServerOfRepo(testContext, repo, {
+    reuseMs: 0,
+  })
+  const refused = await serverWithoutReuse.ask("/api/plans/NC-1499/state")
   assert.equal(refused.status, 409)
   assert.match(JSON.parse(refused.body).error, /plan\.json/)
 })

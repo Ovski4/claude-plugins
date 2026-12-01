@@ -99,6 +99,17 @@ test("serve refuses a port that is not one, and a port asked for that is taken",
   assert.equal(repo.runPrTree("", "serve", "--port", "70000").exitCode, 2)
   assert.equal(repo.runPrTree("", "serve", "--port", "-1").exitCode, 2)
 
+  // The folder of the clone's own files cannot be written: the server does not stay.
+  const localFolder = path.join(repo.root, ".pr-tree/local")
+  fs.chmodSync(localFolder, 0o555)
+  const withoutItsFile = repo.runPrTree("", "serve", "--port", "0")
+  fs.chmodSync(localFolder, 0o755)
+  assert.equal(withoutItsFile.exitCode, 2)
+  assert.match(
+    withoutItsFile.errorOutput,
+    /^The server was stopped: its file could not be written\. EACCES/,
+  )
+
   const taken = await startServerOfRepo(testContext, repo)
   const refused = repo.runPrTree("", "serve", "--port", String(taken.port))
   assert.equal(refused.exitCode, 2)

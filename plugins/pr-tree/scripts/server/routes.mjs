@@ -28,6 +28,11 @@ import { readPreferences, readSettings } from "../lib/settings.mjs"
  * @property {string | Buffer} body
  */
 /**
+ * @typedef {object} EventStream an answer that stays open: the events of a story
+ * @property {(send: import("./stateFeeds.mjs").SendEvent) => () => void} listen starts
+ *   sending the events, and returns what to call when the page leaves
+ */
+/**
  * @typedef {object} RouteContext
  * @property {string} mainCheckout
  * @property {string} homeFolder the developer's home folder
@@ -92,15 +97,20 @@ const isLeafOfPlan = (planFolder, leafId) =>
 /**
  * What a story's address answers, per word that follows the story. Each receives the
  * words after its own, and what is read of the story.
- * @type {Record<string, (words: string[], story: { story: string, planFolder: string, context: RouteContext }) => Answer | Promise<Answer>>}
+ * @type {Record<string, (words: string[], story: { story: string, planFolder: string, context: RouteContext }) => Answer | EventStream | Promise<Answer>>}
  */
 const ANSWER_OF_STORY_ROUTE = {
   async state(words, { story, context }) {
     if (words.length) return NOT_FOUND
-    const stateOrProblem = await context.stateFeeds.refresh(story)
+    const stateOrProblem = await context.stateFeeds.readState(story)
     return "state" in stateOrProblem
       ? answerJson(stateOrProblem.state)
       : answerError(409, stateOrProblem.problem)
+  },
+  events(words, { story, context }) {
+    return words.length
+      ? NOT_FOUND
+      : { listen: (send) => context.stateFeeds.subscribe(story, send) }
   },
   plan(words, { story, planFolder, context }) {
     if (words.length) return NOT_FOUND
@@ -145,7 +155,7 @@ const ANSWER_OF_STORY_ROUTE = {
  * @param {string[]} words the address under /api, cut at its slashes and decoded:
  *   ["plans", "NC-1499", "state"]
  * @param {RouteContext} context
- * @returns {Promise<Answer>}
+ * @returns {Promise<Answer | EventStream>}
  * @throws {import("../lib/commandFailure.mjs").CommandFailure} when a settings file or a
  *   plan is refused
  */

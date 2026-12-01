@@ -95,6 +95,8 @@ function answerPage(mainCheckout, storyAsked) {
  * @param {number} [input.refreshMs] how often the state of a story a page listens to is
  *   computed again
  * @param {number} [input.heartbeatMs] how often a listening page is told the server is alive
+ * @param {number} [input.reuseMs] how long a state that was just computed answers the
+ *   requests that ask for it
  * @returns {Promise<{ port: number, token: string, stop: () => Promise<void> }>}
  * @throws {NodeJS.ErrnoException} when no port could be listened on
  */
@@ -103,20 +105,24 @@ export async function startServer({
   homeFolder,
   port,
   canTryNextPorts,
-  refreshMs = 5000,
-  heartbeatMs = 15000,
+  refreshMs = 10_000,
+  heartbeatMs = 15_000,
+  reuseMs = 1000,
 }) {
   const token = crypto.randomBytes(24).toString("base64url")
-  const stateFeeds = createStateFeeds({ mainCheckout, refreshMs, heartbeatMs })
+  const stateFeeds = createStateFeeds({
+    mainCheckout,
+    refreshMs,
+    heartbeatMs,
+    reuseMs,
+  })
   let listenedPort = port
 
   /**
    * @param {http.IncomingMessage} request
-   * @param {http.ServerResponse} response
-   * @returns {Promise<import("./routes.mjs").Answer | null>} null when the answer is a
-   *   stream of events, which this function started
+   * @returns {Promise<import("./routes.mjs").Answer | import("./routes.mjs").EventStream>}
    */
-  async function answerRequest(request, response) {
+  async function answerRequest(request) {
     // A page of another site that reached this server under a name of its own is
     // refused: its requests name that site as the host.
     const allowedHosts = [LOCAL_ADDRESS, "localhost"].map(
@@ -145,32 +151,14 @@ export async function startServer({
       .split("/")
       .map(decodeIfWellFormed)
     if (api !== "api") return answerError(404, "Nothing at this address.")
-    const [, story, storyRoute] = words
-    if (
-      storyRoute === "events" &&
-      words.length === 3 &&
-      listStoriesWithPlan(mainCheckout).includes(story)
-    ) {
-      response.writeHead(200, {
-        ...HEADERS_OF_EVERY_ANSWER,
-        "Content-Type": "text/event-stream; charset=utf-8",
-      })
-      const leave = stateFeeds.subscribe(story, (eventName, data) =>
-        response.write(
-          `event: ${eventName}\ndata: ${JSON.stringify(data)}\n\n`,
-        ),
-      )
-      response.on("close", leave)
-      return null
-    }
     return answerApiRequest(words, { mainCheckout, homeFolder, stateFeeds })
   }
 
   const server = http.createServer(async (request, response) => {
-    /** @type {import("./routes.mjs").Answer | null} */
+    /** @type {import("./routes.mjs").Answer | import("./routes.mjs").EventStream} */
     let answer
     try {
-      answer = await answerRequest(request, response)
+      answer = await answerRequest(request)
     } catch (error) {
       // A plan or a settings file that is refused says why; anything else is a mistake
       // of the code, whose details stay in the server's terminal.
@@ -181,7 +169,19 @@ export async function startServer({
         answer = answerError(500, "The server failed: see its terminal.")
       }
     }
-    if (answer === null) return
+    if ("listen" in answer) {
+      response.writeHead(200, {
+        ...HEADERS_OF_EVERY_ANSWER,
+        "Content-Type": "text/event-stream; charset=utf-8",
+      })
+      const leave = answer.listen((eventName, data) =>
+        response.write(
+          `event: ${eventName}\ndata: ${JSON.stringify(data)}\n\n`,
+        ),
+      )
+      response.on("close", leave)
+      return
+    }
     response.writeHead(answer.status, {
       ...HEADERS_OF_EVERY_ANSWER,
       "Content-Type": answer.contentType,
