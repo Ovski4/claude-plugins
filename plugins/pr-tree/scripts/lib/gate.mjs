@@ -21,7 +21,7 @@ const WAY_TO_GET_STEP_DONE = {
 }
 
 /**
- * @param {import("./computeState.mjs").LeafState} leaf
+ * @param {import("./computeState.mjs").LeafChecklist} leaf
  * @param {Record<string, string>} stepLabels per step id
  * @param {object} worktreeFacts
  * @param {boolean} worktreeFacts.hasUncommittedEdit whether a tracked file of the

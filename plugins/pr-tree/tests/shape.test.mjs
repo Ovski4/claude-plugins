@@ -8,6 +8,7 @@ import {
   objectOf,
   oneOf,
   optional,
+  regularExpressionSource,
   tableOf,
   textMatching,
   trueOrFalse,
@@ -114,4 +115,13 @@ test("a file that is not an object, or not JSON, is refused as a whole", () => {
   assert.equal(content, null)
   assert.equal(problems.length, 1)
   assert.match(problems[0], /^the file is not JSON: /)
+})
+
+test("a regular expression is a text that can be compiled", () => {
+  assert.deepEqual(
+    ["^(feat|fix)\\(\\w+\\): .+$", "^(feat|fix\\(", "", 3].map(
+      (value) => regularExpressionSource(value, "commitPattern").length,
+    ),
+    [0, 1, 1, 1],
+  )
 })

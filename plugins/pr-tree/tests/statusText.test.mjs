@@ -1,7 +1,6 @@
 // @ts-check
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { computeState } from "../scripts/lib/computeState.mjs"
 import { listWhatGateWaitsFor } from "../scripts/lib/gate.mjs"
 import { describeLeaf, describeState } from "../scripts/lib/statusText.mjs"
 import { listEnglishStepLabels } from "../scripts/lib/stepCatalog.mjs"
@@ -9,8 +8,8 @@ import {
   buildFactsOfNc1435,
   buildSettings,
   computeLeafOfNc1435,
+  computeStateOfPlan,
   FACTS_OF_LEAF_NEVER_LAUNCHED,
-  GITHUB_JUST_READ,
   NC_1435_CHECKS_RUN,
   NC_1435_LEAF,
   NC_1435_SETUP_RUN,
@@ -34,21 +33,27 @@ const computeLeaf = (factChanges, leaf) =>
   computeLeafOfNc1435(factChanges, { leaf, settings })
 
 test("a plan is printed leaf by leaf, each step with its state, its proof and what was seen", () => {
-  const state = computeState({
+  const state = computeStateOfPlan({
     plan: buildPlan({ leaves: [NC_1435_LEAF, buildLeaf()] }),
     settings,
     factsOfLeaves: {
       3: buildFactsOfNc1435(),
       4.2: FACTS_OF_LEAF_NEVER_LAUNCHED,
     },
-    githubHealth: GITHUB_JUST_READ,
-    now: "2026-11-27T09:00:00.000Z",
   })
   assert.equal(
     describeState(state, STEP_LABELS),
     `NC-1499: FLOW regulation editor: planning mode; plan approved on 2026-11-26; tool claude-code
+2 leaves: 0 merged, 0 with an agent at work, 0 waiting for you; 1 drift(s) from the plan
 
-Leaf 3: History leftovers (logic, NC-1435, lane seed:clean); 176 lines, target 300, limit 400; agent started 2026-11-27T08:02:11.000Z, reported
+Feature branch feature/NC-1499 (NC-1499): 2 leaves
+  [ ] 1. Feature branch pushed (branch): waiting, observed by git
+  [ ] 2. Its leaves are merged (leaves-merged): waiting, observed by github; 0 / 2
+  [ ] 3. PR to the main branch (pr): waiting, observed by github
+  [ ] 4. PR checks (ci): waiting, observed by github
+  [ ] 5. Merged (merged): waiting, observed by github
+
+Leaf 3: History leftovers (logic, NC-1435, lane seed:clean); 176 lines, target 300, limit 400; agent started 2026-11-27T08:02:11.000Z, reported; status reported
   [x] 1. Worktree setup (setup): done, observed by command; 1 command(s) passed in 41 s
    -  2. "Before" captures (captures-before): not-applicable
   [x] 3. Code and tests (code): done, observed by git; 5 commit(s), 176 added or modified lines (target 300, limit 400)
@@ -63,8 +68,9 @@ Leaf 3: History leftovers (logic, NC-1435, lane seed:clean); 176 lines, target 3
   [ ] 12. Checked by the orchestrator (orchestrator-check): waiting, attested by file
   [ ] 13. Reviewed by you (developer-review): waiting, observed by github
   [ ] 14. Merged (merged): waiting, observed by github
+  Drift, step-out-of-order: report is done while an earlier step is not: pr
 
-Leaf 4.2: Compact day timeline (ui, NC-1520, lane Week view); about 220 lines expected, target 300, limit 400; not launched
+Leaf 4.2: Compact day timeline (ui, NC-1520, lane Week view); about 220 lines expected, target 300, limit 400; not launched; status blocked: needs 4.1
   [ ] 1. Worktree setup (setup): waiting, observed by command
   [ ] 2. "Before" captures (captures-before): waiting, observed by file
   [ ] 3. Code and tests (code): waiting, observed by git
@@ -84,17 +90,17 @@ Leaf 4.2: Compact day timeline (ui, NC-1520, lane Week view); about 220 lines ex
   )
   assert.match(
     describeState(
-      { ...state, plan: { ...state.plan, approvedAt: null }, leaves: [] },
+      { ...state, plan: { ...state.plan, approvedAt: null }, groups: [] },
       STEP_LABELS,
     ),
-    /^NC-1499: .*; plan not approved yet; tool claude-code\n\n\[x\] done/,
+    /^NC-1499: .*; plan not approved yet; tool claude-code\n2 leaves: .*\n\n\[x\] done/,
   )
   assert.match(
     describeState(
       {
         ...state,
         plan: { ...state.plan, changedSinceApproval: true },
-        leaves: [],
+        groups: [],
       },
       STEP_LABELS,
     ),

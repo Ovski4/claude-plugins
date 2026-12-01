@@ -1,11 +1,15 @@
 // @ts-check
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { computeLeafState, computeState } from "../scripts/lib/computeState.mjs"
+import {
+  computeLeafChecklist,
+  listLeavesOfState,
+} from "../scripts/lib/computeState.mjs"
 import {
   buildFactsOfNc1435,
   buildSettings,
   computeLeafOfNc1435,
+  computeStateOfPlan,
   listStateOfEachStep,
   FACTS_OF_LEAF_NEVER_LAUNCHED,
   GITHUB_JUST_READ,
@@ -26,7 +30,7 @@ import {
 const PLAN_SETTINGS = buildPlan().settings
 
 /**
- * @param {import("../scripts/lib/computeState.mjs").LeafState} leafState
+ * @param {import("../scripts/lib/computeState.mjs").LeafChecklist} leafState
  * @param {string} stepId
  */
 const stepOf = (leafState, stepId) =>
@@ -199,7 +203,7 @@ test("a leaf whose agent did every step shows each proof, and waits for what Git
 })
 
 test("a leaf that was never launched waits on every step, and has no size yet", () => {
-  const leafState = computeLeafState(
+  const leafState = computeLeafChecklist(
     NC_1435_LEAF,
     FACTS_OF_LEAF_NEVER_LAUNCHED,
     PLAN_SETTINGS,
@@ -579,20 +583,24 @@ test("a leaf whose branch is gone keeps the steps its files prove", () => {
   )
 })
 
-test("the state of a plan holds every leaf, with the steps the repo turned off as not applicable", () => {
+test("the state of a plan holds its story, its approval and its leaves, with the steps the repo turned off as not applicable", () => {
   const plan = buildPlan({ leaves: [NC_1435_LEAF, buildLeaf()] })
-  const state = computeState({
+  const state = computeStateOfPlan({
     plan,
     settings: buildSettings({ steps: { simplify: { enabled: false } } }),
     factsOfLeaves: {
       3: buildFactsOfNc1435(),
       4.2: FACTS_OF_LEAF_NEVER_LAUNCHED,
     },
-    githubHealth: GITHUB_JUST_READ,
-    now: "2026-11-27T09:00:00.000Z",
   })
   assert.deepEqual(
-    { ...state, leaves: state.leaves.map((leaf) => leaf.id) },
+    {
+      story: state.story,
+      generatedAt: state.generatedAt,
+      plan: state.plan,
+      sources: state.sources,
+      leafIds: listLeavesOfState(state).map((leaf) => leaf.id),
+    },
     {
       story: { key: "NC-1499", title: "FLOW regulation editor: planning mode" },
       generatedAt: "2026-11-27T09:00:00.000Z",
@@ -603,17 +611,17 @@ test("the state of a plan holds every leaf, with the steps the repo turned off a
         tool: "claude-code",
       },
       sources: { github: GITHUB_JUST_READ },
-      leaves: ["3", "4.2"],
+      leafIds: ["3", "4.2"],
     },
   )
-  assert.equal(listStateOfEachStep(state.leaves[0]).simplify, "not-applicable")
+  assert.equal(
+    listStateOfEachStep(listLeavesOfState(state)[0]).simplify,
+    "not-applicable",
+  )
   assert.deepEqual(
-    computeState({
+    computeStateOfPlan({
       plan: { ...plan, approval: undefined, leaves: [] },
-      settings: buildSettings(),
       factsOfLeaves: {},
-      githubHealth: GITHUB_JUST_READ,
-      now: "2026-11-27T09:00:00.000Z",
     }).plan,
     {
       status: "draft",
@@ -624,13 +632,8 @@ test("the state of a plan holds every leaf, with the steps the repo turned off a
   )
   // A plan that changed after its approval is a draft again, and says when it was approved.
   assert.deepEqual(
-    computeState({
-      plan: { ...plan, leaves: [] },
-      settings: buildSettings(),
-      factsOfLeaves: {},
-      githubHealth: GITHUB_JUST_READ,
-      now: "2026-11-27T09:00:00.000Z",
-    }).plan,
+    computeStateOfPlan({ plan: { ...plan, leaves: [] }, factsOfLeaves: {} })
+      .plan,
     {
       status: "draft",
       approvedAt: "2026-11-26",

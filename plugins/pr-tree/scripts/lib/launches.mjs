@@ -61,3 +61,12 @@ export function readLaunches(planFolder) {
   )
   return checkedLines.map(({ content }) => /** @type {Launch} */ (content))
 }
+
+/**
+ * @param {Launch[]} launches of a plan, oldest first
+ * @param {string} leafId
+ * @returns {string | undefined} the branch the leaf is on, its last launch's; undefined
+ *   for a leaf no agent was started on
+ */
+export const findBranchOfLaunchedLeaf = (launches, leafId) =>
+  launches.findLast((launch) => launch.leaf === leafId)?.branch

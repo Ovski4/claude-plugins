@@ -1,7 +1,10 @@
 // @ts-check
 // The facts of a leaf whose agent did everything by the book: the leaf NC-1435 of the
 // real session, with the runs and the accepted files pr-tree would have recorded for it.
-import { computeLeafState } from "../../scripts/lib/computeState.mjs"
+import {
+  computeLeafChecklist,
+  computeState,
+} from "../../scripts/lib/computeState.mjs"
 import { parseSettings } from "../../scripts/lib/settings.mjs"
 import { buildLeaf, buildPlan } from "./planFixtures.mjs"
 import {
@@ -175,7 +178,7 @@ export const computeLeafOfNc1435 = (
   factChanges,
   { leaf = NC_1435_LEAF, settings = buildSettings(), place = {} } = {},
 ) =>
-  computeLeafState(
+  computeLeafChecklist(
     leaf,
     buildFactsOfNc1435(factChanges),
     buildPlan().settings,
@@ -184,7 +187,26 @@ export const computeLeafOfNc1435 = (
   )
 
 /**
- * @param {import("../../scripts/lib/computeState.mjs").LeafState} leafState
+ * The state of a plan on 2026-11-27 at 9:00, GitHub just read: by default in a repo
+ * with the default settings, whose approval kept no copy of the plan and whose feature
+ * branches are not pushed.
+ * @param {Pick<Parameters<typeof computeState>[0], "plan" | "factsOfLeaves"> & Partial<Parameters<typeof computeState>[0]>} facts
+ */
+export const computeStateOfPlan = (facts) =>
+  computeState({
+    approvedPlan: null,
+    settings: buildSettings(),
+    factsOfFeatureBranches: {
+      "feature/NC-1499": { isPushed: false, pr: null },
+      "feature/NC-1520": { isPushed: false, pr: null },
+    },
+    githubHealth: GITHUB_JUST_READ,
+    now: "2026-11-27T09:00:00.000Z",
+    ...facts,
+  })
+
+/**
+ * @param {{ steps: import("../../scripts/lib/computeState.mjs").StepState[] }} leafState
  * @returns {Record<string, import("../../scripts/lib/computeState.mjs").StepStateName>}
  *   per step id
  */

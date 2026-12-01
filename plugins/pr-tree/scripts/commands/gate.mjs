@@ -5,7 +5,7 @@ import {
   EXIT_CODE_RULE_BROKEN,
   failOnProblems,
 } from "../lib/commandFailure.mjs"
-import { computeLeafState } from "../lib/computeState.mjs"
+import { computeLeafChecklist } from "../lib/computeState.mjs"
 import { listCommitsNoReviewSaw } from "../lib/findings.mjs"
 import { listWhatGateWaitsFor } from "../lib/gate.mjs"
 import {
@@ -34,7 +34,7 @@ export const gateCommand = {
       git,
       pr: null,
     }
-    const leafState = computeLeafState(
+    const leafState = computeLeafChecklist(
       leaf,
       leafFacts,
       plan.settings,

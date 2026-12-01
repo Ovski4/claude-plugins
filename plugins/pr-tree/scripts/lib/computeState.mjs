@@ -1,14 +1,19 @@
 // @ts-check
-// The state of a plan: for each leaf, its checklist with the state and the facts of
-// each step. Pure: facts in, state out. Everything that shows a leaf or decides on it
-// reads this state: `status` for a person or an orchestrator, `gate` for the agent.
+// The state of a plan: its leaves grouped by the branch their pull requests target, each
+// with its checklist, its status and where it departs from the plan; and what waits for
+// the developer. Pure: facts in, state out. Everything that shows a leaf or decides on
+// it reads this state: `status` for a person or an orchestrator, `gate` for the agent.
 // TODO: the state stops short of what the spec describes. Missing, with what brings
-// each: the leaves grouped by target branch, the leaf's status word and the drift from
-// the plan (the Follow view); the queues of the developer and of the orchestrator (the
-// inbox and the questions).
+// each: the orchestrator's queue, the agents' slots and the leaves' questions (the
+// orchestrator's loop); what Jira says (the reading of Jira); the review of the plan.
 import { findApprovalState } from "./approval.mjs"
 import { measureLeaf } from "./countLeafLines.mjs"
+import { buildDeveloperQueue } from "./developerQueue.mjs"
+import { findDriftOfLeaf } from "./drift.mjs"
+import { computeIntegrationSteps } from "./integrationSteps.mjs"
+import { findBranchOfLaunchedLeaf } from "./launches.mjs"
 import { findLeafPlace } from "./leafPlace.mjs"
+import { findLeafStatus } from "./leafStatus.mjs"
 import {
   isSelfReviewRequired,
   LEAF_STEPS,
@@ -28,6 +33,7 @@ import { evaluateSetup } from "./steps/setup.mjs"
 import { hasStartMarker } from "./runs.mjs"
 import { UNDECIDED } from "./steps/stepOutcome.mjs"
 import {
+  buildLeafBranchName,
   findTargetBranchOfEachLeaf,
   findTargetBranches,
 } from "./targetBranches.mjs"
@@ -48,7 +54,7 @@ import {
  * @property {import("./steps/stepOutcome.mjs").StepFacts} facts
  */
 /**
- * @typedef {object} LeafState
+ * @typedef {object} LeafChecklist a leaf with its steps, as its own facts decide them
  * @property {string} id
  * @property {string} title
  * @property {string} ticket
@@ -61,6 +67,27 @@ import {
  *   an agent is at work on the leaf; `since`: when its last agent was started
  */
 /**
+ * @typedef {object} LeafInPlan what the other leaves of the plan add to a leaf's checklist
+ * @property {import("./leafStatus.mjs").LeafStatus} status
+ * @property {import("./githubFacts.mjs").PrFacts | null} pr its pull request as GitHub
+ *   last said; null without one
+ * @property {{ leaf: string, met: boolean }[]} needs each leaf it needs; `met`: that
+ *   leaf is merged, or is the leaf it is stacked on and its pull request is open
+ * @property {string | null} stackedOn the leaf whose open pull request it is stacked on
+ */
+/** @typedef {LeafChecklist & LeafInPlan} LeafState */
+/**
+ * @typedef {object} Group the leaves whose pull requests target one branch
+ * @property {"main" | "feature"} kind `feature`: a branch that gathers its leaves, then
+ *   goes to the main branch through one pull request. `main`: the main branch itself
+ * @property {string} branch
+ * @property {string | null} ticket the ticket a feature branch is named after
+ * @property {{ pr: import("./githubFacts.mjs").PrFacts | null, steps: StepState[] } | null} integration
+ *   the feature branch's own checklist and the pull request that takes it to the main
+ *   branch; null for the main branch
+ * @property {LeafState[]} leaves in the plan's order
+ */
+/**
  * @typedef {object} State
  * @property {{ key: string, title: string }} story
  * @property {string} generatedAt
@@ -70,7 +97,14 @@ import {
  *   draft again and no new agent may be started
  * @property {{ github: import("./githubCache.mjs").SourceHealth }} sources how far
  *   what the state says of each outside source can be trusted
- * @property {LeafState[]} leaves
+ * @property {Group[]} groups feature branches first, the main branch last
+ * @property {import("./developerQueue.mjs").QueueItem[]} developerQueue what waits for
+ *   the developer, in the order to do it
+ * @property {import("./drift.mjs").DriftItem[]} drift where the leaves depart from the
+ *   approved plan
+ * @property {{ leaves: number, merged: number, running: number, yours: number }} counts
+ *   `running`: the leaves an agent is at work on. `yours`: those that wait for the
+ *   developer's review or merge
  */
 
 /**
@@ -102,9 +136,9 @@ const RULE_OF_STEP = {
  * @param {import("./settings.mjs").Settings} settings
  * @param {import("./leafPlace.mjs").LeafPlace} place where the leaf stands among the
  *   leaves of its plan
- * @returns {LeafState}
+ * @returns {LeafChecklist}
  */
-export function computeLeafState(
+export function computeLeafChecklist(
   leaf,
   leafFacts,
   planSettings,
@@ -203,31 +237,128 @@ export function computeLeafState(
 }
 
 /**
+ * @param {State} state
+ * @returns {LeafState[]} every leaf of the plan, group after group
+ */
+export const listLeavesOfState = (state) =>
+  state.groups.flatMap((group) => group.leaves)
+
+/**
  * @param {object} facts
  * @param {import("./plan.mjs").Plan} facts.plan
+ * @param {import("./plan.mjs").Plan | null} facts.approvedPlan the plan as the developer
+ *   last approved it; null when no approval kept it
  * @param {import("./settings.mjs").Settings} facts.settings
  * @param {Record<string, import("./leafFacts.mjs").LeafFacts>} facts.factsOfLeaves per leaf id
+ * @param {Record<string, import("./integrationSteps.mjs").FeatureBranchFacts>} facts.factsOfFeatureBranches
+ *   per feature branch of the plan
  * @param {import("./githubCache.mjs").SourceHealth} facts.githubHealth
  * @param {string} facts.now ISO 8601 in UTC
  * @returns {State}
  */
 export function computeState({
   plan,
+  approvedPlan,
   settings,
   factsOfLeaves,
+  factsOfFeatureBranches,
   githubHealth,
   now,
 }) {
   const approvalState = findApprovalState(plan)
-  const targetOfLeaf = findTargetBranchOfEachLeaf(
-    findTargetBranches(plan, settings),
-  )
+  const targetBranches = findTargetBranches(plan, settings)
+  const targetOfLeaf = findTargetBranchOfEachLeaf(targetBranches)
   const launchesOfPlan = Object.values(factsOfLeaves).flatMap(
     (leafFacts) => leafFacts.launches,
   )
+  /** @param {string} leafId */
+  const prStateOf = (leafId) => factsOfLeaves[leafId]?.pr?.state
   const mergedLeafIds = plan.leaves
     .map((leaf) => leaf.id)
-    .filter((leafId) => factsOfLeaves[leafId].pr?.state === "merged")
+    .filter((leafId) => prStateOf(leafId) === "merged")
+  const stackedLeafOfBranch = Object.fromEntries(
+    plan.leaves
+      .filter((leaf) => leaf.stackedOn !== undefined)
+      .map((leaf) => [
+        findBranchOfLaunchedLeaf(launchesOfPlan, leaf.id) ??
+          buildLeafBranchName(leaf, settings),
+        leaf.id,
+      ]),
+  )
+
+  /**
+   * @param {import("./plan.mjs").Leaf} leaf
+   * @returns {LeafState}
+   */
+  const computeLeafState = (leaf) => {
+    const leafFacts = factsOfLeaves[leaf.id]
+    const checklist = computeLeafChecklist(
+      leaf,
+      leafFacts,
+      plan.settings,
+      settings,
+      findLeafPlace({
+        leaf,
+        plan,
+        settings,
+        targetOfLeaf,
+        launchesOfPlan,
+        mergedLeafIds,
+      }),
+    )
+    const needs = leaf.needs.map((neededLeafId) => ({
+      leaf: neededLeafId,
+      met:
+        mergedLeafIds.includes(neededLeafId) ||
+        (neededLeafId === leaf.stackedOn && prStateOf(neededLeafId) === "open"),
+    }))
+    return {
+      ...checklist,
+      status: findLeafStatus({
+        steps: checklist.steps,
+        launch: checklist.launch,
+        needs,
+        isPlanApproved: approvalState === "approved",
+      }),
+      pr: leafFacts.pr,
+      needs,
+      stackedOn: leaf.stackedOn ?? null,
+    }
+  }
+
+  const groups = targetBranches.map((targetBranch) => {
+    const leaves = plan.leaves
+      .filter((leaf) => targetBranch.leafIds.includes(leaf.id))
+      .map(computeLeafState)
+    const featureBranch = factsOfFeatureBranches[targetBranch.branch]
+    const isMainBranch = targetBranch.reason === "main"
+    return {
+      kind: isMainBranch
+        ? /** @type {const} */ ("main")
+        : /** @type {const} */ ("feature"),
+      branch: targetBranch.branch,
+      ticket: targetBranch.ticket,
+      integration: isMainBranch
+        ? null
+        : {
+            pr: featureBranch.pr,
+            steps: computeIntegrationSteps({
+              featureBranch,
+              mainBranch: settings.mainBranch,
+              leaves: {
+                merged: leaves.filter((leaf) => leaf.status === "merged")
+                  .length,
+                total: leaves.length,
+              },
+            }),
+          },
+      leaves,
+    }
+  })
+  const leaves = groups.flatMap((group) => group.leaves)
+  /** @param {import("./leafStatus.mjs").LeafStatus[]} statuses */
+  const countLeavesWithStatus = (...statuses) =>
+    leaves.filter((leaf) => statuses.includes(leaf.status)).length
   return {
     story: plan.story,
     generatedAt: now,
@@ -238,21 +369,26 @@ export function computeState({
       tool: plan.settings.tool,
     },
     sources: { github: githubHealth },
-    leaves: plan.leaves.map((leaf) =>
-      computeLeafState(
-        leaf,
-        factsOfLeaves[leaf.id],
-        plan.settings,
+    groups,
+    developerQueue: buildDeveloperQueue(groups, plan),
+    drift: leaves.flatMap((leafState) =>
+      findDriftOfLeaf({
+        leaf: /** @type {import("./plan.mjs").Leaf} */ (
+          plan.leaves.find((leaf) => leaf.id === leafState.id)
+        ),
+        plan,
+        approvedPlan,
+        leafFacts: factsOfLeaves[leafState.id],
+        checklist: leafState,
         settings,
-        findLeafPlace({
-          leaf,
-          plan,
-          settings,
-          targetOfLeaf,
-          launchesOfPlan,
-          mergedLeafIds,
-        }),
-      ),
+        stackedLeafOfBranch,
+      }),
     ),
+    counts: {
+      leaves: leaves.length,
+      merged: countLeavesWithStatus("merged"),
+      running: countLeavesWithStatus("running"),
+      yours: countLeavesWithStatus("mergeable", "to-review"),
+    },
   }
 }

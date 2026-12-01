@@ -8,6 +8,7 @@ import {
   objectOf,
   oneOf,
   optional,
+  regularExpressionSource,
   trueOrFalse,
 } from "./shape.mjs"
 
@@ -83,7 +84,7 @@ export const LEAF_STEPS = [
     level: "observed",
     isRequired: true,
     options: {
-      commitPattern: optional(filledText),
+      commitPattern: optional(regularExpressionSource),
       forbiddenTrailers: optional(listOf(filledText)),
     },
   },
@@ -288,3 +289,12 @@ export const listEnglishStepLabels = (stepOverrides) =>
       stepOverrides[step.id]?.label?.en ?? step.label.en,
     ]),
   )
+
+/**
+ * @template {{ id: string }} Step
+ * @param {readonly Step[]} steps a whole checklist, which holds every step of its catalog
+ * @param {string} stepId
+ * @returns {Step}
+ */
+export const findStepOfChecklist = (steps, stepId) =>
+  /** @type {Step} */ (steps.find((step) => step.id === stepId))

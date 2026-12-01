@@ -1,6 +1,8 @@
 // @ts-check
-// pr-tree status <story> [--json]: prints each leaf of the story's plan with its
-// checklist; --json prints the computed state itself.
+// pr-tree status <story> [--json]: prints what waits for the developer, then each target
+// branch of the story's plan with its leaves, each leaf with its status, its checklist
+// and where it departs from the plan; --json prints the computed state itself, the
+// leaves under `groups`.
 import { computeState } from "../lib/computeState.mjs"
 import { readFactsOfPlan } from "../lib/factsOfPlan.mjs"
 import { openStoryPlan } from "../lib/mainCheckout.mjs"

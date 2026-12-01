@@ -1,0 +1,121 @@
+// @ts-check
+// The one word that says where a leaf stands, and which of the leaves it needs are there.
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { listLeavesOfState } from "../scripts/lib/computeState.mjs"
+import { buildCheckRun } from "./support/githubFixtures.mjs"
+import {
+  computeStateOfPlan,
+  FACTS_OF_LEAF_NEVER_LAUNCHED,
+} from "./support/leafFactsFixtures.mjs"
+import {
+  buildFactsOfReportedLeaf,
+  buildStackedPlan,
+  FEATURE_BRANCH,
+  MARKED_READY,
+} from "./support/stackedStory.mjs"
+
+const NEVER_LAUNCHED = FACTS_OF_LEAF_NEVER_LAUNCHED
+
+/**
+ * @param {Record<string, import("../scripts/lib/leafFacts.mjs").LeafFacts>} factsOfLeaves
+ *   of the leaves 2, 3 and 4
+ * @param {import("../scripts/lib/plan.mjs").Plan} [plan]
+ * @returns {string[]} the status of the leaves 2, 3 and 4
+ */
+const listStatuses = (factsOfLeaves, plan = buildStackedPlan()) =>
+  listLeavesOfState(computeStateOfPlan({ plan, factsOfLeaves })).map(
+    (leaf) => leaf.status,
+  )
+
+test("a leaf never launched is launchable, blocked by what it needs, or only planned while the plan is a draft", () => {
+  const nothingLaunched = {
+    2: NEVER_LAUNCHED,
+    3: NEVER_LAUNCHED,
+    4: NEVER_LAUNCHED,
+  }
+  assert.deepEqual(listStatuses(nothingLaunched), [
+    "launchable",
+    "blocked",
+    "blocked",
+  ])
+  assert.deepEqual(
+    listStatuses(nothingLaunched, buildStackedPlan({ approval: undefined })),
+    ["planned", "blocked", "blocked"],
+  )
+})
+
+test("a leaf goes from running to reported, to review, ready, mergeable and merged; a failed step shows first", () => {
+  const leaf3AtEachMoment = [
+    // Its agent is at work.
+    buildFactsOfReportedLeaf("3", null, { report: null }),
+    // It reported, and GitHub has no pull request of its branch.
+    buildFactsOfReportedLeaf("3", null),
+    buildFactsOfReportedLeaf("3"),
+    // Reviewed, and it still targets the branch of the leaf 2.
+    buildFactsOfReportedLeaf("3", MARKED_READY),
+    buildFactsOfReportedLeaf("3", { ...MARKED_READY, base: FEATURE_BRANCH }),
+    buildFactsOfReportedLeaf("3", { state: "MERGED", base: FEATURE_BRANCH }),
+    buildFactsOfReportedLeaf("3", {
+      ...MARKED_READY,
+      checks: [buildCheckRun("tests", "FAILURE")],
+    }),
+  ]
+  assert.deepEqual(
+    leaf3AtEachMoment.map(
+      (factsOfLeaf3) =>
+        listStatuses({
+          2: buildFactsOfReportedLeaf("2", { state: "MERGED" }),
+          3: factsOfLeaf3,
+          4: NEVER_LAUNCHED,
+        })[1],
+    ),
+    [
+      "running",
+      "reported",
+      "to-review",
+      "ready",
+      "mergeable",
+      "merged",
+      "failed",
+    ],
+  )
+})
+
+test("a need is met by a merged leaf, and by the open pull request of the leaf stacked on", () => {
+  /** @param {Parameters<typeof buildFactsOfReportedLeaf>[1]} pullRequestOfLeaf2 */
+  const describeLeaves3And4 = (pullRequestOfLeaf2) =>
+    listLeavesOfState(
+      computeStateOfPlan({
+        plan: buildStackedPlan(),
+        factsOfLeaves: {
+          2: buildFactsOfReportedLeaf("2", pullRequestOfLeaf2),
+          3: NEVER_LAUNCHED,
+          4: NEVER_LAUNCHED,
+        },
+      }),
+    )
+      .slice(1)
+      .map(({ status, needs, stackedOn }) => ({ status, needs, stackedOn }))
+  const leaf4Blocked = {
+    status: "blocked",
+    needs: [{ leaf: "3", met: false }],
+    stackedOn: null,
+  }
+  assert.deepEqual(describeLeaves3And4(null), [
+    { status: "blocked", needs: [{ leaf: "2", met: false }], stackedOn: "2" },
+    leaf4Blocked,
+  ])
+  for (const pullRequestOfLeaf2 of [
+    {},
+    { state: /** @type {const} */ ("MERGED") },
+  ])
+    assert.deepEqual(describeLeaves3And4(pullRequestOfLeaf2), [
+      {
+        status: "launchable",
+        needs: [{ leaf: "2", met: true }],
+        stackedOn: "2",
+      },
+      leaf4Blocked,
+    ])
+})

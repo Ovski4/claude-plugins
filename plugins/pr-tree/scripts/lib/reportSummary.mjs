@@ -3,9 +3,10 @@
 // orchestrator and the developer read first of a leaf. A script composes them from what
 // it saw itself, so that they do not rest on the agent's word. Pure.
 import { describePullRequestState } from "./statusText.mjs"
+import { findStepOfChecklist } from "./stepCatalog.mjs"
 
 /**
- * @param {import("./computeState.mjs").LeafState} leafState the leaf's state, with its
+ * @param {import("./computeState.mjs").LeafChecklist} leafState the leaf's state, with its
  *   report accepted
  * @param {import("./report.mjs").Report} report
  * @returns {string[]} the pull request, the size, the checks, the smoke run, and the
@@ -13,10 +14,7 @@ import { describePullRequestState } from "./statusText.mjs"
  */
 export function buildReportSummary(leafState, report) {
   /** @param {string} stepId */
-  const findStep = (stepId) =>
-    /** @type {import("./computeState.mjs").StepState} */ (
-      leafState.steps.find((step) => step.id === stepId)
-    )
+  const findStep = (stepId) => findStepOfChecklist(leafState.steps, stepId)
   const prStep = findStep("pr")
   const pullRequest = /** @type {import("./steps/pr.mjs").PrStepFacts} */ (
     prStep.facts

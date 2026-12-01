@@ -12,7 +12,7 @@ import {
   EXIT_CODE_RULE_BROKEN,
   failOnProblems,
 } from "../lib/commandFailure.mjs"
-import { computeLeafState } from "../lib/computeState.mjs"
+import { computeLeafChecklist } from "../lib/computeState.mjs"
 import { countLeafLines } from "../lib/countLeafLines.mjs"
 import { refreshPullRequestOfBranch } from "../lib/githubCache.mjs"
 import { GithubFailure } from "../lib/githubFacts.mjs"
@@ -90,7 +90,7 @@ export const reportCommand = {
       [
         `Report accepted for the leaf ${leaf.id}. It was your last act: stop here.`,
         ...buildReportSummary(
-          computeLeafState(
+          computeLeafChecklist(
             leaf,
             leafFacts,
             plan.settings,

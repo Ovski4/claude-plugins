@@ -6,32 +6,40 @@
 
 export const NC_1435_MERGE_BASE = "c7cffd9c4e650a08be8a6f68a339b70bcf0e2ed4"
 
-/** The leaf's commits, oldest first. */
+/**
+ * The leaf's commits, oldest first.
+ * @type {import("../../scripts/lib/gitFacts.mjs").LeafCommit[]}
+ */
 export const NC_1435_COMMITS = [
   {
     sha: "4bafb6e80d1f2a3b4c5d6e7f8091a2b3c4d5e6f7",
     subject:
       "feat(e2e): erase the history rows of deleted seeded devices | NC-1435",
+    trailers: [],
   },
   {
     sha: "2e97b1cf3a1b2c3d4e5f60718293a4b5c6d7e8f9",
     subject:
       "refactor(e2e): record each fake history query as it is sent | NC-1435",
+    trailers: [],
   },
   {
     sha: "9cb639531f0e1d2c3b4a5968778695a4b3c2d1e0",
     subject:
       "docs(e2e): say when DeviceLastStatus keeps a deleted device's rows | NC-1435",
+    trailers: [],
   },
   {
     sha: "a872391300112233445566778899aabbccddeeff",
     subject:
       "docs(e2e): say deleteHistoryRows trusts its caller on devices still in the app | NC-1435",
+    trailers: [],
   },
   {
     sha: "e97645a67ffeeddccbbaa9988776655443322110",
     subject:
       "fix(e2e): keep the delete's error when the history rollback fails too | NC-1435",
+    trailers: [],
   },
 ]
 

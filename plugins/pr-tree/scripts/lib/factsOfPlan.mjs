@@ -1,9 +1,24 @@
 // @ts-check
-// Everything the scripts know of the leaves of one plan, gathered once: what each leaf's
-// folder holds, what Git says of its branch, and what GitHub says of its pull request.
+// Everything the scripts know of one plan, gathered once: what each leaf's folder holds,
+// what Git says of its branch, what GitHub says of its pull request and of the feature
+// branches', and the plan as it was approved.
+import { hasRemoteBranch } from "./gitFacts.mjs"
 import { readGithubFacts } from "./githubCache.mjs"
-import { readLaunches } from "./launches.mjs"
+import { findBranchOfLaunchedLeaf, readLaunches } from "./launches.mjs"
 import { readLeafFacts } from "./leafFacts.mjs"
+import { readApprovedPlan } from "./planRender.mjs"
+import { findTargetBranches } from "./targetBranches.mjs"
+
+/**
+ * @typedef {object} FactsOfPlan
+ * @property {import("./plan.mjs").Plan | null} approvedPlan the plan as the developer
+ *   last approved it; null when no approval kept it
+ * @property {Record<string, import("./leafFacts.mjs").LeafFacts>} factsOfLeaves per leaf id
+ * @property {Record<string, import("./integrationSteps.mjs").FeatureBranchFacts>} factsOfFeatureBranches
+ *   per feature branch of the plan
+ * @property {import("./githubCache.mjs").SourceHealth} githubHealth how far what the
+ *   facts say of GitHub can be trusted
+ */
 
 /**
  * @param {object} input
@@ -12,8 +27,7 @@ import { readLeafFacts } from "./leafFacts.mjs"
  * @param {import("./plan.mjs").Plan} input.plan
  * @param {import("./settings.mjs").Settings} input.settings
  * @param {string} input.now ISO 8601 in UTC
- * @returns {{ factsOfLeaves: Record<string, import("./leafFacts.mjs").LeafFacts>, githubHealth: import("./githubCache.mjs").SourceHealth }}
- *   the facts per leaf id, and how far what they say of GitHub can be trusted
+ * @returns {FactsOfPlan}
  */
 export function readFactsOfPlan({
   mainCheckout,
@@ -23,23 +37,42 @@ export function readFactsOfPlan({
   now,
 }) {
   const launches = readLaunches(planFolder)
-  // GitHub is asked about the branch each launched leaf is on: its last launch's.
-  const branchesOfLaunchedLeaves = plan.leaves.flatMap((leaf) => {
-    const lastLaunch = launches.findLast((launch) => launch.leaf === leaf.id)
-    return lastLaunch ? [lastLaunch.branch] : []
-  })
+  /** @param {string} leafId */
+  const findBranchOfLeaf = (leafId) =>
+    findBranchOfLaunchedLeaf(launches, leafId)
+  const featureBranches = findTargetBranches(plan, settings).filter(
+    (targetBranch) => targetBranch.reason !== "main",
+  )
+  // GitHub is asked about the branch each launched leaf is on, its last launch's, and
+  // about the feature branches that have a launched leaf: the others have nothing yet.
+  const branchesToAskAbout = [
+    ...plan.leaves.flatMap((leaf) => findBranchOfLeaf(leaf.id) ?? []),
+    ...featureBranches
+      .filter(({ leafIds }) => leafIds.some(findBranchOfLeaf))
+      .map(({ branch }) => branch),
+  ]
   const { prOfBranch, health } = readGithubFacts({
     mainCheckout,
     planFolder,
-    branches: branchesOfLaunchedLeaves,
+    branches: branchesToAskAbout,
     pollSeconds: settings.github.pollSeconds,
     now,
   })
   return {
+    approvedPlan: readApprovedPlan(planFolder),
     factsOfLeaves: Object.fromEntries(
       plan.leaves.map((leaf) => [
         leaf.id,
         readLeafFacts(mainCheckout, planFolder, leaf.id, launches, prOfBranch),
+      ]),
+    ),
+    factsOfFeatureBranches: Object.fromEntries(
+      featureBranches.map(({ branch }) => [
+        branch,
+        {
+          isPushed: hasRemoteBranch(mainCheckout, branch),
+          pr: prOfBranch[branch] ?? null,
+        },
       ]),
     ),
     githubHealth: health,

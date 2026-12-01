@@ -1,0 +1,69 @@
+// @ts-check
+// `pr-tree status` on a whole plan, run as a real process: the feature branch with its
+// own checklist, and the drift Git shows.
+import assert from "node:assert/strict"
+import path from "node:path"
+import { test } from "node:test"
+import {
+  buildPullRequestNode,
+  readGithubCalls,
+  writeGithubAnswers,
+} from "./support/githubFixtures.mjs"
+import {
+  createRepoWithLaunchedLeaf,
+  LEAF_BASE,
+  LEAF_BRANCH,
+} from "./support/launchedLeaf.mjs"
+
+test("status shows the feature branch's checklist and the drift Git shows of a leaf", (testContext) => {
+  const { repo, worktree } = createRepoWithLaunchedLeaf(testContext, {
+    settings: { steps: { code: { forbiddenTrailers: ["Co-Authored-By"] } } },
+  })
+  // The orchestrator pushed the feature branch; the agent committed a file the plan
+  // gives to no leaf, with a trailer the repo forbids.
+  repo.git("", "update-ref", `refs/remotes/origin/${LEAF_BASE}`, LEAF_BASE)
+  repo.write(
+    path.join(worktree, "services/frontend/src/extra.ts"),
+    "export {}\n",
+  )
+  repo.commitAll(
+    worktree,
+    "feat(frontend): extra | NC-1520\n\nWhy.\n\nCo-Authored-By: A Model <model@example.com>",
+  )
+  writeGithubAnswers(repo, {
+    pullRequests: {
+      [LEAF_BRANCH]: [buildPullRequestNode({ number: 2105, base: LEAF_BASE })],
+      [LEAF_BASE]: [
+        buildPullRequestNode({ number: 2140, base: "main", isDraft: false }),
+      ],
+    },
+  })
+
+  const { exitCode, output } = repo.runPrTree("", "status", "NC-1499")
+  assert.equal(exitCode, 0)
+  const lines = output.split("\n")
+  assert.deepEqual(lines.slice(1, 9), [
+    "2 leaves: 0 merged, 1 with an agent at work, 0 waiting for you; 3 drift(s) from the plan",
+    "",
+    "Feature branch feature/NC-1520 (NC-1520): 2 leaves",
+    "  [x] 1. Feature branch pushed (branch): done, observed by git",
+    "  [ ] 2. Its leaves are merged (leaves-merged): waiting, observed by github; 0 / 2",
+    "  [x] 3. PR to the main branch (pr): done, observed by github; #2140 ready, into main",
+    "  [x] 4. PR checks (ci): done, observed by github; 2 passed, 1 skipped",
+    "  [ ] 5. Merged (merged): waiting, observed by github",
+  ])
+  assert.deepEqual(
+    lines.filter((line) => line.startsWith("  Drift, ")),
+    [
+      "  Drift, file-outside-plan: it changed 1 file(s) the plan gives to no leaf: services/frontend/src/extra.ts",
+      "  Drift, step-out-of-order: pr is done while an earlier step is not: setup, captures-before, code, checks, smoke, simplify, review",
+      '  Drift, commit-format: 1 commit(s) carry a forbidden trailer (Co-Authored-By): "feat(frontend): extra | NC-1520"',
+    ],
+  )
+  // One call for the leaf's branch and the feature branch, then the last push of the
+  // one pull request that is ready.
+  assert.deepEqual(readGithubCalls(repo), [
+    "api graphql",
+    "api repos/{owner}/{repo}/activity?ref=feature%2FNC-1520&per_page=10",
+  ])
+})

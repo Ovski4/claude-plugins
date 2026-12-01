@@ -50,6 +50,26 @@ export const textMatching = (pattern, expectation) =>
     expectation,
   )
 
+/**
+ * @param {unknown} value
+ * @returns {boolean} whether it is the source of a regular expression: "^feat: .+$"
+ */
+function isRegularExpressionSource(value) {
+  try {
+    return (
+      typeof value === "string" && value !== "" && Boolean(new RegExp(value))
+    )
+  } catch {
+    return false
+  }
+}
+
+/** The source of a regular expression, as `new RegExp` takes it. */
+export const regularExpressionSource = mustBe(
+  isRegularExpressionSource,
+  "a regular expression",
+)
+
 /** 0, 1, 2…: a count, a number of lines, a port. */
 export const wholeNumber = mustBe(
   (value) => Number.isInteger(value) && /** @type {number} */ (value) >= 0,

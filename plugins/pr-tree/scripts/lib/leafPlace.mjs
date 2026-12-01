@@ -2,6 +2,7 @@
 // Where a leaf stands among the leaves of its plan, for the rules that read its pull
 // request: the branch it must target, the branch of the leaf it is stacked on, and
 // which of the leaves it needs are merged. Pure.
+import { findBranchOfLaunchedLeaf } from "./launches.mjs"
 import { buildLeafBranchName } from "./targetBranches.mjs"
 
 /**
@@ -40,8 +41,8 @@ export function findLeafPlace({
     targetBranch: targetOfLeaf[leaf.id].branch,
     // The branch the parent was launched on, or the one it will get.
     parentBranch: parentLeaf
-      ? (launchesOfPlan.findLast((launch) => launch.leaf === parentLeaf.id)
-          ?.branch ?? buildLeafBranchName(parentLeaf, settings))
+      ? (findBranchOfLaunchedLeaf(launchesOfPlan, parentLeaf.id) ??
+        buildLeafBranchName(parentLeaf, settings))
       : null,
     neededLeafIdsNotMerged: leaf.needs.filter(
       (leafId) => !mergedLeafIds.includes(leafId),

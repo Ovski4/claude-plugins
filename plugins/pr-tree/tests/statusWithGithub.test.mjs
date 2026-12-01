@@ -33,6 +33,11 @@ test("status shows the pull request of a launched leaf, its checks and whose mov
   assert.deepEqual(
     keepLinesAboutGithub(repo.runPrTree("", "status", "NC-1499").output),
     [
+      // The feature branch of the two leaves has no pull request to the main branch.
+      "[ ] 2. Its leaves are merged (leaves-merged): waiting, observed by github; 0 / 2",
+      "[ ] 3. PR to the main branch (pr): waiting, observed by github",
+      "[ ] 4. PR checks (ci): waiting, observed by github",
+      "[ ] 5. Merged (merged): waiting, observed by github",
       // The leaf 4.1 is not launched: GitHub is not asked about it.
       "[ ] 8. Draft PR and self-review (pr): waiting, observed by github",
       "[ ] 11. PR checks (ci): waiting, observed by github",
@@ -53,7 +58,7 @@ test("status shows the pull request of a launched leaf, its checks and whose mov
   })
   const { state } = JSON.parse(
     repo.runPrTree("", "status", "NC-1499", "--json").output,
-  ).leaves[1].steps[12]
+  ).groups[0].leaves[1].steps[12]
   assert.equal(state, "waiting")
   assert.deepEqual(readGithubCalls(repo), ["api graphql"])
 })
@@ -84,7 +89,7 @@ test("status says so when GitHub cannot be read, and keeps what it read before",
     repo.runPrTree("", "status", "NC-1499").output,
   )
   assert.equal(
-    readBefore[4],
+    readBefore[8],
     "[x] 8. Draft PR and self-review (pr): done, observed by github; #2105 draft, into feature/NC-1520; 1 self-review(s), 0 thread(s) resolved, 0 open",
   )
   assert.match(

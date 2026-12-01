@@ -190,7 +190,7 @@ test("two commits of a leaf with one subject are refused: the subject could no l
       ...NC_1435_GIT_FACTS,
       commits: [
         ...NC_1435_COMMITS,
-        { sha: "f".repeat(40), subject: NC_1435_COMMITS[0].subject },
+        { ...NC_1435_COMMITS[0], sha: "f".repeat(40) },
       ],
     }),
     [

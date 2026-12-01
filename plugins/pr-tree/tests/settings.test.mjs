@@ -114,7 +114,8 @@ test("a settings file of the wrong shape lists every problem and gives no settin
         packages: { frontend: { setup: "pnpm install" } },
         tools: { codex: { label: "Codex" } },
         steps: {
-          code: { enabled: false },
+          // A pattern no commit subject could be tested against.
+          code: { enabled: false, commitPattern: "^(feat|fix\\(" },
           merged: { enabled: false },
           checks: { enabled: "no" },
           lint: {},
@@ -131,6 +132,7 @@ test("a settings file of the wrong shape lists every problem and gives no settin
         '"tools.codex.steps" is missing',
         '"steps.lint" is not a known field',
         '"steps.code.enabled" cannot be turned off: the tree relies on this step',
+        '"steps.code.commitPattern" must be a regular expression',
         '"steps.checks.enabled" must be true or false',
         '"steps.merged.enabled" cannot be turned off: the tree relies on this step',
       ],

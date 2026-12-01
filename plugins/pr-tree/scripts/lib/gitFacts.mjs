@@ -43,13 +43,25 @@ export function tryGit(folder, ...gitArguments) {
  *   modified line as one added line); null for a binary file
  */
 /**
+ * @typedef {object} LeafCommit
+ * @property {string} sha
+ * @property {string} subject the first line of its message
+ * @property {string[]} trailers the trailers its message ends with, one "Key: value"
+ *   each: "Co-Authored-By: Someone <someone@example.com>"
+ */
+/**
  * @typedef {object} LeafGitFacts what Git says of a leaf's branch
  * @property {string} head the last commit of the branch
  * @property {string} mergeBase the commit the leaf's work starts from: where the branch
  *   left its base
- * @property {{ sha: string, subject: string }[]} commits the leaf's own commits, oldest first
+ * @property {LeafCommit[]} commits the leaf's own commits, oldest first
  * @property {ChangedFile[]} changedFiles the leaf's diff: merge base against head
  */
+
+// What separates the fields of one commit, and its trailers from one another, in what
+// `git log` prints: two characters no commit message holds.
+const FIELD_SEPARATOR = "\x1e"
+const TRAILER_SEPARATOR = "\x1f"
 
 const CHANGE_OF_STATUS_LETTER = /** @type {const} */ ({
   A: "added",
@@ -114,16 +126,41 @@ export function readLeafGitFacts(repoFolder, branch, base) {
   return {
     head,
     mergeBase,
-    commits: runGit(repoFolder, "log", "--reverse", "--format=%H%x09%s", range)
+    commits: runGit(
+      repoFolder,
+      "log",
+      "--reverse",
+      "--format=%H%x1e%s%x1e%(trailers:only,unfold,separator=%x1f)",
+      range,
+    )
       .split("\n")
       .filter((line) => line !== "")
       .map((line) => {
-        const [sha, ...subjectParts] = line.split("\t")
-        return { sha, subject: subjectParts.join("\t") }
+        const [sha, subject, trailers] = line.split(FIELD_SEPARATOR)
+        return {
+          sha,
+          subject,
+          trailers: trailers.split(TRAILER_SEPARATOR).filter(Boolean),
+        }
       }),
     changedFiles: readChangedFiles(repoFolder, range),
   }
 }
+
+/**
+ * @param {string} repoFolder
+ * @param {string} branch "feature/NC-1520"
+ * @returns {boolean} whether the remote had this branch when the repo last fetched it
+ *   or pushed it: the remote itself is not asked
+ */
+export const hasRemoteBranch = (repoFolder, branch) =>
+  tryGit(
+    repoFolder,
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    `refs/remotes/origin/${branch}`,
+  ) !== null
 
 const NO_BRANCH_CHECKED_OUT = "HEAD"
 

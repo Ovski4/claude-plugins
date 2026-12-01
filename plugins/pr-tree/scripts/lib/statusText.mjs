@@ -1,9 +1,13 @@
 // @ts-check
 // The state of a plan as plain English text, for the person, the orchestrator or the
-// agent who runs a command: each leaf with its checklist, each step with its state, how
-// it is proven and what was seen.
+// agent who runs a command: what waits for the developer, then each target branch with
+// its leaves, each leaf with its status, its checklist and where it departs from the
+// plan, each step with its state, how it is proven and what was seen.
 
+import { describeDriftItem } from "./driftText.mjs"
 import { describeFindingsCounts } from "./findings.mjs"
+import { INTEGRATION_STEPS } from "./integrationSteps.mjs"
+import { findStepOfChecklist } from "./stepCatalog.mjs"
 
 /** @type {Record<import("./computeState.mjs").StepStateName, string>} */
 const MARK_OF_STATE = {
@@ -97,6 +101,26 @@ function describeDeveloperReview(facts, state) {
     : whereItStands
 }
 
+/**
+ * @param {import("./steps/ci.mjs").CiFacts} facts
+ * @param {import("./computeState.mjs").StepStateName} state
+ */
+const describeCi = (facts, state) =>
+  state === "waiting"
+    ? "no check on the PR's last commit yet"
+    : [
+        ...(facts.failed.length ? [`failed: ${facts.failed.join(", ")}`] : []),
+        ...(facts.cancelled.length
+          ? [
+              `cancelled: ${facts.cancelled.join(", ")}${state === "cancelled" ? " (nothing failed: to run again)" : ""}`,
+            ]
+          : []),
+        ...(facts.running.length
+          ? [`running: ${facts.running.join(", ")}`]
+          : []),
+        `${facts.passed.length} passed, ${facts.skipped.length} skipped`,
+      ].join("; ")
+
 /** @type {Record<string, DescribeWhatWasSeen>} */
 const WHAT_WAS_SEEN_OF_STEP = {
   setup: describeCommandStep,
@@ -130,23 +154,7 @@ const WHAT_WAS_SEEN_OF_STEP = {
           ]
         : []),
     ].join("; "),
-  ci: (/** @type {import("./steps/ci.mjs").CiFacts} */ facts, state) =>
-    state === "waiting"
-      ? "no check on the PR's last commit yet"
-      : [
-          ...(facts.failed.length
-            ? [`failed: ${facts.failed.join(", ")}`]
-            : []),
-          ...(facts.cancelled.length
-            ? [
-                `cancelled: ${facts.cancelled.join(", ")}${state === "cancelled" ? " (nothing failed: to run again)" : ""}`,
-              ]
-            : []),
-          ...(facts.running.length
-            ? [`running: ${facts.running.join(", ")}`]
-            : []),
-          `${facts.passed.length} passed, ${facts.skipped.length} skipped`,
-        ].join("; "),
+  ci: describeCi,
   "developer-review": describeDeveloperReview,
   merged: (
     /** @type {import("./steps/merged.mjs").MergedFacts} */ facts,
@@ -168,26 +176,54 @@ const WHAT_WAS_SEEN_OF_STEP = {
 }
 
 /**
+ * What was seen for each step of a feature branch.
+ * @type {Record<string, DescribeWhatWasSeen>}
+ */
+const WHAT_WAS_SEEN_OF_INTEGRATION_STEP = {
+  "leaves-merged": (
+    /** @type {import("./integrationSteps.mjs").LeavesMergedFacts} */ facts,
+  ) => `${facts.merged} / ${facts.total}`,
+  pr: (
+    /** @type {import("./integrationSteps.mjs").IntegrationPrFacts} */ facts,
+  ) =>
+    `#${facts.number} ${describePullRequestState(facts)}, into ${facts.base}${
+      facts.base === facts.mainBranch
+        ? ""
+        : `; it must target ${facts.mainBranch}`
+    }`,
+  ci: describeCi,
+  merged: (/** @type {{ mergedAt: string }} */ facts) =>
+    `merged ${facts.mergedAt}`,
+}
+
+/**
  * One line of a checklist: "[x] 4. Checks (checks): done, observed by command; 3
  * command(s) passed in 42 s".
  * @param {import("./computeState.mjs").StepState} step
  * @param {number} stepNumber its place in the catalog, from 1
  * @param {string} label
+ * @param {Record<string, DescribeWhatWasSeen>} [whatWasSeenOfStep] per step id of the
+ *   checklist the step belongs to; a leaf's when absent
  */
-export function describeStep(step, stepNumber, label) {
+export function describeStep(
+  step,
+  stepNumber,
+  label,
+  whatWasSeenOfStep = WHAT_WAS_SEEN_OF_STEP,
+) {
   const hasFacts = Object.keys(step.facts).length > 0
   return `${MARK_OF_STATE[step.state]} ${stepNumber}. ${label} (${step.id}): ${step.state}${
     step.state === "not-applicable"
       ? ""
       : `, ${step.level} by ${step.proof}${
           hasFacts
-            ? `; ${WHAT_WAS_SEEN_OF_STEP[step.id](step.facts, step.state)}`
+            ? `; ${whatWasSeenOfStep[step.id](step.facts, step.state)}`
             : ""
         }`
   }`
 }
 
-/** @param {import("./computeState.mjs").LeafState} leaf */
+/** @param {import("./computeState.mjs").LeafChecklist} leaf */
 function describeLaunch({ launch }) {
   if (launch.since === null) return "not launched"
   return launch.live
@@ -196,7 +232,7 @@ function describeLaunch({ launch }) {
 }
 
 /**
- * @param {import("./computeState.mjs").LeafState} leaf
+ * @param {import("./computeState.mjs").LeafChecklist} leaf
  * @param {Record<string, string>} stepLabels per step id
  * @returns {string[]} the leaf's heading, then one line per step
  */
@@ -213,6 +249,57 @@ export const describeLeaf = (leaf, stepLabels) => [
 ]
 
 /**
+ * @param {import("./computeState.mjs").LeafState} leaf
+ * @returns {string} "to-review", "blocked: needs 4.1, 4.3"
+ */
+const describeLeafStatus = (leaf) =>
+  leaf.status === "blocked"
+    ? `blocked: needs ${leaf.needs
+        .filter((need) => !need.met)
+        .map((need) => need.leaf)
+        .join(", ")}`
+    : leaf.status
+
+/** @param {number} leafCount */
+const describeLeafCount = (leafCount) =>
+  `${leafCount} ${leafCount === 1 ? "leaf" : "leaves"}`
+
+/**
+ * @param {import("./computeState.mjs").Group} group
+ * @returns {string[]} the branch's heading, then, for a feature branch, one line per
+ *   step of its own checklist
+ */
+const describeGroup = (group) => [
+  `${
+    group.kind === "main"
+      ? `To ${group.branch}`
+      : `Feature branch ${group.branch} (${group.ticket})`
+  }: ${describeLeafCount(group.leaves.length)}`,
+  ...(group.integration?.steps ?? []).map(
+    (step, stepIndex) =>
+      `  ${describeStep(step, stepIndex + 1, findStepOfChecklist(INTEGRATION_STEPS, step.id).label.en, WHAT_WAS_SEEN_OF_INTEGRATION_STEP)}`,
+  ),
+]
+
+/**
+ * @param {import("./developerQueue.mjs").QueueItem} item
+ * @returns {string} "review the leaf 4.2: #2105 https://…; quick, 80 lines; 4.3 waits
+ *   for it"
+ */
+const describeQueueItem = (item) =>
+  [
+    `${item.type} ${
+      item.node.kind === "leaf"
+        ? `the leaf ${item.node.id}`
+        : `the feature branch ${item.node.branch}`
+    }: #${item.prNumber} ${item.url}`,
+    ...(item.isQuick ? [`quick, ${item.lines} lines`] : []),
+    ...(item.unblocks.length
+      ? [`${item.unblocks.join(", ")} wait(s) for it`]
+      : []),
+  ].join("; ")
+
+/**
  * @param {import("./computeState.mjs").State} state
  * @param {Record<string, string>} stepLabels per step id
  * @returns {string}
@@ -226,7 +313,32 @@ export const describeState = (state, stepLabels) =>
           ? `changed since its approval on ${state.plan.approvedAt}: a draft again`
           : `approved on ${state.plan.approvedAt}`
     }; tool ${state.plan.tool}`,
-    ...state.leaves.flatMap((leaf) => ["", ...describeLeaf(leaf, stepLabels)]),
+    `${describeLeafCount(state.counts.leaves)}: ${state.counts.merged} merged, ${state.counts.running} with an agent at work, ${state.counts.yours} waiting for you; ${state.drift.length} drift(s) from the plan`,
+    ...(state.developerQueue.length
+      ? [
+          "",
+          "Your move, in this order:",
+          ...state.developerQueue.map(
+            (item, itemIndex) =>
+              `  ${itemIndex + 1}. ${describeQueueItem(item)}`,
+          ),
+        ]
+      : []),
+    ...state.groups.flatMap((group) => [
+      "",
+      ...describeGroup(group),
+      ...group.leaves.flatMap((leaf) => {
+        const [heading, ...stepLines] = describeLeaf(leaf, stepLabels)
+        return [
+          "",
+          `${heading}; status ${describeLeafStatus(leaf)}`,
+          ...stepLines,
+          ...state.drift
+            .filter((driftItem) => driftItem.leaf === leaf.id)
+            .map((driftItem) => `  Drift, ${describeDriftItem(driftItem)}`),
+        ]
+      }),
+    ]),
     "",
     ...(state.sources.github.error === null
       ? []

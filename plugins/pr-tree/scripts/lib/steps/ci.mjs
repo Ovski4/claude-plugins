@@ -1,5 +1,6 @@
 // @ts-check
-// Step "ci": the checks GitHub ran on the last commit of the leaf's pull request.
+// Step "ci": the checks GitHub ran on the last commit of a pull request, a leaf's or the
+// one that takes a feature branch to the main branch.
 // TODO: the versions a leaf changes in the lockfile for another package are not read
 // yet, so the jobs that cover that package are not looked for: it needs the lockfile's
 // format and each package's `ciJobs` in the settings.
@@ -20,9 +21,10 @@ import { UNDECIDED } from "./stepOutcome.mjs"
  * cancelled: nothing failed, the run is to start again, which is no failure of the
  * leaf. Else done. Undecided, with empty lists, while the commit has no check.
  * Facts: CiFacts.
- * @type {import("./stepOutcome.mjs").StepRule}
+ * @param {import("../githubFacts.mjs").PrFacts | null} pr
+ * @returns {import("./stepOutcome.mjs").StepOutcome}
  */
-export function evaluateCi({ pr }) {
+export function evaluateChecksOfPullRequest(pr) {
   if (!pr) return UNDECIDED
   /** @param {import("../githubFacts.mjs").CheckResult} result */
   const namesOfChecks = (result) =>
@@ -45,3 +47,6 @@ export function evaluateCi({ pr }) {
         : "done"
   return { state, at: null, facts }
 }
+
+/** @type {import("./stepOutcome.mjs").StepRule} */
+export const evaluateCi = ({ pr }) => evaluateChecksOfPullRequest(pr)
