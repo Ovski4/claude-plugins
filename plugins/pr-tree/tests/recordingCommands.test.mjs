@@ -211,6 +211,26 @@ test("run smoke runs the command the plan gives for the leaf, on what the last c
     },
   )
 
+  // A placeholder nothing replaces would run as the text "undefined".
+  const withUnknownPlaceholder = createRepoWithLaunchedLeaf(testContext, {
+    plan: buildPlan({
+      leaves: [buildLeaf({ smokeRun: "curl localhost:{port.api}/{id}" })],
+    }),
+  })
+  assert.deepEqual(
+    withUnknownPlaceholder.repo.runPrTree(
+      withUnknownPlaceholder.worktree,
+      "run",
+      "smoke",
+    ),
+    {
+      exitCode: 2,
+      output: "",
+      errorOutput:
+        'The smoke command of the leaf 4.2 has a placeholder nothing replaces: {port.api}, {id}. The plan must be corrected: "curl localhost:{port.api}/{id}".\n',
+    },
+  )
+
   repo.write(".pr-tree/settings.json", {
     packages: { frontend: { path: "services/frontend" } },
     steps: { smoke: { enabled: false }, checks: { enabled: false } },

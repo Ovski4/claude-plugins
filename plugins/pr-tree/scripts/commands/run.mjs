@@ -7,7 +7,10 @@ import {
   EXIT_CODE_CONFIGURED_COMMAND_FAILED,
   EXIT_CODE_NOT_USABLE,
 } from "../lib/commandFailure.mjs"
-import { buildPlaceholderValues } from "../lib/commandPlaceholders.mjs"
+import {
+  buildPlaceholderValues,
+  listUnknownPlaceholders,
+} from "../lib/commandPlaceholders.mjs"
 import { hasModifiedTrackedFiles, listTrackedFiles } from "../lib/gitFacts.mjs"
 import {
   appendRun,
@@ -40,6 +43,15 @@ export const runCommand = {
         step === "smoke" && !leaf.smokeRun
           ? `The plan gives no smoke command for the leaf ${leaf.id}: it has no smoke step.`
           : `The settings turn the step "${step}" off: the leaf ${leaf.id} has nothing to run for it.`,
+        EXIT_CODE_NOT_USABLE,
+      )
+    const unknownPlaceholders = listUnknownPlaceholders(
+      (step === "smoke" && leaf.smokeRun) || "",
+      Object.keys(settings.agentSlots.ports),
+    )
+    if (unknownPlaceholders.length)
+      throw new CommandFailure(
+        `The smoke command of the leaf ${leaf.id} has a placeholder nothing replaces: {${unknownPlaceholders.join("}, {")}}. The plan must be corrected: "${leaf.smokeRun}".`,
         EXIT_CODE_NOT_USABLE,
       )
     // The setup prepares the worktree; the other runs prove what a commit holds.
