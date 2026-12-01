@@ -263,6 +263,7 @@
   pointer-events: none;
 }
 .correction-choices label:has(input:focus-visible) {
-  outline: 2px solid currentColor;
+  /* Not the label's own colour: a picked choice is filled, its text in the surface's. */
+  outline: 2px solid var(--text);
   outline-offset: 2px;
 }

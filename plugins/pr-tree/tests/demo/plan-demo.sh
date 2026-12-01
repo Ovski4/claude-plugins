@@ -8,34 +8,31 @@
 # deleted at the end unless KEEP=1 is set, which also leaves snapshot.html to open.
 set -euo pipefail
 
-PLUGIN=$(cd "$(dirname "$0")/../.." && pwd)
-PR_TREE="node $PLUGIN/bin/pr-tree.mjs"
+source "$(dirname "$0")/demoCommands.sh"
 FIXTURE="$PLUGIN/tests/fixtures/week-planning"
-DEMO=$(mktemp -d)
-[ "${KEEP:-0}" = 1 ] || trap 'rm -rf "$DEMO"' EXIT
-export HOME="$DEMO/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
-export GIT_AUTHOR_NAME=Demo GIT_AUTHOR_EMAIL=demo@example.com
-export GIT_COMMITTER_NAME=Demo GIT_COMMITTER_EMAIL=demo@example.com
-
-say() { printf '\n\033[1m── %s\033[0m\n' "$1"; }
-run() { printf '$ pr-tree %s\n' "$*"; $PR_TREE "$@" || printf '(exit code %s)\n' "$?"; }
+export HOME="$DEMO/home"
 # Rewrites plan.json through a JavaScript expression that changes `plan`, as the
 # orchestrator would with its editor.
 edit_plan() {
-  node --input-type=module --eval "
+  PLAN_FILE="$PLAN/plan.json" node --input-type=module --eval "
     import fs from 'node:fs'
-    const plan = JSON.parse(fs.readFileSync('$PLAN/plan.json', 'utf8'))
+    const plan = JSON.parse(fs.readFileSync(process.env.PLAN_FILE, 'utf8'))
     const leaf = (id) => plan.leaves.find((each) => each.id === id)
     $1
-    fs.writeFileSync('$PLAN/plan.json', JSON.stringify(plan, null, 2))"
+    fs.writeFileSync(process.env.PLAN_FILE, JSON.stringify(plan, null, 2))"
 }
 
 REPO="$DEMO/repo"; PLAN="$REPO/.pr-tree/local/plans/NC-1499"
 mkdir -p "$REPO" "$HOME" && cd "$REPO"
 git init --quiet --initial-branch=main
-# The files the story modifies are in the repo before it.
-for file in components/dayTimeline/dayTimeline.tsx components/planningEditor/planningEditor.tsx; do
-  mkdir -p "services/frontend/src/$(dirname "$file")" && echo 'export {}' > "services/frontend/src/$file"
+# The files the story modifies without creating them are in the repo before it.
+FIXTURE_PLAN="$FIXTURE/plan.json" node --input-type=module --eval "
+  import fs from 'node:fs'
+  const owned = JSON.parse(fs.readFileSync(process.env.FIXTURE_PLAN, 'utf8')).leaves.flatMap((leaf) => leaf.owns)
+  const created = new Set(owned.filter((each) => each.change === 'create').map((each) => each.path))
+  console.log(owned.map((each) => each.path).filter((path) => !created.has(path)).join('\n'))
+" | sort -u | while read -r file; do
+  mkdir -p "$(dirname "$file")" && echo 'export {}' > "$file"
 done
 git add --all && git commit --quiet --message "chore: the repo before the story"
 
@@ -47,20 +44,20 @@ git add --all && git commit --quiet --message "chore: pr-tree settings"
 
 say "The plan starts from approved specs: a draft is refused"
 mkdir -p "$DEMO/draft" && printf '# Component props\n\nDraft: not approved by the developer\n' > "$DEMO/draft/specs.md"
-run plan init NC-1499 --title "Planning editor: see the week's planning day by day" --specs "$DEMO/draft/specs.md"
+refused 2 plan init NC-1499 --title "Planning editor: see the week's planning day by day" --specs "$DEMO/draft/specs.md"
 run plan init NC-1499 --title "Planning editor: see the week's planning day by day" --specs "$FIXTURE/specs/week-planning/specs.md"
 
 say "The orchestrator fills plan.json (here: the breakdown of the real story), then renders"
 cp "$FIXTURE/plan.json" "$PLAN/plan.json"
 run plan render NC-1499
 
-say "A leaf over the line target, two leaves on one file, a wave before the leaf it needs: each rule blocks"
+say "A leaf over the line target, a file two leaves would write at the same time, a wave before the leaf it needs: each rule blocks"
 cp "$PLAN/plan.json" "$DEMO/plan-that-holds.json"
 edit_plan "leaf('5.2').estimateLines = 450
-    leaf('4.1').owns.push({ path: 'services/frontend/src/helpers/planning/weekProfiles.ts', change: 'modify' })
-    leaf('6.2').wave = 7"
-run plan render NC-1499
-run plan approve NC-1499 --authorization "For this plan only, I authorize the agents to commit, push and open draft PRs."
+    leaf('6.1').owns.push({ path: 'services/frontend/src/components/dayTimeline/dayTimeline.tsx', change: 'modify' })
+    leaf('6.2').wave = 8"
+refused 3 plan render NC-1499
+refused 3 plan approve NC-1499 --authorization "For this plan only, I authorize the agents to commit, push and open draft PRs."
 cp "$DEMO/plan-that-holds.json" "$PLAN/plan.json"
 run plan render NC-1499
 
@@ -75,7 +72,7 @@ run plan render NC-1499 --corrected 5.2
 
 say "A model that changes what the developer decided is stopped"
 edit_plan "leaf('5.2').estimateLines = 280"
-run plan render NC-1499
+refused 3 plan render NC-1499
 edit_plan "leaf('5.2').estimateLines = 240"
 run plan render NC-1499
 
@@ -86,6 +83,7 @@ sed -n 1,30p "$PLAN/plan.md"
 say "A plan changed after its approval is a draft again"
 edit_plan "leaf('6.2').estimateLines = 200"
 run plan render NC-1499
+# The status goes on with each leaf's checklist: its first line says where the plan stands.
+run status NC-1499 | sed -n 1,2p
 run snapshot NC-1499
-[ "${KEEP:-0}" = 1 ] && printf '\nKept: %s\n' "$PLAN/snapshot.html"
-exit 0
+if [ "${KEEP:-0}" = 1 ]; then printf '\nKept: %s\n' "$PLAN/snapshot.html"; fi

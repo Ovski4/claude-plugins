@@ -8,15 +8,7 @@
 # them (plan, launch) are not built yet.
 set -euo pipefail
 
-PR_TREE="node $(cd "$(dirname "$0")/../.." && pwd)/bin/pr-tree.mjs"
-DEMO=$(mktemp -d)
-[ "${KEEP:-0}" = 1 ] || trap 'rm -rf "$DEMO"' EXIT
-export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
-export GIT_AUTHOR_NAME=Demo GIT_AUTHOR_EMAIL=demo@example.com
-export GIT_COMMITTER_NAME=Demo GIT_COMMITTER_EMAIL=demo@example.com
-
-say() { printf '\n\033[1m── %s\033[0m\n' "$1"; }
-run() { printf '$ pr-tree %s\n' "$*"; $PR_TREE "$@" || printf '(exit code %s)\n' "$?"; }
+source "$(dirname "$0")/demoCommands.sh"
 
 REPO="$DEMO/repo"; WORKTREE="$DEMO/NC-1499-day-timeline"; PLAN="$REPO/.pr-tree/local/plans/NC-1499"
 mkdir -p "$REPO/services/frontend/src" "$PLAN" && cd "$REPO"
@@ -69,7 +61,7 @@ printf '{"leaf":"4.2","at":"2026-11-27T09:12:00.000Z","slot":0,"briefHash":"demo
 
 cd "$WORKTREE"
 say "From the leaf's worktree, before anything: the gate lists every missing step"
-run gate
+refused 3 gate
 
 say "Steps 1 and 2: setup, then the \"before\" captures"
 run run setup
@@ -79,7 +71,7 @@ run capture before "$DEMO/captures"
 say "Step 3: the code, in a commit; an edit left uncommitted stops the checks"
 echo 'export const HOURS = 12' > services/frontend/src/dayTimeline.tsx
 printf 'one\ntwo\n' > services/frontend/src/dayTimeline.test.tsx
-run run checks
+refused 2 run checks
 git add --all && git commit --quiet --message "feat(frontend): compact day timeline | NC-1520"
 FEATURE=$(git rev-parse HEAD)
 run lines
@@ -103,7 +95,7 @@ run findings simplify "$DEMO/simplify.json"
 run findings review "$DEMO/review.json"
 
 say "The kept finding's commit came after the checks and the smoke run: the gate refuses"
-run gate
+refused 3 gate
 run run checks
 run run smoke
 run gate
@@ -120,7 +112,7 @@ report() { cat <<JSON
   "unsettledChoices": [], "briefProblems": [] }
 JSON
 }
-report 120 > "$DEMO/report.json"; run report "$DEMO/report.json"
+report 120 > "$DEMO/report.json"; refused 3 report "$DEMO/report.json"
 report 3 > "$DEMO/report.json"; run report "$DEMO/report.json"
 
 say "From the main checkout: the leaf's checklist"
