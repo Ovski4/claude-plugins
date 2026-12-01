@@ -134,16 +134,16 @@ function listWaveProblems({ plan }) {
         subject: String(wave),
         text: `the wave ${wave} has ${idsOfLeavesWithAgent.length} leaves written by an agent, for ${plan.settings.agentsPerWave} agents at a time`,
       },
-      ...listRepeatedValues(leavesOfWave.flatMap((leaf) => leaf.uses)).map(
-        (resource) => ({
-          rule: "X1",
-          leafIds: leavesOfWave
-            .filter((leaf) => leaf.uses.includes(resource))
-            .map((leaf) => leaf.id),
-          subject: resource,
-          text: `several leaves of the wave ${wave} use "${resource}", which one agent at a time may use`,
-        }),
-      ),
+      ...listRepeatedValues(
+        leavesOfWave.flatMap((leaf) => [...new Set(leaf.uses)]),
+      ).map((resource) => ({
+        rule: "X1",
+        leafIds: leavesOfWave
+          .filter((leaf) => leaf.uses.includes(resource))
+          .map((leaf) => leaf.id),
+        subject: resource,
+        text: `several leaves of the wave ${wave} use "${resource}", which one agent at a time may use`,
+      })),
     ])
   })
 }

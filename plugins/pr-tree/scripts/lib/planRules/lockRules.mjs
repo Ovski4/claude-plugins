@@ -3,8 +3,12 @@
 // corrected, and what a leaf promised once an agent was started on it.
 import { isDeepStrictEqual } from "node:util"
 
-/** What a launched leaf keeps: its agent's brief was written from these. */
+/**
+ * What a launched leaf keeps: its agent's brief was written from these, and its branch is
+ * named after its ticket and its slug.
+ */
 const FIELDS_LOCKED_AT_LAUNCH = /** @type {const} */ ([
+  "slug",
   "ticket",
   "owns",
   "needs",

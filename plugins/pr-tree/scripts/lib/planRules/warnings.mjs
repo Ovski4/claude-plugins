@@ -1,7 +1,11 @@
 // @ts-check
 // What is worth a second look in a plan and does not hold its approval back.
+import path from "node:path"
 import { keepProblems } from "../commandFailure.mjs"
 import { listRepeatedValues } from "../shape.mjs"
+
+// What a package's folder is called when it is the repo itself, once written as a folder.
+const WHOLE_REPO = "./"
 
 // Under this estimate a leaf that is no contract may be too small to be worth a PR.
 const SMALL_LEAF_LINES = 20
@@ -16,6 +20,8 @@ export function listWarnings({ plan, facts }) {
   )
   return plan.leaves.flatMap((leaf) => {
     const packagePath = facts.settings.packages[leaf.package]?.path
+    // "services/frontend/" for "services/frontend" as for "./services/frontend/".
+    const packageFolder = path.posix.normalize(`${packagePath}/`)
     /**
      * @param {string} rule
      * @param {string} subject
@@ -41,14 +47,17 @@ export function listWarnings({ plan, facts }) {
           leaf.lane,
           `the lane "${leaf.lane}" has a single leaf, ${leaf.id}`,
         ),
-      ...(packagePath === undefined ? [] : leaf.owns).map(
-        ({ path, change }) =>
-          change === "modify" &&
-          !path.startsWith(`${packagePath}/`) &&
+      ...(packagePath === undefined || packageFolder === WHOLE_REPO
+        ? []
+        : leaf.owns
+      ).map(
+        (owned) =>
+          owned.change === "modify" &&
+          !owned.path.startsWith(packageFolder) &&
           warning(
             "modify-outside-package",
-            path,
-            `the leaf ${leaf.id} modifies ${path}, outside its package ${leaf.package} (${packagePath})`,
+            owned.path,
+            `the leaf ${leaf.id} modifies ${owned.path}, outside its package ${leaf.package} (${packagePath})`,
           ),
       ),
     ])

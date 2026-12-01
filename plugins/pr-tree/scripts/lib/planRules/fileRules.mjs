@@ -2,6 +2,7 @@
 // The rules on the files the leaves own: two agents never write the same file at the
 // same time, a created file is new, a modified file exists by the time its leaf starts.
 import { keepProblems } from "../commandFailure.mjs"
+import { listRepeatedValues } from "../shape.mjs"
 
 /**
  * @param {import("../planRules.mjs").PlanContext} context
@@ -11,11 +12,21 @@ export function listFileProblems({ plan, facts, leafById, neededIdsOfLeaf }) {
   /** @type {Map<string, { leaf: import("../plan.mjs").Leaf, change: "create" | "modify" }[]>} */
   const ownersOfPath = new Map()
   for (const leaf of plan.leaves)
-    for (const { path, change } of leaf.owns)
-      ownersOfPath.set(path, [
-        ...(ownersOfPath.get(path) ?? []),
-        { leaf, change },
-      ])
+    for (const { path, change } of leaf.owns) {
+      const owners = ownersOfPath.get(path) ?? []
+      // A path a leaf lists twice is one problem of that leaf, not two owners.
+      if (!owners.some((owner) => owner.leaf === leaf))
+        ownersOfPath.set(path, [...owners, { leaf, change }])
+    }
+  /** @type {import("../planRules.mjs").PlanProblem[]} */
+  const problemsOfPathsListedTwice = plan.leaves.flatMap((leaf) =>
+    listRepeatedValues(leaf.owns.map((owned) => owned.path)).map((path) => ({
+      rule: "F1",
+      leafIds: [leaf.id],
+      subject: path,
+      text: `the leaf ${leaf.id} lists ${path} several times among the files it owns`,
+    })),
+  )
 
   /** @type {import("../planRules.mjs").PlanProblem[]} */
   const problemsOfSharedPaths = [...ownersOfPath].flatMap(([path, owners]) => {
@@ -84,5 +95,9 @@ export function listFileProblems({ plan, facts, leafById, neededIdsOfLeaf }) {
       }),
     ),
   )
-  return [...problemsOfSharedPaths, ...problemsOfPathsInRepo]
+  return [
+    ...problemsOfPathsListedTwice,
+    ...problemsOfSharedPaths,
+    ...problemsOfPathsInRepo,
+  ]
 }

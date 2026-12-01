@@ -12,7 +12,9 @@ import { listStepsOfLeaf } from "../stepCatalog.mjs"
 export function listSettingsProblems({ plan, facts }) {
   const { settings, stepsWithPrompt } = facts
   const { tool } = plan.settings
-  const toolSettings = settings.tools[tool]
+  const toolSettings = Object.hasOwn(settings.tools, tool)
+    ? settings.tools[tool]
+    : undefined
   /**
    * @param {string} rule
    * @param {string} subject
@@ -44,16 +46,21 @@ export function listSettingsProblems({ plan, facts }) {
         tool,
         `the plan's tool "${tool}" is not a key of "tools" in the settings (${Object.keys(settings.tools).join(", ") || "none"})`,
       ),
-    ...(toolSettings ? idsOfStepsNamedByTool : []).map(
-      (stepId) =>
-        !Object.hasOwn(toolSettings.steps, stepId) &&
-        !stepsWithPrompt.includes(stepId) &&
-        problem(
-          "T1",
-          stepId,
-          `nobody knows how to do the step "${stepId}" with the tool ${tool}: name it in "tools.${tool}.steps" of the settings, or write .pr-tree/prompts/${stepId}.md`,
-        ),
-    ),
+    ...(toolSettings
+      ? idsOfStepsNamedByTool
+          .filter(
+            (stepId) =>
+              !Object.hasOwn(toolSettings.steps, stepId) &&
+              !stepsWithPrompt.includes(stepId),
+          )
+          .map((stepId) =>
+            problem(
+              "T1",
+              stepId,
+              `nobody knows how to do the step "${stepId}" with the tool ${tool}: name it in "tools.${tool}.steps" of the settings, or write .pr-tree/prompts/${stepId}.md`,
+            ),
+          )
+      : []),
     ...plan.questions.map((question) => {
       if (question.answer === undefined)
         return problem(

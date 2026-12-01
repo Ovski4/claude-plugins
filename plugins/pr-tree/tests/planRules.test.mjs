@@ -275,6 +275,18 @@ test("F1 and F2: no file is created twice, nor owned by two leaves that could be
       "F2 4.2,4.3: services/frontend/src/dayTimeline.tsx is owned by the leaves 4.2 and 4.3, which do not need one another: two agents would write it at the same time",
     ],
   )
+  // A path listed twice by one leaf is that leaf's problem, not two owners of the file.
+  assert.deepEqual(
+    listProblems(
+      buildPlanWith({
+        owns: [...ownsDayTimeline, ...ownsDayTimeline],
+        uses: ["e2e-stack", "e2e-stack"],
+      }),
+    ),
+    [
+      "F1 4.2: the leaf 4.2 lists services/frontend/src/dayTimeline.tsx several times among the files it owns",
+    ],
+  )
   // A leaf may modify again the file of a leaf it needs.
   assert.deepEqual(
     listProblems(
@@ -472,6 +484,16 @@ test("P1, T1 and Q1: the plan's settings hold together, its tool knows every ste
       'T1 : the plan\'s tool "codex" is not a key of "tools" in the settings (claude-code)',
     ],
   )
+  // A name every object has is no tool of the settings either.
+  assert.deepEqual(
+    listProblems({
+      ...plan,
+      settings: { ...plan.settings, tool: "constructor" },
+    }),
+    [
+      'T1 : the plan\'s tool "constructor" is not a key of "tools" in the settings (claude-code)',
+    ],
+  )
   const settingsWithoutReviewName = {
     ...SETTINGS_FILE,
     tools: { "claude-code": { steps: { simplify: "/simplify" } } },
@@ -551,6 +573,7 @@ test("K1 and K2: what the developer decided and what a launched leaf promised do
     listProblems(
       buildPlanWith({
         kind: "logic",
+        slug: "day-title",
         owns: [
           { path: "services/frontend/src/dayTimeline.tsx", change: "modify" },
         ],
@@ -558,6 +581,7 @@ test("K1 and K2: what the developer decided and what a launched leaf promised do
       { launchedLeaves },
     ),
     [
+      'K2 4.2: the leaf 4.2 was launched and its "slug" changed since: add a leaf for the remainder instead',
       'K2 4.2: the leaf 4.2 was launched and its "owns" changed since: add a leaf for the remainder instead',
       'K2 4.2: the leaf 4.2 was launched and its "kind" changed since: add a leaf for the remainder instead',
     ],
@@ -611,6 +635,21 @@ test("warnings name a very small leaf, a lane with one leaf and a file modified 
       },
     ],
   )
+  // A package that is the whole repo, or written with a slash at its end, holds its files.
+  const modifiesDayTimeline = buildPlanWith({ lane: "Week view" })
+  for (const packagePath of [".", "./", "services/frontend/"])
+    assert.deepEqual(
+      listPlanWarnings(
+        modifiesDayTimeline,
+        buildFacts({
+          settings: buildSettings({
+            ...SETTINGS_FILE,
+            packages: { frontend: { path: packagePath } },
+          }),
+        }),
+      ),
+      [],
+    )
   // A leaf of a package the settings do not declare is a problem, not a warning.
   assert.deepEqual(
     listPlanWarnings(
