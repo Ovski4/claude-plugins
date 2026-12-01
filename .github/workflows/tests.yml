@@ -54,3 +54,24 @@ jobs:
         with:
           node-version: 24
       - run: node --test
+
+  pr-tree:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: plugins/pr-tree
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run typecheck
+      # Runs every test and fails under 100 % coverage of scripts/.
+      - run: npm run coverage
+      # The page of a plan, opened in a real browser.
+      - run: npx playwright install --with-deps firefox
+      - run: npm run e2e
+      # The demos play the real commands on a throwaway repo: each must run to its end.
+      - run: tests/demo/core-demo.sh
+      - run: tests/demo/plan-demo.sh
