@@ -210,6 +210,22 @@ test("run smoke runs the command the plan gives for the leaf, on what the last c
         "The plan gives no smoke command for the leaf 4.2: it has no smoke step.\n",
     },
   )
+
+  repo.write(".pr-tree/settings.json", {
+    packages: { frontend: { path: "services/frontend" } },
+    steps: { smoke: { enabled: false }, checks: { enabled: false } },
+  })
+  repo.git(worktree, "checkout", "--quiet", ".")
+  assert.deepEqual(
+    [
+      repo.runPrTree(worktree, "run", "smoke").errorOutput,
+      repo.runPrTree(worktree, "run", "checks").errorOutput,
+    ],
+    [
+      'The settings turn the step "smoke" off: the leaf 4.2 has nothing to run for it.\n',
+      'The settings turn the step "checks" off: the leaf 4.2 has nothing to run for it.\n',
+    ],
+  )
 })
 
 test("step records the start of a step the agent does and a file proves, and refuses any other", (testContext) => {

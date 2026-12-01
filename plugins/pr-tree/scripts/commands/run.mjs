@@ -16,6 +16,7 @@ import {
   runConfiguredCommands,
 } from "../lib/runs.mjs"
 import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
+import { listStepIdsOfLeaf } from "../lib/stepCatalog.mjs"
 
 /** @type {import("../cli.mjs").Command} */
 export const runCommand = {
@@ -34,12 +35,16 @@ export const runCommand = {
         `The leaf ${leaf.id} is of the package "${leaf.package}", which the settings do not declare. Packages: ${Object.keys(settings.packages).join(", ") || "none"}.`,
         EXIT_CODE_NOT_USABLE,
       )
-    if (step === "smoke" && !leaf.smokeRun)
+    if (!listStepIdsOfLeaf(leaf, settings).includes(step))
       throw new CommandFailure(
-        `The plan gives no smoke command for the leaf ${leaf.id}: it has no smoke step.`,
+        step === "smoke" && !leaf.smokeRun
+          ? `The plan gives no smoke command for the leaf ${leaf.id}: it has no smoke step.`
+          : `The settings turn the step "${step}" off: the leaf ${leaf.id} has nothing to run for it.`,
         EXIT_CODE_NOT_USABLE,
       )
-    if (step !== "setup" && hasModifiedTrackedFiles(worktree.root))
+    // The setup prepares the worktree; the other runs prove what a commit holds.
+    const isRecordedForCommit = step !== "setup"
+    if (isRecordedForCommit && hasModifiedTrackedFiles(worktree.root))
       throw new CommandFailure(
         `A tracked file holds an edit that is not committed. A run of ${step} is recorded for the commit the worktree is on, so it must run on what that commit holds: commit the edit or discard it, then run pr-tree run ${step} again.`,
         EXIT_CODE_NOT_USABLE,
@@ -76,7 +81,7 @@ export const runCommand = {
     const skippedCount = run.commands.filter(({ skipped }) => skipped).length
     print(
       `${step} recorded on ${worktree.head.slice(0, 9)}: ${run.commands.length - skippedCount} command(s) passed, ${skippedCount} skipped.${
-        step !== "setup"
+        isRecordedForCommit
           ? " A commit made after this run makes it stale: run it again before pr-tree gate."
           : ""
       }`,
