@@ -11,8 +11,30 @@ const FIXTURE_FOLDER = fileURLToPath(
   new URL("../fixtures/week-planning", import.meta.url),
 )
 
-/** @returns {import("../../scripts/lib/plan.mjs").Plan} the plan as the orchestrator wrote it */
-export const readWeekPlanningPlan = () =>
+/** @typedef {import("../../scripts/lib/plan.mjs").Plan} Plan */
+/** @typedef {import("../../scripts/lib/plan.mjs").Leaf} Leaf */
+
+/**
+ * @param {Plan} plan
+ * @param {string} leafId
+ * @param {Partial<Leaf> | ((leaf: Leaf) => Partial<Leaf>)} changes the fields of the leaf
+ *   that change, or what works them out from the leaf
+ * @returns {Plan} the plan with that leaf changed
+ */
+export const changeLeaf = (plan, leafId, changes) => ({
+  ...plan,
+  leaves: plan.leaves.map((leaf) =>
+    leaf.id === leafId
+      ? {
+          ...leaf,
+          ...(typeof changes === "function" ? changes(leaf) : changes),
+        }
+      : leaf,
+  ),
+})
+
+/** @returns {Plan} the plan as the orchestrator wrote it */
+const readWeekPlanningPlan = () =>
   JSON.parse(fs.readFileSync(path.join(FIXTURE_FOLDER, "plan.json"), "utf8"))
 
 /**
@@ -28,39 +50,40 @@ export function createRepoWithWeekPlanningStory(testContext) {
     fs.readFileSync(path.join(FIXTURE_FOLDER, "settings.json"), "utf8"),
   )
   // The files the story modifies without creating them are in the repo before it.
-  const createdPaths = plan.leaves.flatMap((leaf) =>
-    leaf.owns.filter((owned) => owned.change === "create"),
+  const ownedFiles = plan.leaves.flatMap((leaf) => leaf.owns)
+  const createdPaths = new Set(
+    ownedFiles
+      .filter((owned) => owned.change === "create")
+      .map((owned) => owned.path),
   )
-  for (const leaf of plan.leaves)
-    for (const owned of leaf.owns)
-      if (!createdPaths.some((created) => created.path === owned.path))
-        repo.write(owned.path, "export {}\n")
+  for (const owned of ownedFiles)
+    if (!createdPaths.has(owned.path)) repo.write(owned.path, "export {}\n")
   repo.commitAll("", "chore: the repo before the story")
-  const story = plan.story.key
-  const planFolder = path.join(repo.root, ".pr-tree/local/plans", story)
+  const storyKey = plan.story.key
+  const planFolder = path.join(repo.root, ".pr-tree/local/plans", storyKey)
   /** @param {string[]} words what follows "pr-tree" */
   const run = (...words) => repo.runPrTree("", ...words)
   run(
     "plan",
     "init",
-    story,
+    storyKey,
     "--title",
     plan.story.title,
     "--specs",
     path.join(FIXTURE_FOLDER, "specs/week-planning/specs.md"),
   )
-  /** @param {import("../../scripts/lib/plan.mjs").Plan} changedPlan */
+  /** @param {Plan} changedPlan */
   const writePlan = (changedPlan) =>
     repo.write(path.join(planFolder, "plan.json"), changedPlan)
   writePlan(plan)
   return {
     repo,
-    story,
+    storyKey,
     planFolder,
     plan,
     writePlan,
     run,
-    /** @returns {import("../../scripts/lib/plan.mjs").Plan} plan.json as it is */
+    /** @returns {Plan} plan.json as it is */
     readPlan: () =>
       JSON.parse(fs.readFileSync(path.join(planFolder, "plan.json"), "utf8")),
     /** @param {string} file from the plan folder */

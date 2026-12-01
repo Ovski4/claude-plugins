@@ -6,26 +6,15 @@ import assert from "node:assert/strict"
 import path from "node:path"
 import { test } from "node:test"
 import { PLAN_RULES } from "../scripts/lib/planRules/ruleCatalog.mjs"
-import { createRepoWithWeekPlanningStory } from "./support/weekPlanningStory.mjs"
+import {
+  changeLeaf,
+  createRepoWithWeekPlanningStory,
+} from "./support/weekPlanningStory.mjs"
 
 /** @typedef {import("../scripts/lib/plan.mjs").Plan} Plan */
-/** @typedef {import("../scripts/lib/plan.mjs").Leaf} Leaf */
 
 const AUTHORIZATION =
   "For this plan only, I authorize the agents to commit, push and open draft PRs for its leaves."
-
-/**
- * @param {Plan} plan
- * @param {string} leafId
- * @param {(leaf: Leaf) => Partial<Leaf>} change the fields of the leaf that change
- * @returns {Plan}
- */
-const changeLeaf = (plan, leafId, change) => ({
-  ...plan,
-  leaves: plan.leaves.map((leaf) =>
-    leaf.id === leafId ? { ...leaf, ...change(leaf) } : leaf,
-  ),
-})
 
 /**
  * One way to break each rule a plan is checked against before anything is launched,
@@ -44,21 +33,14 @@ const WAYS_TO_BREAK_A_RULE = {
   L6: (plan) => changeLeaf(plan, "5.3", () => ({ smokeRun: "ls {anyFile}" })),
   O1: (plan) => changeLeaf(plan, "2.3", () => ({ writtenBy: "orchestrator" })),
   F1: (plan) =>
-    changeLeaf(plan, "2.4", (leaf) => ({
-      owns: [
-        ...leaf.owns,
-        {
-          path: "services/frontend/src/helpers/planning/weekProfiles.ts",
-          change: "create",
-        },
-      ],
-    })),
+    changeLeaf(plan, "2.3", (leaf) => ({ owns: [...leaf.owns, leaf.owns[0]] })),
+  // The leaf 6.1 does not need the leaf 5.1, which modifies the same file.
   F2: (plan) =>
-    changeLeaf(plan, "4.1", (leaf) => ({
+    changeLeaf(plan, "6.1", (leaf) => ({
       owns: [
         ...leaf.owns,
         {
-          path: "services/frontend/src/helpers/planning/weekProfiles.ts",
+          path: "services/frontend/src/components/dayTimeline/dayTimeline.tsx",
           change: "modify",
         },
       ],
@@ -72,7 +54,7 @@ const WAYS_TO_BREAK_A_RULE = {
     })),
   N1: (plan) => changeLeaf(plan, "2.3", () => ({ needs: ["2.2", "9.9"] })),
   N2: (plan) => changeLeaf(plan, "4.1", () => ({ needs: [] })),
-  N3: (plan) => changeLeaf(plan, "5.2", () => ({ wave: 5 })),
+  N3: (plan) => changeLeaf(plan, "6.2", () => ({ wave: 8 })),
   S1: (plan) => changeLeaf(plan, "5.3", () => ({ stackedOn: "4.1" })),
   W1: (plan) => changeLeaf(plan, "6.1", () => ({ wave: 5 })),
   X1: (plan) => changeLeaf(plan, "5.2", () => ({ uses: ["staging-database"] })),
@@ -89,8 +71,12 @@ const WAYS_TO_BREAK_A_RULE = {
 }
 
 test("the breakdown of a real story renders, and each rule broken in turn holds its approval back", (testContext) => {
-  const { story, plan, writePlan, run } =
-    createRepoWithWeekPlanningStory(testContext)
+  const {
+    storyKey: story,
+    plan,
+    writePlan,
+    run,
+  } = createRepoWithWeekPlanningStory(testContext)
   const rendered = run("plan", "render", story)
   assert.equal(rendered.exitCode, 0)
   assert.match(
@@ -107,7 +93,12 @@ test("the breakdown of a real story renders, and each rule broken in turn holds 
     writePlan(breakRule(plan))
     const { exitCode, errorOutput } = run("plan", "render", story)
     assert.equal(exitCode, 3, `breaking ${rule} must hold the plan back`)
-    assert.match(errorOutput, new RegExp(`^- ${rule}[ :]`, "m"))
+    // The rule is the only one broken: the plan is held back by it, and by no other.
+    assert.deepEqual(
+      [...errorOutput.matchAll(/^- (\w+)[ :]/gm)].map(([, ruleId]) => ruleId),
+      [rule],
+      errorOutput,
+    )
     const refusal = run(
       "plan",
       "approve",
@@ -126,8 +117,15 @@ test("the breakdown of a real story renders, and each rule broken in turn holds 
 })
 
 test("the approval of the real story's plan writes plan.md, and a launched leaf keeps what it promised", (testContext) => {
-  const { repo, story, planFolder, run, readPlan, readText, writePlan } =
-    createRepoWithWeekPlanningStory(testContext)
+  const {
+    repo,
+    storyKey: story,
+    planFolder,
+    run,
+    readPlan,
+    readText,
+    writePlan,
+  } = createRepoWithWeekPlanningStory(testContext)
   assert.equal(run("plan", "render", story).exitCode, 0)
   assert.equal(
     run("plan", "approve", story, "--authorization", AUTHORIZATION).exitCode,
@@ -146,7 +144,7 @@ test("the approval of the real story's plan writes plan.md, and a launched leaf 
     "feature/NC-1521",
   ])
     assert.ok(planSummary.includes(branch), `plan.md names ${branch}`)
-  assert.match(readText("briefs/5.2.md"), new RegExp(AUTHORIZATION))
+  assert.ok(readText("briefs/5.2.md").includes(AUTHORIZATION))
 
   // An agent was started on the leaf 5.1: its slug names its branch, and stays.
   repo.write(

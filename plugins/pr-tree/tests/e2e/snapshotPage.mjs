@@ -44,10 +44,10 @@ export async function openBrowserOnPlan(
 export async function openSnapshotInBrowser(testContext) {
   const repoWithPlan = createRepoWithFilledPlan(testContext)
   repoWithPlan.runPlan("render", "NC-1499")
-  const browser = await openBrowserOnPlan(testContext, {
+  const pageOnPlan = await openBrowserOnPlan(testContext, {
     ...repoWithPlan,
     storyKey: "NC-1499",
   })
-  await browser.takeSnapshot()
-  return { ...repoWithPlan, ...browser }
+  await pageOnPlan.takeSnapshot()
+  return { ...repoWithPlan, ...pageOnPlan }
 }

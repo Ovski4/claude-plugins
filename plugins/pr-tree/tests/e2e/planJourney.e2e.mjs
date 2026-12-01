@@ -5,7 +5,10 @@
 // Run with `npm run e2e`.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { createRepoWithWeekPlanningStory } from "../support/weekPlanningStory.mjs"
+import {
+  changeLeaf,
+  createRepoWithWeekPlanningStory,
+} from "../support/weekPlanningStory.mjs"
 import { openBrowserOnPlan } from "./snapshotPage.mjs"
 
 test("a plan that breaks a rule is fixed, corrected by the developer from the page, approved with their words, and written as plan.md", async (testContext) => {
@@ -13,27 +16,22 @@ test("a plan that breaks a rule is fixed, corrected by the developer from the pa
   const { plan, writePlan, readPlan, run, readText } = story
   const { page, scriptErrors, takeSnapshot } = await openBrowserOnPlan(
     testContext,
-    { ...story, storyKey: story.story },
+    story,
   )
   /**
    * @param {string} leafId
    * @param {Partial<import("../../scripts/lib/plan.mjs").Leaf>} changes
    */
-  const changeLeaf = (leafId, changes) =>
-    writePlan({
-      ...readPlan(),
-      leaves: readPlan().leaves.map((leaf) =>
-        leaf.id === leafId ? { ...leaf, ...changes } : leaf,
-      ),
-    })
+  const changeLeafOfPlan = (leafId, changes) =>
+    writePlan(changeLeaf(readPlan(), leafId, changes))
   /** @param {string} leafId */
   const stateOf = (leafId) =>
     page.locator(`tr[data-leaf="${leafId}"] .leaf-state`).textContent()
 
   // The orchestrator's first plan has a leaf over the line target: the render refuses
   // it, and the page says which leaf and why, without offering the approval.
-  changeLeaf("5.2", { estimateLines: 450 })
-  assert.equal(run("plan", "render", story.story).exitCode, 3)
+  changeLeafOfPlan("5.2", { estimateLines: 450 })
+  assert.equal(run("plan", "render", story.storyKey).exitCode, 3)
   await takeSnapshot()
   assert.equal(await page.locator("#approval").textContent(), "Draft")
   assert.deepEqual(
@@ -61,7 +59,7 @@ test("a plan that breaks a rule is fixed, corrected by the developer from the pa
 
   // The orchestrator brings the leaf back under the target and renders again.
   writePlan(plan)
-  assert.equal(run("plan", "render", story.story).exitCode, 0)
+  assert.equal(run("plan", "render", story.storyKey).exitCode, 0)
   await takeSnapshot()
   assert.equal(await stateOf("5.2"), "Ready")
   assert.equal(await page.locator("#approve-button").isVisible(), true)
@@ -74,15 +72,20 @@ test("a plan that breaks a rule is fixed, corrected by the developer from the pa
     .locator('textarea[data-correction="leaf:5.2"]')
     .fill("The stories of the rows go to a later leaf: 240 lines.")
   await page.locator('tr[data-leaf="2.4"] .leaf-pick').click()
-  // A choice is picked from the keyboard: the second option, with the arrow key.
-  await page.locator('#leaf-panel fieldset input[type="radio"]').first().focus()
+  // A choice is picked from the keyboard: the second option, with the arrow key. The
+  // panel is drawn again, and the keyboard stays on the option picked.
+  const choices = page.locator('#leaf-panel fieldset input[type="radio"]')
+  await choices.first().focus()
   await page.keyboard.press("ArrowRight")
-  assert.equal(
-    await page
-      .locator('#leaf-panel fieldset input[type="radio"]')
-      .nth(1)
-      .evaluate((choice) => choice === document.activeElement),
-    true,
+  assert.deepEqual(
+    [
+      await choices.first().isChecked(),
+      await choices.nth(1).isChecked(),
+      await choices
+        .nth(1)
+        .evaluate((choice) => choice === document.activeElement),
+    ],
+    [false, true, true],
   )
   assert.equal(await page.locator("#approve-button").isHidden(), true)
   await page.locator("#feedback-copy").click()
@@ -97,14 +100,14 @@ test("a plan that breaks a rule is fixed, corrected by the developer from the pa
   const answer = Number(
     /^- question p1: option (\d)/m.exec(correctionsText)?.[1],
   )
-  changeLeaf("5.2", { estimateLines: 240, decidedBy: "developer" })
+  changeLeafOfPlan("5.2", { estimateLines: 240, decidedBy: "developer" })
   writePlan({
     ...readPlan(),
     developerDecisions: [...plan.developerDecisions, words],
     questions: plan.questions.map((question) => ({ ...question, answer })),
   })
   assert.equal(
-    run("plan", "render", story.story, "--corrected", "5.2").exitCode,
+    run("plan", "render", story.storyKey, "--corrected", "5.2").exitCode,
     0,
   )
   await takeSnapshot()
@@ -134,7 +137,7 @@ test("a plan that breaks a rule is fixed, corrected by the developer from the pa
   const authorization = /« (.*) »/.exec(approvalText)?.[1] ?? ""
   assert.match(authorization, /^For this plan only, I authorize the agents /)
   assert.equal(
-    run("plan", "approve", story.story, "--authorization", authorization)
+    run("plan", "approve", story.storyKey, "--authorization", authorization)
       .exitCode,
     0,
   )
