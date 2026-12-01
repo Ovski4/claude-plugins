@@ -78,7 +78,7 @@ Next: show the plan to the developer and apply their corrections. Once they appr
   })
   assert.match(
     readText("briefs/4.2.md"),
-    /^You write ONE leaf of the story NC-1499 .*\n## Authorization \(the developer's own words, for this plan\)\n\nThe plan is not approved yet: /s,
+    /^You write ONE leaf of the story NC-1499 .*\n## Authorization \(the developer's own words, for this plan\)\n\nThe plan is not approved as it is: /s,
   )
   assert.match(readText("briefs/4.1.md"), /\nNC-1520 « Planning types »\n/)
   assert.equal(
@@ -110,8 +110,22 @@ test("plan render reads the repo's prompts, its fixed brief and the other plans,
     exitCode: 2,
     output: "",
     errorOutput:
-      '--corrected names the leaf "9", which the plan of NC-1499 does not have.\n',
+      '--corrected names the leaf "9", which the plan of NC-1499 neither has nor had among those the developer decided.\n',
   })
+
+  // The plan is built on the main branch as the remote has it, whatever is checked out:
+  // a file committed locally since is not there for a leaf that starts from the remote.
+  repo.git("", "update-ref", "refs/remotes/origin/main", "HEAD")
+  repo.write("services/frontend/src/planning.ts", "export {}\n")
+  repo.commitAll("", "wip: not pushed")
+  assert.equal(runPlan("render", "NC-1499").exitCode, 0)
+  repo.git("", "update-ref", "refs/remotes/origin/main", "HEAD")
+  assert.match(
+    runPlan("render", "NC-1499").errorOutput,
+    /\nBroken rules:\n- F3 \(4\.1\): the leaf 4\.1 creates services\/frontend\/src\/planning\.ts, which exists already\n$/,
+  )
+  repo.git("", "update-ref", "-d", "refs/remotes/origin/main")
+  repo.git("", "reset", "--quiet", "--hard", "HEAD~1")
 
   // A tool that does not name the review step: the repo's prompt for it is enough.
   const settings = {
@@ -130,6 +144,7 @@ test("plan render reads the repo's prompts, its fixed brief and the other plans,
   // A plan folder that cannot be read keeps its line in the index, and the others theirs.
   repo.write(".pr-tree/local/plans/week-view/plan.json", { story: {} })
   repo.write(".pr-tree/local/plans/month-view/notes.md", "no plan yet\n")
+  repo.write(".pr-tree/local/plans/.DS_Store", "")
   assert.equal(runPlan("render", "NC-1499").exitCode, 0)
   assert.equal(
     fs.readFileSync(path.join(repo.root, ".pr-tree/local/index.md"), "utf8"),
@@ -178,6 +193,15 @@ test("what the developer decided stays as decided from one render to the next, u
     200,
   )
   assert.equal(runPlan("render", "NC-1499").exitCode, 0)
+
+  // The developer drops the leaf they had decided: naming it lets the plan go without it.
+  writePlan({ ...plan, leaves: [plan.leaves[0]] })
+  assert.match(
+    runPlan("render", "NC-1499").errorOutput,
+    /\nBroken rules:\n- K1 \(4\.2\): /,
+  )
+  assert.equal(runPlan("render", "NC-1499", "--corrected", "4.2").exitCode, 0)
+  assert.deepEqual(readJson("render.json").leavesDecidedByDeveloper, [])
 })
 
 test("plan approve stamps a rendered plan that holds every rule, writes plan.md and the authorization in the briefs", (testContext) => {
@@ -217,6 +241,20 @@ test("plan approve stamps a rendered plan that holds every rule, writes plan.md 
   )
   assert.equal(readJson("plan.json").approval, undefined)
   fs.rmSync(path.join(repo.root, ".pr-tree/brief-fixed.md"))
+  // So does a rule that broke since the render without a change of the plan: the
+  // settings no longer declare the leaves' package.
+  const settingsFile = path.join(repo.root, ".pr-tree/settings.json")
+  const settingsText = fs.readFileSync(settingsFile, "utf8")
+  repo.write(".pr-tree/settings.json", {
+    ...JSON.parse(settingsText),
+    packages: {},
+  })
+  assert.match(
+    refusalOf("--authorization", AUTHORIZATION),
+    /^3 The plan of NC-1499 breaks 2 rule\(s\) and cannot be approved:\n- L2 \(4\.1\): /,
+  )
+  fs.writeFileSync(settingsFile, settingsText)
+  runPlan("render", "NC-1499")
   assert.deepEqual(
     runPlan("approve", "NC-1499", "--authorization", AUTHORIZATION),
     {
@@ -276,6 +314,10 @@ Any change of plan.json from now on makes the plan a draft again, to render and 
     developerDecisions: ["The header comes later."],
   })
   runPlan("render", "NC-1499")
+  assert.match(
+    readText("briefs/4.1.md"),
+    /\nThe plan is not approved as it is: the developer's authorization is written here when they approve it\./,
+  )
   assert.match(
     repo.runPrTree("", "status", "NC-1499").output,
     /; plan changed since its approval on \d{4}-\d\d-\d\d: a draft again; /,

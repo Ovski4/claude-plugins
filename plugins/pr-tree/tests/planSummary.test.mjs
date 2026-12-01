@@ -119,7 +119,7 @@ test("plan.md carries the developer's decisions and answers, and what a leaf cop
         needs: [],
         stackedOn: "4.1",
         uses: ["e2e-stack"],
-        smokeRun: undefined,
+        lane: "Day | week",
         regressionProof: true,
         decidedBy: "developer",
         decided: [],
@@ -148,7 +148,8 @@ test("plan.md carries the developer's decisions and answers, and what a leaf cop
     "\n## Questions the developer answered\n\n- Does the timeline keep its 24 columns on a phone? → No, 12\n",
     "\n## Target `main`\n\nWhy: the main branch, for the leaves that would be alone on a feature branch.\n",
     "\n| Needs | none |\n| Stacked on | 4.1 |\n",
-    "\n| Exclusive resources | e2e-stack |\n| Smoke command | none |\n| No-regression proof | before / after captures with their pixel diff |\n| Decided by | developer |\n",
+    "\n| Lane | Day \\| week |\n",
+    "\n| Exclusive resources | e2e-stack |\n| Smoke command | `test -f services/frontend/src/dayTimeline.tsx` |\n| No-regression proof | before / after captures with their pixel diff |\n| Decided by | developer |\n",
     "\nTests expected: none\n\nContext: The FLOW regulation editor shows a week of planning slots.\n\nSpecs: `sources/specs/editor-modes.md`, sections DayTimeline; design: https://www.figma.com/design/abc?node-id=87-91367\n\nSource to copy: `origin/NC-1498-old-draft`; left out: none\n- known defect: the slots overlap at midnight → cut a slot at 24:00\n",
   ])
     assert.ok(summary.includes(expectedText), expectedText)

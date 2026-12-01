@@ -91,6 +91,9 @@ They come from the developer's preferences and are already in \`plan.json\`. The
 
   // The orchestrator filled the plan: reading the sources again keeps it.
   repo.write(path.join(planFolder, "plan.json"), buildPlan())
+  repo.runPrTree("", "plan", "render", "NC-1499")
+  repo.write(path.join(planFolder, "plan.md"), "# Plan\n")
+  assert.equal(fs.existsSync(path.join(planFolder, "briefs/4.2.md")), true)
   assert.match(
     repo.runPrTree("", "plan", "init", "NC-1499").output,
     /\nplan\.json is kept as it is, with its 2 leaf or leaves \(--reset empties it\)\.\n/,
@@ -99,6 +102,17 @@ They come from the developer's preferences and are already in \`plan.json\`. The
   assert.match(
     repo.runPrTree("", "plan", "init", "NC-1499", "--reset").output,
     /\nplan\.json is written with no leaf\.\n/,
+  )
+  // What was said of the earlier plan went with it, and the index follows.
+  assert.deepEqual(
+    ["render.json", "plan.md", "briefs/4.2.md"].map((file) =>
+      fs.existsSync(path.join(planFolder, file)),
+    ),
+    [false, false, false],
+  )
+  assert.equal(
+    fs.readFileSync(path.join(repo.root, ".pr-tree/local/index.md"), "utf8"),
+    "# Plans of this clone\n\n- NC-1499 — NC-1499: 0 leaf or leaves, draft\n- week-view — FLOW regulation editor: planning mode: 2 leaf or leaves, approved on 2026-11-26, built on commit 34ee98aa6\n",
   )
   // Without a title, the story's key stands for it.
   assert.deepEqual(readJson(path.join(planFolder, "plan.json")).story, {

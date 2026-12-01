@@ -6,6 +6,8 @@
 // Jira, which the command `jira sync` brings. Until then a plan needs a specs file.
 import fs from "node:fs"
 import path from "node:path"
+import { writeBriefs } from "../lib/briefFiles.mjs"
+import { readBriefFixed } from "../lib/briefFixed.mjs"
 import {
   CommandFailure,
   EXIT_CODE_NOT_USABLE,
@@ -22,6 +24,9 @@ import {
   writePlan,
 } from "../lib/plan.mjs"
 import { buildPlanBrief } from "../lib/planBrief.mjs"
+import { writePlanIndex } from "../lib/planIndex.mjs"
+import { forgetPlanRender } from "../lib/planRender.mjs"
+import { PLAN_SUMMARY_FILE } from "../lib/planSummary.mjs"
 import {
   copySpecsSources,
   listSpecsFilesProblems,
@@ -81,7 +86,20 @@ export const planInitCommand = {
           { key: story, title: options.title ?? story },
           { ...preferences, tool: /** @type {string} */ (tool) },
         )
-    if (!isPlanKept) writePlan(planFolder, plan)
+    if (!isPlanKept) {
+      writePlan(planFolder, plan)
+      // What was said of the earlier plan no longer holds: its render, its summary, and
+      // the briefs of the leaves no agent was started on.
+      forgetPlanRender(planFolder)
+      fs.rmSync(path.join(planFolder, PLAN_SUMMARY_FILE), { force: true })
+      writeBriefs({
+        mainCheckout,
+        planFolder,
+        settings,
+        plan,
+        briefFixed: readBriefFixed(mainCheckout),
+      })
+    }
     fs.writeFileSync(
       path.join(planFolder, "plan-brief.md"),
       buildPlanBrief({
@@ -94,6 +112,7 @@ export const planInitCommand = {
         ),
       }),
     )
+    writePlanIndex(mainCheckout)
     print(
       [
         `The plan of ${story} has ${specsSources.length} source(s): ${specsSources.map((source) => source.file).join(", ")}.`,

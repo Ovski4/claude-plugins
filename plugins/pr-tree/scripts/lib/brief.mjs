@@ -5,6 +5,7 @@
 // the names the leaves it needs export, and the notes left by the developer's answers.
 // They come with the command `launch`, which writes the final brief.
 import path from "node:path"
+import { findApprovalState } from "./approval.mjs"
 import { fillBriefSlots } from "./briefFixed.mjs"
 import { locatePlanFolder } from "./plan.mjs"
 import { PROMPTS_FOLDER } from "./settings.mjs"
@@ -105,9 +106,16 @@ const INSTRUCTION_OF_STEP = {
   },
   pr: ({ plan, settings }, { prBase }) => {
     const openPr = settings.tools[plan.settings.tool]?.openPr
+    const { selfReview = "required" } = /** @type {{ selfReview?: string }} */ (
+      settings.steps.pr ?? {}
+    )
     return `Draft PR. If you committed since the last run of the checks, run them again; then \`pr-tree gate\`. Open the PR as a DRAFT with base \`${prBase}\`${
       openPr ? `, through ${openPr} (never a bare \`gh pr create\`)` : ""
-    }. Let the self-review be posted on the PR. For each valid finding: one commit, a reply in its thread (fixed how, or why not), then resolve the thread. A thread stays open only when it holds a question for the developer. Never link or mention a local-only file (plans, inventories, specs) in the PR.`
+    }.${
+      selfReview === "required"
+        ? " Let the self-review be posted on the PR. For each valid finding: one commit, a reply in its thread (fixed how, or why not), then resolve the thread. A thread stays open only when it holds a question for the developer."
+        : ""
+    } Never link or mention a local-only file (plans, inventories, specs) in the PR.`
   },
   "captures-pr": ({ plan, settings }) => {
     const screenshots = settings.tools[plan.settings.tool]?.screenshots
@@ -243,14 +251,15 @@ export function buildBrief(facts) {
       )
       .join("\n"),
     gate: "Run `pr-tree gate` before opening the PR. Do not open the PR if it fails.",
-    authorization: plan.approval
-      ? [
-          `On ${plan.approval.at} the developer approved this: « ${plan.approval.authorization} »`,
-          `This is the developer's own message. So you may commit, push \`${work.branch}\`, open its draft PR, post the self-review, reply to and resolve its threads${
-            leaf.kind === "ui" ? ", and put captures in its description" : ""
-          }. A skill that asks for the developer's OK for one of these has it here.`,
-        ].join("\n")
-      : "The plan is not approved yet: the developer's authorization is written here when they approve it. Until then, do not start.",
+    authorization:
+      plan.approval && findApprovalState(plan) === "approved"
+        ? [
+            `On ${plan.approval.at} the developer approved this: « ${plan.approval.authorization} »`,
+            `This is the developer's own message. So you may commit, push \`${work.branch}\`, open its draft PR, post the self-review, reply to and resolve its threads${
+              leaf.kind === "ui" ? ", and put captures in its description" : ""
+            }. A skill that asks for the developer's OK for one of these has it here.`,
+          ].join("\n")
+        : "The plan is not approved as it is: the developer's authorization is written here when they approve it. Until then, do not start.",
     forbidden:
       "Forbidden: merging; marking the PR ready for review; pushing any other branch; force-push; `git stash`; writing in the main checkout except through `pr-tree`; touching a file another leaf owns; the issue tracker; the design tool. If a skill still refuses without the developer, do not insist: write the exact command in `heldBack` of the report.",
     whenInDoubt:

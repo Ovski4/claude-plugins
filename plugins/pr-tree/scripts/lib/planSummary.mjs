@@ -5,6 +5,9 @@ import { listWaves } from "./plan.mjs"
 import { joinOrNone } from "./shape.mjs"
 import { findTargetBranches } from "./targetBranches.mjs"
 
+/** The file the approved plan is written in as a text, in the plan folder. */
+export const PLAN_SUMMARY_FILE = "plan.md"
+
 /** @type {Record<import("./targetBranches.mjs").TargetReason, string>} */
 const WHY_THIS_TARGET = {
   "sub-task-with-several-leaves":
@@ -12,6 +15,12 @@ const WHY_THIS_TARGET = {
   "story-branch": "the branch of the story: every sub-task has a single leaf",
   main: "the main branch, for the leaves that would be alone on a feature branch",
 }
+
+/**
+ * @param {string} text
+ * @returns {string} the text as a cell of a Markdown table holds it: a "|" would end the cell
+ */
+const escapeTableCell = (text) => text.replaceAll("|", "\\|")
 
 /**
  * @param {import("./plan.mjs").Leaf} leaf
@@ -24,17 +33,17 @@ const describeLeaf = (leaf) => [
   "",
   "| Field | Value |",
   "| --- | --- |",
-  `| Ticket | ${leaf.ticket} |`,
+  `| Ticket | ${escapeTableCell(leaf.ticket)} |`,
   `| Kind | ${leaf.kind} |`,
-  `| Package | ${leaf.package} |`,
-  `| Lane | ${leaf.lane} |`,
+  `| Package | ${escapeTableCell(leaf.package)} |`,
+  `| Lane | ${escapeTableCell(leaf.lane)} |`,
   `| Written by | ${leaf.writtenBy ?? "agent"} |`,
   `| Wave | ${leaf.wave} |`,
   `| Needs | ${joinOrNone(leaf.needs)} |`,
   `| Stacked on | ${leaf.stackedOn ?? "nothing"} |`,
   `| Estimate | ${leaf.estimateLines} lines |`,
   `| Exclusive resources | ${joinOrNone(leaf.uses)} |`,
-  `| Smoke command | ${leaf.smokeRun ? `\`${leaf.smokeRun}\`` : "none"} |`,
+  `| Smoke command | ${leaf.smokeRun ? `\`${escapeTableCell(leaf.smokeRun)}\`` : "none"} |`,
   `| No-regression proof | ${leaf.regressionProof ? "before / after captures with their pixel diff" : "not asked"} |`,
   `| Decided by | ${leaf.decidedBy ?? "the plan"} |`,
   "",

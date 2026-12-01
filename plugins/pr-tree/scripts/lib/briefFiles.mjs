@@ -47,10 +47,19 @@ export function writeBriefs({
   const leavesToBrief = plan.leaves.filter(
     (leaf) => !launchedLeafIds.includes(leaf.id),
   )
-  fs.mkdirSync(locateBriefsFolder(planFolder), { recursive: true })
+  const briefsFolder = locateBriefsFolder(planFolder)
+  fs.mkdirSync(briefsFolder, { recursive: true })
+  // The brief of a leaf that left the plan would tell an agent to write it.
+  const briefNamesToKeep = [
+    ...plan.leaves.map((leaf) => leaf.id),
+    ...launchedLeafIds,
+  ]
+  for (const briefFile of fs.readdirSync(briefsFolder))
+    if (!briefNamesToKeep.includes(path.basename(briefFile, ".md")))
+      fs.rmSync(path.join(briefsFolder, briefFile))
   for (const leaf of leavesToBrief)
     fs.writeFileSync(
-      path.join(locateBriefsFolder(planFolder), `${leaf.id}.md`),
+      path.join(briefsFolder, `${leaf.id}.md`),
       buildBrief({ plan, leaf, settings, mainCheckout, briefFixed }),
     )
   return leavesToBrief.map((leaf) => leaf.id)

@@ -158,6 +158,17 @@ test("a leaf without a screen, in a repo that names no tool step, gets the steps
     settings: buildSettings({}),
   })
   assert.equal("Design (follow the drawing)" in sections, false)
+  // A plan that changed after its approval gives no authorization either.
+  const approvedPlan = buildPlan()
+  assert.match(
+    buildBriefSections({
+      plan: {
+        ...approvedPlan,
+        developerDecisions: ["The header comes later."],
+      },
+    })["Authorization (the developer's own words, for this plan)"],
+    /^The plan is not approved as it is: /,
+  )
   assert.match(sections.Where, /\n- The PR targets `feature\/NC-1520`\.$/)
   assert.equal(
     sections.Context,
@@ -183,13 +194,25 @@ Run \`pr-tree gate\` before opening the PR. Do not open the PR if it fails.`,
   )
   assert.match(
     sections["Authorization (the developer's own words, for this plan)"],
-    /^The plan is not approved yet: the developer's authorization is written here when they approve it\. Until then, do not start\.\n\nForbidden: /,
+    /^The plan is not approved as it is: the developer's authorization is written here when they approve it\. Until then, do not start\.\n\nForbidden: /,
   )
   assert.match(
     buildBriefSections({ plan, settings: buildSettings({}) })[
       "Steps, in order"
     ],
     /\n9\. Captures in the PR's description, without asking: the developer's authorization below covers it\.\n/,
+  )
+})
+
+test("a repo that asks for no self-review gets a PR step without it", () => {
+  const prStep = buildBriefSections({
+    settings: buildSettings({ steps: { pr: { selfReview: "off" } } }),
+  })
+    ["Steps, in order"].split("\n")
+    .find((line) => line.includes("Draft PR."))
+  assert.equal(
+    prStep,
+    "8. Draft PR. If you committed since the last run of the checks, run them again; then `pr-tree gate`. Open the PR as a DRAFT with base `feature/NC-1520`. Never link or mention a local-only file (plans, inventories, specs) in the PR.",
   )
 })
 

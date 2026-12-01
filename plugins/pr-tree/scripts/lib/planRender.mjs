@@ -3,9 +3,10 @@
 // say, and keeping the result for what reads it next: the page, the approval, the next
 // render. The plan as it was approved is kept here too: it is what tells what a launched
 // leaf promised.
+import fs from "node:fs"
 import path from "node:path"
 import { hashPlan } from "./approval.mjs"
-import { listPathsAtHead } from "./gitFacts.mjs"
+import { listPathsAtCommit, readCommitPlansAreBuiltOn } from "./gitFacts.mjs"
 import { readJsonFileIfThere, writeJsonFile } from "./jsonFiles.mjs"
 import { readLaunches } from "./launches.mjs"
 import { listPlanProblems, listPlanWarnings } from "./planRules.mjs"
@@ -70,7 +71,10 @@ export function renderPlan({
   correctedLeafIds,
   now,
 }) {
-  const pathsInRepo = listPathsAtHead(mainCheckout)
+  const pathsInRepo = listPathsAtCommit(
+    mainCheckout,
+    readCommitPlansAreBuiltOn(mainCheckout, settings.mainBranch),
+  )
   const launchedLeafIds = readLaunches(planFolder).map((launch) => launch.leaf)
   const decidedBefore = (
     readPlanRender(planFolder)?.leavesDecidedByDeveloper ?? []
@@ -117,3 +121,10 @@ export function renderPlan({
   writeJsonFile(path.join(planFolder, RENDER_FILE), render)
   return render
 }
+
+/**
+ * Forgets what the last render found: for a plan that starts again from no leaf.
+ * @param {string} planFolder
+ */
+export const forgetPlanRender = (planFolder) =>
+  fs.rmSync(path.join(planFolder, RENDER_FILE), { force: true })

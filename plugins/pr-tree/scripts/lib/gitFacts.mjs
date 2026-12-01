@@ -170,20 +170,31 @@ export const listUntrackedFiles = (worktree) =>
     .filter(Boolean)
 
 /**
+ * The commit a plan is built on: the main branch as the remote has it, since each leaf's
+ * branch starts from there, whatever the main checkout has checked out. In a repo
+ * without that remote branch, the commit the folder is on.
  * @param {string} repoFolder
- * @returns {string | null} the commit the folder is on; null in a repo without a commit
+ * @param {string} mainBranch
+ * @returns {string | null} null in a repo without a commit
  */
-export const readHeadCommit = (repoFolder) =>
-  tryGit(repoFolder, "rev-parse", "--verify", "--quiet", "HEAD")
+export const readCommitPlansAreBuiltOn = (repoFolder, mainBranch) =>
+  tryGit(
+    repoFolder,
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    `origin/${mainBranch}^{commit}`,
+  ) ?? tryGit(repoFolder, "rev-parse", "--verify", "--quiet", "HEAD")
 
 /**
  * @param {string} repoFolder
- * @returns {Set<string>} every path the repo holds at the commit the folder is on, from
- *   the repo's root; none in a repo without a commit
+ * @param {string | null} commit
+ * @returns {Set<string>} every path the repo holds at that commit, from the repo's root;
+ *   none without a commit
  */
-export const listPathsAtHead = (repoFolder) =>
+export const listPathsAtCommit = (repoFolder, commit) =>
   new Set(
-    readHeadCommit(repoFolder) === null
+    commit === null
       ? []
       : runGit(
           repoFolder,
@@ -192,7 +203,7 @@ export const listPathsAtHead = (repoFolder) =>
           "-z",
           "--name-only",
           "--full-tree",
-          "HEAD",
+          commit,
         )
           .split("\0")
           .filter(Boolean),

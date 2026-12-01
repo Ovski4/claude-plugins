@@ -76,13 +76,15 @@ export function listSpecsFilesProblems(specsFiles) {
  */
 export function copySpecsSources(planFolder, specsFiles) {
   const sourcesFolder = path.join(planFolder, SPECS_SOURCES_FOLDER)
+  // Read before the earlier set is removed: a given file may be one of that set.
+  const copies = specsFiles.map((specsFile) => ({
+    copyName: nameSpecsCopy(specsFile),
+    specsText: fs.readFileSync(specsFile, "utf8"),
+  }))
   fs.rmSync(sourcesFolder, { recursive: true, force: true })
   fs.mkdirSync(sourcesFolder, { recursive: true })
-  for (const specsFile of specsFiles)
-    fs.copyFileSync(
-      specsFile,
-      path.join(sourcesFolder, nameSpecsCopy(specsFile)),
-    )
+  for (const { copyName, specsText } of copies)
+    fs.writeFileSync(path.join(sourcesFolder, copyName), specsText)
 }
 
 /**
@@ -93,19 +95,30 @@ export function readSpecsSources(planFolder) {
   const sourcesFolder = path.join(planFolder, SPECS_SOURCES_FOLDER)
   if (!fs.existsSync(sourcesFolder)) return []
   return fs
-    .readdirSync(sourcesFolder)
+    .readdirSync(sourcesFolder, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+    .map((entry) => entry.name)
     .sort()
-    .map((copyName) => {
+    .flatMap((copyName) => {
       const specsText = fs.readFileSync(
         path.join(sourcesFolder, copyName),
         "utf8",
       )
       const { approvedOn, components } = parseSpecsFile(specsText)
-      return {
-        file: `${SPECS_SOURCES_FOLDER}/${copyName}`,
-        approvedOn: /** @type {string} */ (approvedOn),
-        sha256: crypto.createHash("sha256").update(specsText).digest("hex"),
-        components,
-      }
+      // What the folder holds beside the copies (a file the system or a person left
+      // there) is no source of the plan.
+      return approvedOn === null
+        ? []
+        : [
+            {
+              file: `${SPECS_SOURCES_FOLDER}/${copyName}`,
+              approvedOn,
+              sha256: crypto
+                .createHash("sha256")
+                .update(specsText)
+                .digest("hex"),
+              components,
+            },
+          ]
     })
 }

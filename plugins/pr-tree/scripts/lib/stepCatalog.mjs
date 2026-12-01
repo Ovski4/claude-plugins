@@ -125,6 +125,8 @@ export const LEAF_STEPS = [
     proof: "file",
     level: "attested",
     isRequired: false,
+    // TODO: `byOrchestrator` is accepted and changes nothing yet: the review run by the
+    // orchestrator on each PR, after the report, comes with the orchestrator's check.
     options: { byOrchestrator: optional(trueOrFalse) },
   },
   {

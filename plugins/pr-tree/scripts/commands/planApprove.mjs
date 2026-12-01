@@ -15,16 +15,28 @@ import {
   EXIT_CODE_RULE_BROKEN,
   failOnProblems,
 } from "../lib/commandFailure.mjs"
-import { readHeadCommit } from "../lib/gitFacts.mjs"
+import { readCommitPlansAreBuiltOn } from "../lib/gitFacts.mjs"
 import { openStoryPlan } from "../lib/mainCheckout.mjs"
 import { writePlan } from "../lib/plan.mjs"
 import { writePlanIndex } from "../lib/planIndex.mjs"
-import { keepApprovedPlan, readPlanRender } from "../lib/planRender.mjs"
+import {
+  keepApprovedPlan,
+  readPlanRender,
+  renderPlan,
+} from "../lib/planRender.mjs"
 import { describePlanProblems } from "../lib/planRules.mjs"
 import { readSpecsSources } from "../lib/planSources.mjs"
-import { buildPlanSummary } from "../lib/planSummary.mjs"
+import { buildPlanSummary, PLAN_SUMMARY_FILE } from "../lib/planSummary.mjs"
 
-const ISO_DAY_LENGTH = "2026-11-26".length
+/**
+ * @param {Date} date
+ * @returns {string} the day it is for the developer, "2026-11-26": the day they approve
+ *   is the one of their clock, not the one in UTC
+ */
+const formatLocalDay = (date) =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-")
 
 /** @type {import("../cli.mjs").Command} */
 export const planApproveCommand = {
@@ -51,12 +63,22 @@ export const planApproveCommand = {
         `plan.json ${render ? "changed since it was last rendered" : "was never rendered"}: run pr-tree plan render ${story} first, so that what is approved is what was checked.`,
         EXIT_CODE_NOT_USABLE,
       )
+    // The rules also read the settings, the sources and the repo, which may have
+    // changed since the render: they are checked again on what is there now.
+    const { problems } = renderPlan({
+      mainCheckout,
+      planFolder,
+      settings,
+      plan,
+      correctedLeafIds: [],
+      now: new Date().toISOString(),
+    })
     failOnProblems(
-      `The plan of ${story} breaks ${render.problems.length} rule(s) and cannot be approved`,
-      describePlanProblems(render.problems),
+      `The plan of ${story} breaks ${problems.length} rule(s) and cannot be approved`,
+      describePlanProblems(problems),
       EXIT_CODE_RULE_BROKEN,
     )
-    const commit = readHeadCommit(mainCheckout)
+    const commit = readCommitPlansAreBuiltOn(mainCheckout, settings.mainBranch)
     if (commit === null)
       throw new CommandFailure(
         "The repo has no commit yet: a plan is approved for the code of a commit.",
@@ -68,7 +90,7 @@ export const planApproveCommand = {
         plan,
         via: "chat",
         authorization,
-        today: new Date().toISOString().slice(0, ISO_DAY_LENGTH),
+        today: formatLocalDay(new Date()),
         gitCommit: commit,
         specsSources: readSpecsSources(planFolder),
       }),
@@ -76,7 +98,7 @@ export const planApproveCommand = {
     writePlan(planFolder, approvedPlan)
     keepApprovedPlan(planFolder, approvedPlan)
     fs.writeFileSync(
-      path.join(planFolder, "plan.md"),
+      path.join(planFolder, PLAN_SUMMARY_FILE),
       buildPlanSummary(approvedPlan, settings),
     )
     // The briefs quote the authorization: they are written again with it.
@@ -91,7 +113,7 @@ export const planApproveCommand = {
     print(
       [
         `The plan of ${story} is approved, with the developer's authorization: « ${authorization} »`,
-        `Written: ${path.join(planFolder, "plan.md")}, and the brief of each leaf with the authorization.`,
+        `Written: ${path.join(planFolder, PLAN_SUMMARY_FILE)}, and the brief of each leaf with the authorization.`,
         "Any change of plan.json from now on makes the plan a draft again, to render and approve again.",
       ].join("\n"),
     )

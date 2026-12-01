@@ -12,7 +12,7 @@ import {
 } from "../lib/commandFailure.mjs"
 import { openStoryPlan } from "../lib/mainCheckout.mjs"
 import { writePlanIndex } from "../lib/planIndex.mjs"
-import { renderPlan } from "../lib/planRender.mjs"
+import { readPlanRender, renderPlan } from "../lib/planRender.mjs"
 import { describePlanProblems } from "../lib/planRules.mjs"
 
 /** @type {import("../cli.mjs").Command} */
@@ -27,12 +27,17 @@ export const planRenderCommand = {
     )
     const briefFixed = readBriefFixed(mainCheckout)
     const correctedLeafIds = listOptions.corrected ?? []
+    // A leaf the developer decided may be one they now drop: it is no longer in the plan.
+    const idsOfLeavesToCorrect = [
+      ...plan.leaves,
+      ...(readPlanRender(planFolder)?.leavesDecidedByDeveloper ?? []),
+    ].map((leaf) => leaf.id)
     const unknownLeafId = correctedLeafIds.find(
-      (leafId) => !plan.leaves.some((leaf) => leaf.id === leafId),
+      (leafId) => !idsOfLeavesToCorrect.includes(leafId),
     )
     if (unknownLeafId !== undefined)
       throw new CommandFailure(
-        `--corrected names the leaf "${unknownLeafId}", which the plan of ${story} does not have.`,
+        `--corrected names the leaf "${unknownLeafId}", which the plan of ${story} neither has nor had among those the developer decided.`,
         EXIT_CODE_NOT_USABLE,
       )
     const { problems, warnings } = renderPlan({

@@ -194,7 +194,13 @@ const PLAN_FILE = "plan.json"
  */
 export function listStoriesWithPlan(mainCheckout) {
   const plansFolder = path.join(mainCheckout, PLANS_FOLDER)
-  return fs.existsSync(plansFolder) ? fs.readdirSync(plansFolder).sort() : []
+  return fs.existsSync(plansFolder)
+    ? fs
+        .readdirSync(plansFolder, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+        .sort()
+    : []
 }
 
 /**

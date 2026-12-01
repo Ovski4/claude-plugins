@@ -120,4 +120,22 @@ test("the specs files are copied into the plan folder, and a new set replaces th
     readSpecsSources(planFolder).map((source) => source.file),
     ["sources/specs/week-view.md"],
   )
+
+  // A source given again from the plan folder itself is still there afterwards.
+  const sourcesFolder = path.join(planFolder, "sources/specs")
+  const copyInPlanFolder = writeFile(
+    sourcesFolder,
+    "editor-modes/specs.md",
+    APPROVED_SPECS_TEXT,
+  )
+  copySpecsSources(planFolder, [copyInPlanFolder])
+  // What the folder holds beside the copies is no source: a file of the system, a
+  // folder, a text without its approval.
+  writeFile(sourcesFolder, ".DS_Store", "")
+  writeFile(sourcesFolder, "notes/draft.md", DRAFT_SPECS_TEXT)
+  writeFile(sourcesFolder, "draft.md", DRAFT_SPECS_TEXT)
+  assert.deepEqual(
+    readSpecsSources(planFolder).map((source) => source.file),
+    ["sources/specs/editor-modes.md"],
+  )
 })
