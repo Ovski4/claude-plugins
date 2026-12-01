@@ -7,11 +7,19 @@ import { createRepoWithFilledPlan } from "../support/repoWithPlan.mjs"
 // Wide enough for the breakdown beside the panel of the picked leaf.
 const WINDOW_SIZE = { width: 1500, height: 900 }
 
-/** @param {import("node:test").TestContext} testContext */
-export async function openSnapshotInBrowser(testContext) {
-  const repoWithPlan = createRepoWithFilledPlan(testContext)
-  const { repo, planFolder, runPlan } = repoWithPlan
-  runPlan("render", "NC-1499")
+/**
+ * Opens a browser on the page of a story's plan. Nothing is loaded yet: `takeSnapshot`
+ * writes the page from the plan as it is, and loads it.
+ * @param {import("node:test").TestContext} testContext
+ * @param {object} story
+ * @param {import("../support/temporaryRepo.mjs").TemporaryRepo} story.repo
+ * @param {string} story.planFolder
+ * @param {string} story.storyKey
+ */
+export async function openBrowserOnPlan(
+  testContext,
+  { repo, planFolder, storyKey },
+) {
   const browser = await firefox.launch()
   testContext.after(() => browser.close())
   const page = await browser.newPage({ viewport: WINDOW_SIZE })
@@ -21,12 +29,25 @@ export async function openSnapshotInBrowser(testContext) {
   page.on("console", (message) => {
     if (message.type() === "error") scriptErrors.push(message.text())
   })
-  /** Writes the page again from the plan as it is, and loads it. */
   const takeSnapshot = async () => {
-    const { exitCode, errorOutput } = repo.runPrTree("", "snapshot", "NC-1499")
+    const { exitCode, errorOutput } = repo.runPrTree("", "snapshot", storyKey)
     if (exitCode !== 0) throw new Error(errorOutput)
     await page.goto(`file://${planFolder}/snapshot.html`)
   }
-  await takeSnapshot()
-  return { ...repoWithPlan, page, scriptErrors, takeSnapshot }
+  return { page, scriptErrors, takeSnapshot }
+}
+
+/**
+ * The fixtures' plan of two leaves, rendered, with its page loaded.
+ * @param {import("node:test").TestContext} testContext
+ */
+export async function openSnapshotInBrowser(testContext) {
+  const repoWithPlan = createRepoWithFilledPlan(testContext)
+  repoWithPlan.runPlan("render", "NC-1499")
+  const browser = await openBrowserOnPlan(testContext, {
+    ...repoWithPlan,
+    storyKey: "NC-1499",
+  })
+  await browser.takeSnapshot()
+  return { ...repoWithPlan, ...browser }
 }
