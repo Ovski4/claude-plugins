@@ -180,6 +180,12 @@ const PLAN_SHAPE = objectOf({
   ),
 })
 
+/**
+ * A story's key names its plan folder: a Jira key, or a slug when the plan has no Jira
+ * story.
+ */
+export const STORY_KEY = /^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$/
+
 const PLANS_FOLDER = `${LOCAL_FOLDER}/plans`
 /**
  * The stories that have a plan folder in this clone.
@@ -223,3 +229,38 @@ export function readPlan(planFolder) {
     )
   return plan
 }
+
+/**
+ * @param {string} planFolder
+ * @param {Plan} plan
+ */
+export function writePlan(planFolder, plan) {
+  fs.mkdirSync(planFolder, { recursive: true })
+  fs.writeFileSync(
+    path.join(planFolder, "plan.json"),
+    `${JSON.stringify(plan, null, 2)}\n`,
+  )
+}
+
+/**
+ * The plan of a story before the orchestrator fills it: no leaf yet, and the settings
+ * the developer prefers.
+ * @param {{ key: string, title: string }} story
+ * @param {import("./settings.mjs").Preferences & { tool: string }} preferences
+ * @returns {Plan}
+ */
+export const buildEmptyPlan = (story, preferences) => ({
+  story,
+  settings: {
+    tool: preferences.tool,
+    lineTarget: preferences.lineTarget,
+    lineLimit: preferences.lineLimit,
+    agentsPerWave: preferences.agentsPerWave,
+    handover: "draft-pr",
+    quickReviewUnder: preferences.quickReviewUnder,
+    orchestratorLeafUnder: preferences.orchestratorLeafUnder,
+  },
+  leaves: [],
+  questions: [],
+  developerDecisions: [],
+})

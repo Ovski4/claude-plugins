@@ -8,6 +8,7 @@ import { captureBeforeCommand } from "./commands/captureBefore.mjs"
 import { findingsCommand } from "./commands/findings.mjs"
 import { gateCommand } from "./commands/gate.mjs"
 import { linesCommand } from "./commands/lines.mjs"
+import { planInitCommand } from "./commands/planInit.mjs"
 import { reportCommand } from "./commands/report.mjs"
 import { runCommand } from "./commands/run.mjs"
 import { settingsCheckCommand } from "./commands/settingsCheck.mjs"
@@ -25,6 +26,8 @@ const EXIT_CODE_UNEXPECTED_ERROR = 1
  *   or the person who ran the command: what it did, then what to do next
  * @property {string[]} flags the "--name" words of the command line, without the dashes
  * @property {Record<string, string>} options the "--name value" pairs of the command line
+ * @property {Record<string, string[]>} listOptions per name, the values of a "--name
+ *   value" pair the command line may hold several times; no entry for a name it lacks
  */
 /**
  * @typedef {object} Command
@@ -36,12 +39,15 @@ const EXIT_CODE_UNEXPECTED_ERROR = 1
  *   accepts; null for an argument that is free
  * @property {string[]} [flags] the flags it accepts: ["json"]
  * @property {string[]} [options] the names it accepts followed by a value: ["moved"]
+ * @property {string[]} [listOptions] the names it accepts followed by a value, as many
+ *   times as needed: ["specs"]
  * @property {(commandArguments: string[], context: CommandContext) => void | Promise<void>} run
  */
 
 /** @type {Record<string, Command>} */
 const COMMANDS = {
   "settings check": settingsCheckCommand,
+  "plan init": planInitCommand,
   run: runCommand,
   "capture before": captureBeforeCommand,
   lines: linesCommand,
@@ -54,7 +60,7 @@ const COMMANDS = {
 
 /**
  * @param {string[]} words the command line after "pr-tree"
- * @returns {{ command: Command, commandArguments: string[], flags: string[], options: Record<string, string> }}
+ * @returns {{ command: Command, commandArguments: string[], flags: string[], options: Record<string, string>, listOptions: Record<string, string[]> }}
  */
 function findCommand(words) {
   const commandName = Object.keys(COMMANDS).find((name) =>
@@ -76,15 +82,20 @@ function findCommand(words) {
   const flags = []
   /** @type {Record<string, string>} */
   const options = {}
+  /** @type {Record<string, string[]>} */
+  const listOptions = {}
   for (let index = 0; index < wordsAfterName.length; index += 1) {
     const word = wordsAfterName[index]
     const name = word.slice(2)
+    const hasValue = index + 1 < wordsAfterName.length
     if (!word.startsWith("--")) commandArguments.push(word)
-    else if (
-      command.options?.includes(name) &&
-      index + 1 < wordsAfterName.length
-    )
+    else if (command.options?.includes(name) && hasValue)
       options[name] = wordsAfterName[(index += 1)]
+    else if (command.listOptions?.includes(name) && hasValue)
+      listOptions[name] = [
+        ...(listOptions[name] ?? []),
+        wordsAfterName[(index += 1)],
+      ]
     else flags.push(name)
   }
   const hasRightArgumentCount = command.takesSeveralLastArguments
@@ -97,18 +108,18 @@ function findCommand(words) {
   )
   if (!hasRightArgumentCount || !hasRightWords || unknownFlag !== undefined)
     throw new CommandFailure(`Usage: ${command.usage}`, EXIT_CODE_NOT_USABLE)
-  return { command, commandArguments, flags, options }
+  return { command, commandArguments, flags, options, listOptions }
 }
 
 /**
  * @param {string[]} words the command line after "pr-tree"
- * @param {Omit<CommandContext, "flags" | "options"> & { printError: (text: string) => void }} context
+ * @param {Omit<CommandContext, "flags" | "options" | "listOptions"> & { printError: (text: string) => void }} context
  * @returns {Promise<number>} the exit code
  */
 export async function runCli(words, { printError, ...context }) {
   try {
-    const { command, commandArguments, flags, options } = findCommand(words)
-    await command.run(commandArguments, { ...context, flags, options })
+    const { command, commandArguments, ...flagsAndOptions } = findCommand(words)
+    await command.run(commandArguments, { ...context, ...flagsAndOptions })
     return EXIT_CODE_DONE
   } catch (error) {
     if (error instanceof CommandFailure) {
