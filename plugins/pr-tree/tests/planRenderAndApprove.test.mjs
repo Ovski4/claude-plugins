@@ -7,36 +7,10 @@ import path from "node:path"
 import { test } from "node:test"
 import { buildLeaf, buildPlan } from "./support/planFixtures.mjs"
 import { createRepoToPlan } from "./support/repoToPlan.mjs"
+import { createRepoWithFilledPlan } from "./support/repoWithPlan.mjs"
 
 const AUTHORIZATION =
   "For this plan only, I authorize the agents to commit, push and open draft PRs for its leaves."
-
-/**
- * A repo whose plan NC-1499 has its sources, and the plan of the fixtures not approved.
- * @param {import("node:test").TestContext} testContext
- */
-function createRepoWithFilledPlan(testContext) {
-  const { repo, approvedSpecs, planFolder } = createRepoToPlan(testContext)
-  repo.runPrTree("", "plan", "init", "NC-1499", "--specs", approvedSpecs)
-  const plan = buildPlan({ approval: undefined })
-  /** @param {import("../scripts/lib/plan.mjs").Plan} changedPlan */
-  const writePlan = (changedPlan) =>
-    repo.write(path.join(planFolder, "plan.json"), changedPlan)
-  writePlan(plan)
-  return {
-    repo,
-    planFolder,
-    plan,
-    writePlan,
-    /** @param {string[]} words what follows "pr-tree plan" */
-    runPlan: (...words) => repo.runPrTree("", "plan", ...words),
-    /** @param {string} file from the plan folder */
-    readJson: (file) =>
-      JSON.parse(fs.readFileSync(path.join(planFolder, file), "utf8")),
-    /** @param {string} file from the plan folder */
-    readText: (file) => fs.readFileSync(path.join(planFolder, file), "utf8"),
-  }
-}
 
 test("plan render lists every broken rule, then writes the briefs and the index once the plan holds them all", (testContext) => {
   const { repo, planFolder, plan, writePlan, runPlan, readJson, readText } =

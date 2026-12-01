@@ -1,0 +1,72 @@
+// @ts-check
+// The page as one HTML file that opens without a server: its styles, its scripts and what
+// it draws are pasted into page/page.html. Nothing is fetched from the network.
+import fs from "node:fs"
+import { fileURLToPath } from "node:url"
+
+/** @param {string} file from the folder scripts/page */
+const readPageFile = (file) =>
+  fs.readFileSync(
+    fileURLToPath(new URL(`../page/${file}`, import.meta.url)),
+    "utf8",
+  )
+
+/**
+ * The page's scripts, in the order they are pasted: each may use what the ones before it
+ * declare. The last one starts the page.
+ */
+const PAGE_SCRIPTS = [
+  "pageTexts.mjs",
+  "scripts/browserMemory.mjs",
+  "scripts/header.mjs",
+  "scripts/main.mjs",
+]
+
+// Each comment of page/page.html is replaced: by the repo's language, the header, the
+// styles, the scripts, and the data the scripts draw.
+const PLACEHOLDERS_IN_PAGE = {
+  projectLanguage: "/*PROJECT_LANGUAGE*/",
+  header: "<!--PAGE_HEADER-->",
+  styles: "/*PAGE_STYLES*/",
+  script: "/*PAGE_SCRIPT*/",
+  data: "/*PAGE_DATA*/",
+}
+
+/**
+ * A module as the page takes it. The scripts of the page are modules, so that the tests
+ * can load each of them; pasted one after the other in one plain script, they share
+ * their names, and need neither "import" nor "export".
+ * @param {string} moduleText
+ */
+export const turnModuleIntoPlainScript = (moduleText) =>
+  moduleText
+    .replace(/^import [^;]*? from "[^"]+"\n/gms, "")
+    .replace(/^export /gm, "")
+
+/**
+ * @param {object} input
+ * @param {"fr" | "en"} input.projectLanguage the language of the repo: the page's own
+ *   until the developer picks another in its settings
+ * @param {unknown} input.pageData what the page draws
+ * @returns {string} the page, as the text of one HTML file
+ */
+export function buildStandalonePage({ projectLanguage, pageData }) {
+  // "<" is escaped so that a text holding "</script>" cannot close the data's script.
+  const pageDataAsJson = JSON.stringify(pageData).replace(/</g, "\\u003c")
+  return readPageFile("page.html")
+    .replace(PLACEHOLDERS_IN_PAGE.projectLanguage, projectLanguage)
+    .replace(PLACEHOLDERS_IN_PAGE.header, () => readPageFile("pageHeader.html"))
+    .replace(
+      PLACEHOLDERS_IN_PAGE.styles,
+      () => `${readPageFile("pageBase.css")}\n${readPageFile("page.css")}`,
+    )
+    .replace(PLACEHOLDERS_IN_PAGE.script, () =>
+      [
+        ...PAGE_SCRIPTS.map((script) =>
+          turnModuleIntoPlainScript(readPageFile(script)),
+        ),
+        "startPage()",
+      ].join("\n"),
+    )
+    .replace(PLACEHOLDERS_IN_PAGE.data, () => pageDataAsJson)
+}

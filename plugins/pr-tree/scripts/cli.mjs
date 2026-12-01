@@ -15,6 +15,7 @@ import { planRenderCommand } from "./commands/planRender.mjs"
 import { reportCommand } from "./commands/report.mjs"
 import { runCommand } from "./commands/run.mjs"
 import { settingsCheckCommand } from "./commands/settingsCheck.mjs"
+import { snapshotCommand } from "./commands/snapshot.mjs"
 import { statusCommand } from "./commands/status.mjs"
 import { stepCommand } from "./commands/step.mjs"
 
@@ -54,6 +55,7 @@ const COMMANDS = {
   "plan init": planInitCommand,
   "plan render": planRenderCommand,
   "plan approve": planApproveCommand,
+  snapshot: snapshotCommand,
   run: runCommand,
   "capture before": captureBeforeCommand,
   lines: linesCommand,

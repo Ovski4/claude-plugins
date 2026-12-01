@@ -18,11 +18,11 @@ export const locateBriefsFolder = (planFolder) =>
 /**
  * @param {string} planFolder
  * @param {string} leafId
- * @returns {string | null} the brief of a leaf as written; null when it was never written
+ * @returns {string} the brief of a leaf as written; "" when it was never written
  */
 export function readBrief(planFolder, leafId) {
   const briefFile = path.join(locateBriefsFolder(planFolder), `${leafId}.md`)
-  return fs.existsSync(briefFile) ? fs.readFileSync(briefFile, "utf8") : null
+  return fs.existsSync(briefFile) ? fs.readFileSync(briefFile, "utf8") : ""
 }
 
 /**
