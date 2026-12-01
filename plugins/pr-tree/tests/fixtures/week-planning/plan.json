@@ -1,0 +1,362 @@
+{
+  "story": {
+    "key": "NC-1499",
+    "title": "Planning editor: see the week's planning day by day"
+  },
+  "settings": {
+    "tool": "claude-code",
+    "lineTarget": 300,
+    "lineLimit": 400,
+    "agentsPerWave": 2,
+    "handover": "draft-pr",
+    "quickReviewUnder": 100,
+    "orchestratorLeafUnder": 80
+  },
+  "leaves": [
+    {
+      "id": "2.2",
+      "slug": "day-schedule-types",
+      "title": "Types of a day and of a week",
+      "ticket": "NC-1518",
+      "kind": "contract",
+      "package": "frontend",
+      "lane": "Week logic",
+      "purpose": "Declare the program of one day and of the seven days of a week.",
+      "owns": [
+        {
+          "path": "services/frontend/src/helpers/planning/planningTypes.ts",
+          "change": "create"
+        }
+      ],
+      "needs": [],
+      "estimateLines": 25,
+      "wave": 1,
+      "doneWhen": "The types DaySchedule and WeekSchedule are exported and the type check passes.",
+      "tests": [],
+      "context": "A thermostat stores 3 day profiles and assigns one to each weekday. The new planning editor, shown beside the current one behind a per-organization flag, lets the user set one program per weekday and groups identical days into the 3 profiles when it sends them.",
+      "decided": [
+        "A day is a base mode and its slots; a week is one day per weekday."
+      ],
+      "regressionProof": false,
+      "uses": [],
+      "writtenBy": "orchestrator"
+    },
+    {
+      "id": "2.3",
+      "slug": "week-profiles",
+      "title": "Group the days of a week into profiles",
+      "ticket": "NC-1518",
+      "kind": "logic",
+      "package": "frontend",
+      "lane": "Week logic",
+      "purpose": "Group the identical days of a week into profiles, the most used day first.",
+      "owns": [
+        {
+          "path": "services/frontend/src/helpers/planning/weekProfiles.ts",
+          "change": "create"
+        },
+        {
+          "path": "services/frontend/src/helpers/planning/weekProfiles.test.ts",
+          "change": "create"
+        }
+      ],
+      "needs": ["2.2"],
+      "estimateLines": 180,
+      "wave": 2,
+      "doneWhen": "A week of 7 days gives its profiles and, per weekday, the profile it uses.",
+      "tests": [
+        "two identical days share one profile",
+        "the most used day comes first",
+        "the days beyond the third profile are listed"
+      ],
+      "context": "A thermostat stores 3 day profiles and assigns one to each weekday. The new planning editor, shown beside the current one behind a per-organization flag, lets the user set one program per weekday and groups identical days into the 3 profiles when it sends them.",
+      "decided": [
+        "A profile keeps the base mode and the slots of its first day, as entered."
+      ],
+      "regressionProof": false,
+      "uses": []
+    },
+    {
+      "id": "2.4",
+      "slug": "week-planning",
+      "title": "Build what is sent from a week",
+      "ticket": "NC-1518",
+      "kind": "logic",
+      "package": "frontend",
+      "lane": "Week logic",
+      "purpose": "Turn a week into the profiles and the weekday split the thermostat takes, or refuse it with the days in excess.",
+      "owns": [
+        {
+          "path": "services/frontend/src/helpers/planning/weekPlanning.ts",
+          "change": "create"
+        },
+        {
+          "path": "services/frontend/src/helpers/planning/weekPlanning.test.ts",
+          "change": "create"
+        }
+      ],
+      "needs": ["2.3"],
+      "estimateLines": 120,
+      "wave": 3,
+      "doneWhen": "A week of at most 3 day types gives a planning; a week of 4 is refused with its days in excess.",
+      "tests": [
+        "a week of 3 day types is built",
+        "a week of 4 day types is refused, with the weekdays beyond the limit",
+        "a day with an invalid slot is refused"
+      ],
+      "context": "A thermostat stores 3 day profiles and assigns one to each weekday. The new planning editor, shown beside the current one behind a per-organization flag, lets the user set one program per weekday and groups identical days into the 3 profiles when it sends them.",
+      "decided": [
+        "Each day type is rewritten as an economy base with its slots, in the browser."
+      ],
+      "regressionProof": false,
+      "uses": [],
+      "decidedBy": "developer"
+    },
+    {
+      "id": "4.1",
+      "slug": "reported-planning",
+      "title": "Read a thermostat's planning into 7 days",
+      "ticket": "NC-1522",
+      "kind": "logic",
+      "package": "frontend",
+      "lane": "Reading",
+      "purpose": "Rebuild the week from the 3 profiles and the weekday split a thermostat reports.",
+      "owns": [
+        {
+          "path": "services/frontend/src/helpers/planning/weekFromReportedPlanning.ts",
+          "change": "create"
+        },
+        {
+          "path": "services/frontend/src/helpers/planning/weekFromReportedPlanning.test.ts",
+          "change": "create"
+        }
+      ],
+      "needs": ["2.2"],
+      "estimateLines": 150,
+      "wave": 5,
+      "doneWhen": "The planning a thermostat reports gives the same week as the one that was sent.",
+      "tests": [
+        "a reported planning gives 7 days",
+        "a weekday without a profile gets the default day"
+      ],
+      "context": "A thermostat stores 3 day profiles and assigns one to each weekday. The new planning editor, shown beside the current one behind a per-organization flag, lets the user set one program per weekday and groups identical days into the 3 profiles when it sends them.",
+      "decided": [],
+      "regressionProof": false,
+      "uses": []
+    },
+    {
+      "id": "5.1",
+      "slug": "compact-day-timeline",
+      "title": "Compact variant of the day timeline",
+      "ticket": "NC-1520",
+      "kind": "ui",
+      "package": "frontend",
+      "lane": "Week view",
+      "purpose": "Draw one day as a compact bar, for a row of the week.",
+      "owns": [
+        {
+          "path": "services/frontend/src/components/dayTimeline/dayTimeline.tsx",
+          "change": "modify"
+        },
+        {
+          "path": "services/frontend/src/components/dayTimeline/dayTimeline.test.tsx",
+          "change": "create"
+        }
+      ],
+      "needs": ["2.2"],
+      "estimateLines": 160,
+      "wave": 5,
+      "doneWhen": "The timeline drawn with the compact variant shows one rounded run per slot, as on the design.",
+      "tests": [
+        "the compact variant draws one run per slot",
+        "the default variant is unchanged"
+      ],
+      "context": "A thermostat stores 3 day profiles and assigns one to each weekday. The new planning editor, shown beside the current one behind a per-organization flag, lets the user set one program per weekday and groups identical days into the 3 profiles when it sends them.",
+      "decided": [
+        "The timeline only gains a variant: its slots keep their type."
+      ],
+      "regressionProof": true,
+      "uses": [],
+      "specs": {
+        "file": "sources/specs/week-planning.md",
+        "components": ["DayTimeline"],
+        "designLinks": []
+      }
+    },
+    {
+      "id": "5.2",
+      "slug": "week-rows",
+      "title": "Rows of the week",
+      "ticket": "NC-1520",
+      "kind": "ui",
+      "package": "frontend",
+      "lane": "Week view",
+      "purpose": "Draw the week as one row per day, each with its summary and its compact timeline.",
+      "owns": [
+        {
+          "path": "services/frontend/src/components/weekDayRow/weekDayRow.tsx",
+          "change": "create"
+        },
+        {
+          "path": "services/frontend/src/components/weekDayRow/weekDayRow.test.tsx",
+          "change": "create"
+        },
+        {
+          "path": "services/frontend/src/components/weekSchedule/weekSchedule.tsx",
+          "change": "create"
+        },
+        {
+          "path": "services/frontend/src/components/weekSchedule/weekSchedule.test.tsx",
+          "change": "create"
+        }
+      ],
+      "needs": ["5.1"],
+      "estimateLines": 280,
+      "wave": 6,
+      "doneWhen": "The week shows 7 rows; a click on a row opens that day.",
+      "tests": [
+        "a row says the day and its slots",
+        "a day without a slot says so",
+        "the week draws 7 rows in the order of the locale"
+      ],
+      "context": "A thermostat stores 3 day profiles and assigns one to each weekday. The new planning editor, shown beside the current one behind a per-organization flag, lets the user set one program per weekday and groups identical days into the 3 profiles when it sends them.",
+      "decided": [
+        "The compact bar inside a row is hidden from screen readers: the row's text already says the day and its slots."
+      ],
+      "regressionProof": false,
+      "uses": [],
+      "specs": {
+        "file": "sources/specs/week-planning.md",
+        "components": ["WeekDayRow", "WeekSchedule"],
+        "designLinks": []
+      }
+    },
+    {
+      "id": "5.3",
+      "slug": "mount-week",
+      "title": "Show the week in the planning editor",
+      "ticket": "NC-1520",
+      "kind": "ui",
+      "package": "frontend",
+      "lane": "Week view",
+      "purpose": "Show the rows of the week in the planning mode of the new editor.",
+      "owns": [
+        {
+          "path": "services/frontend/src/components/planningEditor/planningEditor.tsx",
+          "change": "modify"
+        },
+        {
+          "path": "services/frontend/src/components/planningEditor/planningEditor.test.tsx",
+          "change": "create"
+        }
+      ],
+      "needs": ["5.2", "4.1"],
+      "estimateLines": 140,
+      "wave": 7,
+      "doneWhen": "The planning mode of the new editor shows the week a thermostat reports; the current editor is unchanged.",
+      "tests": [
+        "the planning mode shows the 7 rows of the reported week",
+        "without the flag the current editor is shown"
+      ],
+      "context": "A thermostat stores 3 day profiles and assigns one to each weekday. The new planning editor, shown beside the current one behind a per-organization flag, lets the user set one program per weekday and groups identical days into the 3 profiles when it sends them.",
+      "decided": [],
+      "regressionProof": true,
+      "uses": ["e2e-stack"],
+      "stackedOn": "5.2",
+      "smokeRun": "test -f services/frontend/src/components/planningEditor/planningEditor.tsx",
+      "specs": {
+        "file": "sources/specs/week-planning.md",
+        "components": ["WeekSchedule"],
+        "designLinks": []
+      }
+    },
+    {
+      "id": "6.1",
+      "slug": "week-error-callout",
+      "title": "Callout for a week of too many day types",
+      "ticket": "NC-1521",
+      "kind": "ui",
+      "package": "frontend",
+      "lane": "Beyond 3 day types",
+      "purpose": "Draw the message shown when a week has more day types than a thermostat stores.",
+      "owns": [
+        {
+          "path": "services/frontend/src/components/weekErrorCallout/weekErrorCallout.tsx",
+          "change": "create"
+        },
+        {
+          "path": "services/frontend/src/components/weekErrorCallout/weekErrorCallout.test.tsx",
+          "change": "create"
+        }
+      ],
+      "needs": ["2.2"],
+      "estimateLines": 70,
+      "wave": 6,
+      "doneWhen": "The callout says how many day types the week has, and is announced as an alert.",
+      "tests": ["the callout says the number of day types"],
+      "context": "A thermostat stores 3 day profiles and assigns one to each weekday. The new planning editor, shown beside the current one behind a per-organization flag, lets the user set one program per weekday and groups identical days into the 3 profiles when it sends them.",
+      "decided": [
+        "The callout takes the number of day types only: its caller hides it up to 3."
+      ],
+      "regressionProof": false,
+      "uses": [],
+      "specs": {
+        "file": "sources/specs/week-planning.md",
+        "components": ["WeekErrorCallout"],
+        "designLinks": []
+      }
+    },
+    {
+      "id": "6.2",
+      "slug": "flag-extra-days",
+      "title": "Flag the days in excess and hold the sending",
+      "ticket": "NC-1521",
+      "kind": "ui",
+      "package": "frontend",
+      "lane": "Beyond 3 day types",
+      "purpose": "Flag the rows of the days beyond the third day type, show the callout and disable the button that applies the planning.",
+      "owns": [
+        {
+          "path": "services/frontend/src/components/weekSchedule/weekSchedule.tsx",
+          "change": "modify"
+        },
+        {
+          "path": "services/frontend/src/components/planningEditor/planningEditor.tsx",
+          "change": "modify"
+        }
+      ],
+      "needs": ["6.1", "5.3", "2.4"],
+      "estimateLines": 190,
+      "wave": 9,
+      "doneWhen": "With 4 day types the callout is shown, the days in excess are flagged and the planning cannot be applied.",
+      "tests": [
+        "a week of 4 day types shows the callout and flags the last edited days",
+        "the button that applies is disabled while the week is refused"
+      ],
+      "context": "A thermostat stores 3 day profiles and assigns one to each weekday. The new planning editor, shown beside the current one behind a per-organization flag, lets the user set one program per weekday and groups identical days into the 3 profiles when it sends them.",
+      "decided": [],
+      "regressionProof": true,
+      "uses": [],
+      "specs": {
+        "file": "sources/specs/week-planning.md",
+        "components": ["WeekSchedule", "WeekErrorCallout"],
+        "designLinks": []
+      }
+    }
+  ],
+  "questions": [
+    {
+      "id": "p1",
+      "about": ["2.4"],
+      "text": "A thermostat takes days written as an economy base with slots. Where is each day type rewritten that way?",
+      "options": [
+        "In the browser, when the week is built",
+        "In the backend, in a new route"
+      ],
+      "answer": 0
+    }
+  ],
+  "developerDecisions": [
+    "Convert each day to an economy base with slots in the browser: no backend route is needed."
+  ]
+}
