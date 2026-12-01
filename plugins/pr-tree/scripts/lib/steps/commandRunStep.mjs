@@ -1,12 +1,13 @@
 // @ts-check
-// Step "checks": the commands the settings give for the leaf's package (tests, type
-// check, lint), run by `pr-tree run checks`. They must pass on the branch's last commit:
-// the commits a review adds after a first pass make it stale.
+// Steps "checks" and "smoke": commands the CLI runs itself and that must pass on the
+// branch's last commit. "checks": the commands the settings give for the leaf's package
+// (tests, type check, lint). "smoke": the command the plan gives for the leaf to show
+// its code runs for real. The commits a review adds after a first pass make a run stale.
 import { describeCommandRun, findLastCommandRun } from "../runs.mjs"
 import { UNDECIDED } from "./stepOutcome.mjs"
 
 /**
- * @typedef {import("../runs.mjs").CommandRunFacts & { head: string, commitsSince: number }} ChecksFacts
+ * @typedef {import("../runs.mjs").CommandRunFacts & { head: string, commitsSince: number }} RunOnLastCommitFacts
  * `head`: the commit the last run was on. `commitsSince`: the commits of the branch that
  * came after it.
  */
@@ -45,5 +46,3 @@ export const evaluateRunOnLastCommit = (step) =>
       facts,
     }
   }
-
-export const evaluateChecks = evaluateRunOnLastCommit("checks")

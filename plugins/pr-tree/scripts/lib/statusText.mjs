@@ -21,7 +21,7 @@ const MARK_OF_STATE = {
  */
 
 /**
- * @param {import("./runs.mjs").CommandRunFacts & Partial<import("./steps/checks.mjs").ChecksFacts>} facts
+ * @param {import("./runs.mjs").CommandRunFacts & Partial<import("./steps/commandRunStep.mjs").RunOnLastCommitFacts>} facts
  * @param {import("./computeState.mjs").StepStateName} state
  */
 function describeCommandStep(facts, state) {

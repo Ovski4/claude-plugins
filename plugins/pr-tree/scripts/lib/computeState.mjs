@@ -7,14 +7,13 @@
 // GitHub, the leaf's status word and the drift from the plan (the reading of GitHub);
 // the queues of the developer and of the orchestrator (the inbox and the questions).
 import { measureLeaf } from "./countLeafLines.mjs"
-import { LEAF_STEPS, listStepIdsOfLeaf } from "./stepCatalog.mjs"
+import { LEAF_STEPS, listStepsOfLeaf } from "./stepCatalog.mjs"
 import { evaluateCapturesBefore } from "./steps/capturesBefore.mjs"
-import { evaluateChecks } from "./steps/checks.mjs"
 import { evaluateCode } from "./steps/code.mjs"
+import { evaluateRunOnLastCommit } from "./steps/commandRunStep.mjs"
 import { evaluateFindingsStep } from "./steps/findingsStep.mjs"
 import { evaluateReport } from "./steps/reportStep.mjs"
 import { evaluateSetup } from "./steps/setup.mjs"
-import { evaluateSmoke } from "./steps/smoke.mjs"
 import { hasStartMarker } from "./runs.mjs"
 import { UNDECIDED } from "./steps/stepOutcome.mjs"
 
@@ -64,8 +63,8 @@ const RULE_OF_STEP = {
   setup: evaluateSetup,
   "captures-before": evaluateCapturesBefore,
   code: evaluateCode,
-  checks: evaluateChecks,
-  smoke: evaluateSmoke,
+  checks: evaluateRunOnLastCommit("checks"),
+  smoke: evaluateRunOnLastCommit("smoke"),
   simplify: evaluateFindingsStep("simplify"),
   review: evaluateFindingsStep("review"),
   report: evaluateReport,
@@ -93,9 +92,7 @@ export function computeLeafState(leaf, leafFacts, planSettings, settings) {
       )
     : null
   const context = { leaf, planSettings, excludedGlobs, isLaunchLive, size }
-  const applicableSteps = LEAF_STEPS.filter((step) =>
-    listStepIdsOfLeaf(leaf, settings).includes(step.id),
-  )
+  const applicableSteps = listStepsOfLeaf(leaf, settings.steps)
   // The rules run in checklist order: each is told what the earlier ones decided.
   /** @type {Record<string, import("./steps/stepOutcome.mjs").StepOutcome>} */
   const outcomeOfStep = {}
