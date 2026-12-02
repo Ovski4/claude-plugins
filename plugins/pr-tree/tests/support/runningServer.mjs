@@ -52,6 +52,9 @@ export async function startServerOfRepo(testContext, repo, options = {}) {
           `${origin}${address}`,
           {
             method,
+            // One connection per request: a kept connection is closed by the server
+            // while a test runs a slow command, and the next request would fail on it.
+            agent: false,
             headers: { host, ...(token !== null && { [TOKEN_HEADER]: token }) },
           },
           (response) => {
