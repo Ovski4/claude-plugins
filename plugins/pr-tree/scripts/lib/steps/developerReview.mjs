@@ -14,8 +14,9 @@ import { UNDECIDED } from "./stepOutcome.mjs"
  * @property {boolean} isDraft
  * @property {string} [markedReadyAt] when the pull request was last marked ready;
  *   absent for a draft, and for a pull request opened ready and never made a draft
- * @property {boolean} isLastPushKnown whether GitHub said when the branch last received
- *   a push: without it, a commit pushed after the review cannot be seen
+ * @property {boolean} isLastPushKnown false when a commit pushed after the review could
+ *   not be seen: GitHub did not say when the branch of an open pull request last
+ *   received a push. True for a merged pull request, which receives none
  * @property {boolean} wasPushedAfterReady whether a push reached the branch of a ready
  *   pull request after it was last marked ready: what was reviewed is not what would
  *   be merged
@@ -41,7 +42,7 @@ export function evaluateDeveloperReview({ pr }, { stateOfEarlierSteps }) {
   const facts = {
     isDraft: pr.isDraft,
     ...(markedReadyAt !== null && { markedReadyAt }),
-    isLastPushKnown: pr.lastPushedAt !== null,
+    isLastPushKnown: pr.state === "merged" || pr.lastPushedAt !== null,
     wasPushedAfterReady,
   }
   if (pr.state === "merged") return { state: "done", at: markedReadyAt, facts }

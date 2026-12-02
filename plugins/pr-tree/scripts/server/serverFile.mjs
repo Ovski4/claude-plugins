@@ -4,7 +4,7 @@
 // first instead of starting another.
 import fs from "node:fs"
 import path from "node:path"
-import { readJsonFileIfThere, writeJsonFile } from "../lib/jsonFiles.mjs"
+import { readJsonFileIfThere } from "../lib/jsonFiles.mjs"
 import { LOCAL_FOLDER } from "../lib/settings.mjs"
 
 /**
@@ -61,9 +61,14 @@ export async function findRunningServer(mainCheckout) {
  * @param {ServerFile} serverFile
  */
 export function writeServerFile(mainCheckout, serverFile) {
-  writeJsonFile(locateServerFile(mainCheckout), serverFile)
-  // It holds the token: only the developer's own account reads it.
-  fs.chmodSync(locateServerFile(mainCheckout), 0o600)
+  const file = locateServerFile(mainCheckout)
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  // It holds the token: only the developer's own account reads it, from its first byte.
+  // The file a server that was killed left behind may be readable by others: removed.
+  fs.rmSync(file, { force: true })
+  fs.writeFileSync(file, `${JSON.stringify(serverFile, null, 2)}\n`, {
+    mode: 0o600,
+  })
 }
 
 /** @param {string} mainCheckout */

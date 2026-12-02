@@ -1,7 +1,8 @@
 // @ts-check
 // The server of a clone: it shows the plans of .pr-tree/local/plans to the developer's
-// browser, on this machine only. It answers reads only, runs no model, starts no agent
-// and writes nothing.
+// browser, on this machine only. It answers reads only, runs no model and starts no
+// agent. Reading a story's state keeps what GitHub answered (github.json): nothing else
+// is written.
 // TODO: POST /api/plans/<story>/inbox, by which the page sends the developer's
 // decisions, is missing: it comes with the inbox.
 import crypto from "node:crypto"
@@ -223,10 +224,12 @@ export async function startServer({
   return {
     port: listenedPort,
     token,
-    stop() {
-      stateFeeds.stop()
+    async stop() {
       server.closeAllConnections()
-      return new Promise((resolve) => server.close(() => resolve()))
+      await Promise.all([
+        new Promise((resolve) => server.close(resolve)),
+        stateFeeds.stop(),
+      ])
     },
   }
 }

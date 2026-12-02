@@ -222,6 +222,7 @@ test("the review is the developer's move once the agent reported, and done once 
       {
         pr: buildPrFacts({ ...DRAFT, isDraft: false }, "2026-11-27T10:00:00Z"),
       },
+      // Merged: no push can follow, so none is missing.
       {
         pr: buildPrFacts({
           ...READY,
@@ -253,9 +254,9 @@ test("the review is the developer's move once the agent reported, and done once 
       "[x] 13. Reviewed by you (developer-review): done, observed by github; marked ready 2026-11-27T10:12:29Z",
       "[@] 13. Reviewed by you (developer-review): yours, observed by github; a push reached the PR after it was marked ready: make it a draft and mark it ready again once reviewed",
       "[@] 13. Reviewed by you (developer-review): yours, observed by github; the PR was opened ready, which is no review: make it a draft; the agent reported: review it on GitHub and mark it ready",
-      "[x] 13. Reviewed by you (developer-review): done, observed by github; marked ready 2026-11-27T10:12:29Z; pushes after that could not be read",
+      "[x] 13. Reviewed by you (developer-review): done, observed by github; marked ready 2026-11-27T10:12:29Z",
       "[ ] 13. Reviewed by you (developer-review): waiting, observed by github; the PR was opened ready, which is no review: make it a draft",
-      "[x] 13. Reviewed by you (developer-review): done, observed by github; merged without having been marked ready; pushes after that could not be read",
+      "[x] 13. Reviewed by you (developer-review): done, observed by github; merged without having been marked ready",
       "[@] 13. Reviewed by you (developer-review): yours, observed by github; the PR is a draft; the agent reported: review it on GitHub and mark it ready",
       "[ ] 13. Reviewed by you (developer-review): waiting, observed by github",
       "[ ] 13. Reviewed by you (developer-review): waiting, observed by github",

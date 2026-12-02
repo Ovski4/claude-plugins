@@ -141,10 +141,15 @@ export function createStateFeeds({
         if (feed.listeners.size === 0) feed.timers.forEach(clearInterval)
       }
     },
-    /** Stops every timer: the server is closing. */
+    /**
+     * Stops every timer: the server is closing.
+     * @returns {Promise<unknown>} settled once no computation is under way: until then
+     *   a process still reads the repo and may write what GitHub answered
+     */
     stop() {
-      for (const feed of feedOfStory.values())
-        feed.timers.forEach(clearInterval)
+      const feeds = [...feedOfStory.values()]
+      for (const feed of feeds) feed.timers.forEach(clearInterval)
+      return Promise.allSettled(feeds.map((feed) => feed.computing))
     },
   }
 }
