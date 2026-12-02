@@ -148,9 +148,12 @@ export function computeLeafChecklist(
   place,
 ) {
   const lastLaunch = leafFacts.launches.at(-1)
-  // TODO: a launch the orchestrator ended, and a follow-up launched after a report,
-  // are not told apart yet: they come with the command `launch`.
-  const isLaunchLive = lastLaunch !== undefined && leafFacts.report === null
+  // A launch is live until a report is accepted for it: a report accepted before the
+  // launch is that of an earlier one.
+  // TODO: a launch the orchestrator ended is not told apart yet.
+  const isLaunchLive =
+    lastLaunch !== undefined &&
+    (leafFacts.report === null || leafFacts.report.acceptedAt < lastLaunch.at)
   const excludedGlobs = settings.lineCap.excluded
   const size = measureLeaf(leafFacts, excludedGlobs, planSettings)
   const applicableSteps = listStepsOfLeaf(leaf, settings.steps)

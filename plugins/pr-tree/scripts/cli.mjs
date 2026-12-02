@@ -4,10 +4,12 @@
 // file breaks a rule; 4 a setup or check command of the settings failed. Codes 2 and 3
 // come with every reason listed.
 import { CommandFailure, EXIT_CODE_NOT_USABLE } from "./lib/commandFailure.mjs"
+import { branchCommand } from "./commands/branch.mjs"
 import { captureBeforeCommand } from "./commands/captureBefore.mjs"
 import { findingsCommand } from "./commands/findings.mjs"
 import { gateCommand } from "./commands/gate.mjs"
 import { initCommand } from "./commands/init.mjs"
+import { launchCommand } from "./commands/launch.mjs"
 import { linesCommand } from "./commands/lines.mjs"
 import { planApproveCommand } from "./commands/planApprove.mjs"
 import { planInitCommand } from "./commands/planInit.mjs"
@@ -58,6 +60,8 @@ const COMMANDS = {
   "plan approve": planApproveCommand,
   snapshot: snapshotCommand,
   serve: serveCommand,
+  branch: branchCommand,
+  launch: launchCommand,
   run: runCommand,
   "capture before": captureBeforeCommand,
   lines: linesCommand,

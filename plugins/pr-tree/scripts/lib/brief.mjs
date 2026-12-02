@@ -1,9 +1,9 @@
 // @ts-check
 // The brief of a leaf: the only context its agent gets. It is the repo's fixed text with
 // its slots filled from the plan and the settings, by a script.
-// TODO: what is only known when the agent is started is missing: the ports of its slot,
-// the names the leaves it needs export, and the notes left by the developer's answers.
-// They come with the command `launch`, which writes the final brief.
+// The brief written at launch also gives the agent's slot and its ports.
+// TODO: the names the leaves it needs export, and the notes left by the developer's
+// answers, are missing from the brief written at launch: they come with the questions.
 import path from "node:path"
 import { findApprovalState } from "./approval.mjs"
 import { fillBriefSlots } from "./briefFixed.mjs"
@@ -23,6 +23,8 @@ import {
  * @property {import("./settings.mjs").Settings} settings
  * @property {string} mainCheckout the absolute path of the repo's main checkout
  * @property {string} briefFixed the fixed text, with its slots
+ * @property {number} [slot] the slot of the agent, known once the leaf is launched:
+ *   which of the agents running together it is, from 0
  */
 
 /** @param {string[]} items */
@@ -30,9 +32,9 @@ const listInMarkdown = (items) => items.map((item) => `- ${item}`).join("\n")
 
 /**
  * Where the leaf is written and what its PR targets.
- * @param {BriefFacts} facts
+ * @param {Pick<BriefFacts, "plan" | "leaf" | "settings" | "mainCheckout">} facts
  */
-function locateLeafWork({ plan, leaf, settings, mainCheckout }) {
+export function locateLeafWork({ plan, leaf, settings, mainCheckout }) {
   const targetBranch = findTargetBranchOfEachLeaf(
     findTargetBranches(plan, settings),
   )[leaf.id].branch
@@ -129,8 +131,11 @@ const INSTRUCTION_OF_STEP = {
  * @returns {string} the brief of the leaf, in Markdown
  */
 export function buildBrief(facts) {
-  const { plan, leaf, settings, mainCheckout, briefFixed } = facts
+  const { plan, leaf, settings, mainCheckout, briefFixed, slot } = facts
   const work = locateLeafWork(facts)
+  const portsOfSlot = Object.entries(settings.agentSlots.ports).map(
+    ([name, firstPort]) => `${name} ${firstPort + (slot ?? 0)}`,
+  )
   const describeLeaf = (/** @type {import("./plan.mjs").Leaf} */ each) =>
     `${each.id} « ${each.title} »`
   const leavesOfSameWave = plan.leaves.filter(
@@ -168,6 +173,11 @@ export function buildBrief(facts) {
       work.parentLeaf
         ? `Your PR is STACKED: its base is \`${work.prBase}\`, the branch of the leaf ${describeLeaf(work.parentLeaf)}, whose PR is not merged yet, so that your PR's diff shows only your work. The orchestrator retargets it to \`${work.targetBranch}\` once that PR is merged.`
         : `The PR targets \`${work.targetBranch}\`.`,
+      ...(slot === undefined
+        ? []
+        : [
+            `You are the agent of slot ${slot}${portsOfSlot.length ? `: your ports are ${portsOfSlot.join(", ")}, and no other` : ""}.`,
+          ]),
     ]),
     context: [
       leaf.context,

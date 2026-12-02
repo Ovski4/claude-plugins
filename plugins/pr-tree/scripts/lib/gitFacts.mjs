@@ -245,3 +245,66 @@ export const listPathsAtCommit = (repoFolder, commit) =>
           .split("\0")
           .filter(Boolean),
   )
+
+/**
+ * Creates a branch on the remote from the remote's own state of another, then reads it
+ * back: nothing of this clone's local branches is pushed.
+ * @param {string} repoFolder
+ * @param {string} branch the branch to create: "feature/NC-1520"
+ * @param {string} fromBranch the remote branch it starts from: "main"
+ * @throws {Error} when the remote refuses
+ */
+export function createRemoteBranch(repoFolder, branch, fromBranch) {
+  runGit(repoFolder, "fetch", "--quiet", "origin", fromBranch)
+  runGit(
+    repoFolder,
+    "push",
+    "--quiet",
+    "origin",
+    `refs/remotes/origin/${fromBranch}:refs/heads/${branch}`,
+  )
+  runGit(repoFolder, "fetch", "--quiet", "origin", branch)
+}
+
+/**
+ * @param {string} repoFolder
+ * @param {string} branch a branch of the remote
+ * @returns {boolean} false when the remote does not have it, or cannot be reached
+ */
+export const fetchRemoteBranch = (repoFolder, branch) =>
+  tryGit(repoFolder, "fetch", "--quiet", "origin", branch) !== null
+
+/**
+ * @param {string} repoFolder
+ * @param {string} branch
+ * @returns {boolean} whether this clone has the local branch
+ */
+export const hasLocalBranch = (repoFolder, branch) =>
+  tryGit(
+    repoFolder,
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    `refs/heads/${branch}`,
+  ) !== null
+
+/**
+ * Creates a worktree on a new branch.
+ * @param {string} repoFolder
+ * @param {string} worktree the absolute path of the folder to create
+ * @param {string} branch the branch to create
+ * @param {string} base the ref the branch starts from
+ * @throws {Error} when Git refuses
+ */
+export const addWorktree = (repoFolder, worktree, branch, base) =>
+  runGit(
+    repoFolder,
+    "worktree",
+    "add",
+    "--quiet",
+    "--no-track",
+    worktree,
+    "-b",
+    branch,
+    base,
+  )

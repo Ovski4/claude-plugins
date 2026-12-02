@@ -2,8 +2,7 @@
 // The launch register of a plan, launches.jsonl: one line each time an agent is started
 // on a leaf. It is what tells which leaf a branch belongs to: a branch name is never
 // parsed.
-// TODO: writing the register, ending a launch that will not report and follow-up
-// launches are missing: they come with the command `launch`.
+import fs from "node:fs"
 import path from "node:path"
 import { EXIT_CODE_NOT_USABLE, failOnProblems } from "./commandFailure.mjs"
 import { readJsonLines } from "./jsonFiles.mjs"
@@ -43,12 +42,24 @@ const LAUNCH_SHAPE = objectOf({
   base: filledText,
 })
 
+const LAUNCHES_FILE = "launches.jsonl"
+
+/**
+ * @param {string} planFolder
+ * @param {Launch} launch
+ */
+export const appendLaunch = (planFolder, launch) =>
+  fs.appendFileSync(
+    path.join(planFolder, LAUNCHES_FILE),
+    `${JSON.stringify(launch)}\n`,
+  )
+
 /**
  * @param {string} planFolder
  * @returns {Launch[]} oldest first; [] when no agent was ever launched for the plan
  */
 export function readLaunches(planFolder) {
-  const launchesFile = path.join(planFolder, "launches.jsonl")
+  const launchesFile = path.join(planFolder, LAUNCHES_FILE)
   const checkedLines = readJsonLines(launchesFile).map((line) =>
     checkJsonText(line, LAUNCH_SHAPE),
   )

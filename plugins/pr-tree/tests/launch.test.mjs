@@ -1,0 +1,276 @@
+// @ts-check
+// pr-tree branch and pr-tree launch, run as processes in a clone whose remote is a
+// folder beside it; and what decides whether a leaf may be launched, on states.
+import assert from "node:assert/strict"
+import fs from "node:fs"
+import path from "node:path"
+import { test } from "node:test"
+import { findFreeSlot, listLaunchProblems } from "../scripts/lib/launching.mjs"
+import {
+  buildPullRequestNode,
+  writeGithubAnswers,
+} from "./support/githubFixtures.mjs"
+import { buildLeaf, buildPlan } from "./support/planFixtures.mjs"
+import { createRepoWithFilledPlan } from "./support/repoWithPlan.mjs"
+import { ISO_TIME } from "./support/temporaryRepo.mjs"
+
+/**
+ * A clone with a remote, whose plan of NC-1499 is filled and rendered.
+ * @param {import("node:test").TestContext} testContext
+ */
+function createRepoWithRemote(testContext) {
+  const repoWithPlan = createRepoWithFilledPlan(testContext)
+  const { repo } = repoWithPlan
+  const remote = path.join(path.dirname(repo.root), "remote.git")
+  repo.git("", "init", "--quiet", "--bare", remote)
+  repo.git("", "remote", "add", "origin", remote)
+  repo.git("", "push", "--quiet", "origin", "main")
+  repoWithPlan.runPlan("render", "NC-1499")
+  return { ...repoWithPlan, remote }
+}
+
+test("branch creates on the remote the feature branches of an approved plan, once", (testContext) => {
+  const { repo, runPlan, remote } = createRepoWithRemote(testContext)
+  assert.deepEqual(repo.runPrTree("", "branch", "NC-1499"), {
+    exitCode: 2,
+    output: "",
+    errorOutput:
+      "The plan of NC-1499 is not approved, or changed since its approval: no branch is created for it.\n",
+  })
+  runPlan("approve", "NC-1499", "--authorization", "Go ahead.")
+  const nextStep =
+    "Next: pr-tree launch <leaf> --story NC-1499, for each leaf of the wave.\n"
+  assert.deepEqual(repo.runPrTree("", "branch", "NC-1499"), {
+    exitCode: 0,
+    output: `created: feature/NC-1520, from origin/main\n${nextStep}`,
+    errorOutput: "",
+  })
+  // The remote's branch starts where its main branch is; no local branch was made.
+  assert.equal(
+    repo.git(remote, "rev-parse", "feature/NC-1520"),
+    repo.git(remote, "rev-parse", "main"),
+  )
+  assert.equal(repo.git("", "branch", "--list", "feature/*"), "")
+  assert.equal(
+    repo.runPrTree("", "branch", "NC-1499").output,
+    `kept: feature/NC-1520 is on the remote\n${nextStep}`,
+  )
+
+  // A remote that refuses says why.
+  fs.rmSync(remote, { recursive: true })
+  const refused = repo.runPrTree("", "branch", "NC-1499")
+  assert.equal(refused.exitCode, 2)
+  assert.match(
+    refused.errorOutput,
+    /^The branch feature\/NC-1520 could not be created on the remote from main: /,
+  )
+})
+
+test("a plan whose leaves go to the main branch has no branch to create", (testContext) => {
+  const { repo, runPlan, writePlan, plan } = createRepoWithRemote(testContext)
+  writePlan({ ...plan, leaves: [plan.leaves[0]] })
+  runPlan("render", "NC-1499")
+  runPlan("approve", "NC-1499", "--authorization", "Go ahead.")
+  assert.equal(
+    repo.runPrTree("", "branch", "NC-1499").output,
+    "The leaves of NC-1499 target main: there is no feature branch to create.\nNext: pr-tree launch <leaf> --story NC-1499, for each leaf of the wave.\n",
+  )
+})
+
+test("launch gives a launchable leaf its worktree, its branch, a slot and its brief, and records it", (testContext) => {
+  const { repo, runPlan, planFolder, readText } =
+    createRepoWithRemote(testContext)
+  const settingsFile = path.join(repo.root, ".pr-tree/settings.json")
+  repo.write(settingsFile, {
+    ...JSON.parse(fs.readFileSync(settingsFile, "utf8")),
+    agentSlots: { ports: { storybook: 6008 } },
+  })
+  /** @param {string[]} words what follows "pr-tree launch" */
+  const refuse = (...words) => {
+    const { exitCode, errorOutput } = repo.runPrTree("", "launch", ...words)
+    return `${exitCode} ${errorOutput}`
+  }
+  assert.equal(
+    refuse("4.1"),
+    "2 The leaf 4.1 of NC-1499 cannot be launched now:\n- the plan is not approved, or changed since its approval\n",
+  )
+  runPlan("approve", "NC-1499", "--authorization", "Go ahead.")
+  assert.equal(
+    refuse("4.1"),
+    "2 The leaf 4.1 of NC-1499 cannot be launched now:\n- the remote has no branch feature/NC-1520: run pr-tree branch NC-1499 first\n",
+  )
+  repo.runPrTree("", "branch", "NC-1499")
+  assert.equal(
+    refuse("4.2", "--story", "NC-1499"),
+    "2 The leaf 4.2 of NC-1499 cannot be launched now:\n- it needs leaves that are not merged yet: 4.1\n",
+  )
+  assert.equal(refuse("9.9"), '2 No plan of this clone has a leaf "9.9".\n')
+  assert.equal(
+    refuse("9.9", "--story", "NC-1499"),
+    '2 The plan of NC-1499 has no leaf "9.9". Its leaves: 4.1, 4.2.\n',
+  )
+
+  const worktree = path.join(
+    repo.root,
+    ".pr-tree/local/worktrees/NC-1499-planning-types",
+  )
+  const briefFile = path.join(planFolder, "briefs/4.1.md")
+  // What is in the way of the worktree or of the branch is never overwritten.
+  fs.mkdirSync(worktree, { recursive: true })
+  repo.git("", "branch", "NC-1520-planning-types")
+  assert.equal(
+    refuse("4.1"),
+    `2 The leaf 4.1 of NC-1499 cannot be launched now:\n- the folder of its worktree exists already: ${worktree}\n- this clone has a branch NC-1520-planning-types already\n`,
+  )
+  fs.rmSync(worktree, { recursive: true })
+  repo.git("", "branch", "-D", "NC-1520-planning-types")
+  // A leaf id two plans have needs its story.
+  const otherPlanFolder = path.join(path.dirname(planFolder), "NC-1500")
+  fs.cpSync(planFolder, otherPlanFolder, { recursive: true })
+  assert.equal(
+    refuse("4.1"),
+    '2 Several plans have a leaf "4.1": name the story with --story (NC-1499, NC-1500).\n',
+  )
+  fs.rmSync(otherPlanFolder, { recursive: true })
+  assert.deepEqual(repo.runPrTree("", "launch", "4.1"), {
+    exitCode: 0,
+    output: `The leaf 4.1 is launched in slot 0: worktree ${worktree}, branch NC-1520-planning-types created from origin/feature/NC-1520.\nIts brief: ${briefFile}\nNext: start its agent now, in that worktree, with the brief as its only context.\n`,
+    errorOutput: "",
+  })
+  assert.equal(
+    repo.git(worktree, "rev-parse", "--abbrev-ref", "HEAD"),
+    "NC-1520-planning-types",
+  )
+  assert.equal(
+    repo.git(worktree, "rev-parse", "HEAD"),
+    repo.git("", "rev-parse", "origin/feature/NC-1520"),
+  )
+  const brief = fs.readFileSync(briefFile, "utf8")
+  assert.match(
+    brief,
+    /^- You are the agent of slot 0: your ports are storybook 6008, and no other\.$/m,
+  )
+  const [launch] = readText("launches.jsonl")
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line))
+  assert.match(launch.at, ISO_TIME)
+  assert.match(launch.briefHash, /^[0-9a-f]{64}$/)
+  assert.deepEqual(
+    { ...launch, at: undefined, briefHash: undefined },
+    {
+      leaf: "4.1",
+      at: undefined,
+      slot: 0,
+      briefHash: undefined,
+      kind: "first-run",
+      branch: "NC-1520-planning-types",
+      worktree,
+      base: "origin/feature/NC-1520",
+    },
+  )
+  // The agent's commands find the leaf from its worktree.
+  assert.match(
+    repo.runPrTree(worktree, "lines").output,
+    /^Leaf 4\.1 \(NC-1520-planning-types\): 0 added or modified lines /,
+  )
+
+  assert.equal(
+    refuse("4.1"),
+    '2 The leaf 4.1 of NC-1499 cannot be launched now:\n- it was launched already (its status is "running"): a leaf is launched once\n',
+  )
+})
+
+test("a stacked leaf starts from the branch of the leaf it is stacked on, in the next slot", (testContext) => {
+  const { repo, runPlan, writePlan, plan, planFolder } =
+    createRepoWithRemote(testContext)
+  writePlan({
+    ...plan,
+    leaves: [plan.leaves[0], { ...plan.leaves[1], stackedOn: "4.1" }],
+  })
+  runPlan("render", "NC-1499")
+  runPlan("approve", "NC-1499", "--authorization", "Go ahead.")
+  repo.runPrTree("", "branch", "NC-1499")
+  repo.runPrTree("", "launch", "4.1")
+  // The agent of 4.1 opened its PR: 4.2, stacked on it, no longer waits for its merge.
+  writeGithubAnswers(repo, {
+    pullRequests: {
+      "NC-1520-planning-types": [
+        buildPullRequestNode({ number: 2201, base: "feature/NC-1520" }),
+      ],
+    },
+  })
+  const worktreeOfParent = path.join(
+    repo.root,
+    ".pr-tree/local/worktrees/NC-1499-planning-types",
+  )
+  // A clone that lost the parent's branch cannot start from it.
+  repo.git("", "worktree", "remove", "--force", worktreeOfParent)
+  repo.git("", "branch", "-D", "NC-1520-planning-types")
+  assert.equal(
+    repo.runPrTree("", "launch", "4.2").errorOutput,
+    "The leaf 4.2 of NC-1499 cannot be launched now:\n- this clone has no branch NC-1520-planning-types, the one of the leaf 4.1 it is stacked on\n",
+  )
+  repo.git("", "branch", "NC-1520-planning-types", "origin/feature/NC-1520")
+  fs.rmSync(path.join(planFolder, "github.json"), { force: true })
+  assert.match(
+    repo.runPrTree("", "launch", "4.2").output,
+    /^The leaf 4\.2 is launched in slot 1: worktree .*\/NC-1499-day-timeline, branch NC-1520-day-timeline created from NC-1520-planning-types\.\n/,
+  )
+})
+
+test("a leaf waits for a free slot and for the exclusive resources agents at work hold; a free slot is the first one", () => {
+  const plan = buildPlan({
+    leaves: [
+      buildLeaf({ id: "1", uses: ["e2e-stack"] }),
+      buildLeaf({ id: "2" }),
+      buildLeaf({ id: "3", uses: ["e2e-stack", "storybook"] }),
+    ],
+  })
+  /**
+   * @param {[id: string, slot: number | null][]} leaves each with the slot of its agent
+   *   at work, or null when none works on it
+   */
+  const buildState = (leaves) =>
+    /** @type {import("../scripts/lib/computeState.mjs").State} */ (
+      /** @type {unknown} */ ({
+        groups: [
+          {
+            leaves: leaves.map(([id, slot]) => ({
+              id,
+              status: slot === null ? "launchable" : "running",
+              needs: [],
+              launch: { live: slot !== null, slot },
+            })),
+          },
+        ],
+      })
+    )
+  const oneAtWork = buildState([
+    ["1", 1],
+    ["2", null],
+    ["3", null],
+  ])
+  assert.equal(findFreeSlot(oneAtWork), 0)
+  assert.deepEqual(
+    listLaunchProblems({ plan, leaf: plan.leaves[1], state: oneAtWork }),
+    [],
+  )
+  assert.deepEqual(
+    listLaunchProblems({ plan, leaf: plan.leaves[2], state: oneAtWork }),
+    ['it uses "e2e-stack", which the leaf 1 holds while its agent works'],
+  )
+  const twoAtWork = buildState([
+    ["1", 0],
+    ["2", 1],
+    ["3", null],
+  ])
+  assert.equal(findFreeSlot(twoAtWork), 2)
+  assert.deepEqual(
+    listLaunchProblems({ plan, leaf: plan.leaves[2], state: twoAtWork }),
+    [
+      "every slot is taken: 2 agent(s) at work (1, 2) for 2 agent(s) per wave",
+      'it uses "e2e-stack", which the leaf 1 holds while its agent works',
+    ],
+  )
+})
