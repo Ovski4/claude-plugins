@@ -506,3 +506,19 @@ test("a reviewed label whose time GitHub no longer gives counts, and says the pu
     '[x] 13. Reviewed by you (developer-review): done, observed by github; labelled "reviewed"; pushes after that could not be read',
   )
 })
+
+test("in a repo without the report step, the review is the developer's move once the agent's PR is opened and self-reviewed", () => {
+  const settings = buildSettings({ steps: { report: { enabled: false } } })
+  assert.deepEqual(
+    [
+      { pr: buildPrFacts(DRAFT), report: null },
+      { pr: buildPrFacts({ ...DRAFT, reviewAuthors: [] }), report: null },
+    ].map((facts) =>
+      describeStepOfNc1435("developer-review", facts, { settings }),
+    ),
+    [
+      "[@] 13. Reviewed by you (developer-review): yours, observed by github; the PR is a draft; the agent reported: review it on GitHub and mark it ready",
+      "[ ] 13. Reviewed by you (developer-review): waiting, observed by github; the PR is a draft",
+    ],
+  )
+})

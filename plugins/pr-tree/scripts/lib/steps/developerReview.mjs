@@ -27,7 +27,8 @@ import { UNDECIDED } from "./stepOutcome.mjs"
 
 /**
  * Done when the pull request is merged, or carries the sign of review with no push
- * since. The developer's move (`yours`) once the agent reported, while the sign is not
+ * since. The developer's move (`yours`) once the agent finished (its report accepted, or
+ * its launch ended in a repo without the report step), while the sign is not
  * there (a pull request opened ready was marked ready by nobody), and when a push came
  * after the sign: to review again, the developer takes the sign off and gives it again.
  * Facts: DeveloperReviewFacts.
@@ -35,7 +36,7 @@ import { UNDECIDED } from "./stepOutcome.mjs"
  */
 export function evaluateDeveloperReview(
   { pr },
-  { stateOfEarlierSteps, reviewedLabel },
+  { stateOfEarlierSteps, reviewedLabel, stepIds, isLaunchLive },
 ) {
   if (!pr || pr.state === "closed") return UNDECIDED
   const label = pr.labels.find((each) => each.name === reviewedLabel)
@@ -70,7 +71,10 @@ export function evaluateDeveloperReview(
   if (pr.state === "merged") return { state: "done", at: reviewedAt, facts }
   if (isReviewed && !wasPushedAfterReview)
     return { state: "done", at: reviewedAt, facts }
-  const isDevelopersMove =
-    wasPushedAfterReview || stateOfEarlierSteps.report === "done"
+  // In a repo that turned the report off, the agent is done when its launch ends.
+  const hasAgentFinished = stepIds.includes("report")
+    ? stateOfEarlierSteps.report === "done"
+    : !isLaunchLive
+  const isDevelopersMove = wasPushedAfterReview || hasAgentFinished
   return { state: isDevelopersMove ? "yours" : null, at: null, facts }
 }

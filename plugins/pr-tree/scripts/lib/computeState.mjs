@@ -148,20 +148,13 @@ export function computeLeafChecklist(
   place,
 ) {
   const lastLaunch = leafFacts.launches.at(-1)
-  // A launch is live until a report is accepted for it: a report accepted before the
-  // launch is that of an earlier one.
-  // TODO: a launch the orchestrator ended is not told apart yet.
-  const isLaunchLive =
-    lastLaunch !== undefined &&
-    (leafFacts.report === null || leafFacts.report.acceptedAt < lastLaunch.at)
   const excludedGlobs = settings.lineCap.excluded
   const size = measureLeaf(leafFacts, excludedGlobs, planSettings)
   const applicableSteps = listStepsOfLeaf(leaf, settings.steps)
-  const context = {
+  const contextBeforeLaunchIsKnown = {
     leaf,
     planSettings,
     excludedGlobs,
-    isLaunchLive,
     place,
     isSelfReviewRequired: isSelfReviewRequired(settings.steps),
     selfReviewMarker: settings.github.selfReviewMarker,
@@ -169,6 +162,22 @@ export function computeLeafChecklist(
     size,
     stepIds: applicableSteps.map((step) => step.id),
   }
+  // A launch is live until the orchestrator ends it, or its agent finishes: a report
+  // accepted after the launch (an earlier one is of an earlier launch) or, in a repo
+  // that turned the report off, its pull request opened and reviewed by its author.
+  const hasAgentFinished = contextBeforeLaunchIsKnown.stepIds.includes("report")
+    ? leafFacts.report !== null &&
+      leafFacts.report.acceptedAt >= /** @type {string} */ (lastLaunch?.at)
+    : evaluatePr(leafFacts, {
+        ...contextBeforeLaunchIsKnown,
+        isLaunchLive: false,
+        stateOfEarlierSteps: {},
+      }).state === "done"
+  const isLaunchLive =
+    lastLaunch !== undefined &&
+    lastLaunch.ended === undefined &&
+    !hasAgentFinished
+  const context = { ...contextBeforeLaunchIsKnown, isLaunchLive }
   // The rules run in checklist order: each is told what the earlier ones decided.
   /** @type {Record<string, import("./steps/stepOutcome.mjs").StepOutcome>} */
   const outcomeOfStep = {}

@@ -12,6 +12,8 @@ import {
   filledText,
   objectOf,
   oneOf,
+  optional,
+  tableOf,
   wholeNumber,
 } from "./shape.mjs"
 
@@ -29,6 +31,12 @@ import {
  * @property {string} base the ref the branch was created from and its PR targets:
  *   "origin/feature/NC-1520", or the branch of the leaf it is stacked on. The leaf's
  *   diff and its line count are measured against it.
+ * @property {{ at: string, reason: string }} [ended] set when the orchestrator ended
+ *   the launch because its agent will not report: when, and why in its words
+ * @property {string} [agent] the reference the plan's tool gives to the agent, which a
+ *   follow-up resumes
+ * @property {Record<string, number>} [usage] what the agent cost, as the tool reports
+ *   it: { tokens: 120302, seconds: 346 }
  */
 
 const LAUNCH_SHAPE = objectOf({
@@ -55,22 +63,88 @@ export const appendLaunch = (planFolder, launch) =>
   )
 
 /**
- * @param {string} planFolder
- * @returns {Launch[]} oldest first; [] when no agent was ever launched for the plan
+ * @typedef {object} LaunchNote what is learnt of a launch after it was recorded. The
+ *   register of launches is never rewritten: the notes are kept beside it.
+ * @property {string} leaf
+ * @property {string} launchAt the `at` of the launch it is about
+ * @property {string} at ISO 8601 in UTC
+ * @property {string} [endReason] the launch is ended, for this reason
+ * @property {string} [agent] the tool's reference to the agent
+ * @property {Record<string, number>} [usage] what the agent cost
  */
-export function readLaunches(planFolder) {
-  const launchesFile = path.join(planFolder, LAUNCHES_FILE)
-  const checkedLines = readJsonLines(launchesFile).map((line) =>
-    checkJsonText(line, LAUNCH_SHAPE),
+
+const LAUNCH_NOTES_FILE = "launch-notes.jsonl"
+const LAUNCH_NOTE_SHAPE = objectOf({
+  leaf: LEAF_ID,
+  launchAt: filledText,
+  at: filledText,
+  endReason: optional(filledText),
+  agent: optional(filledText),
+  usage: optional(tableOf(wholeNumber)),
+})
+
+/**
+ * @param {string} planFolder
+ * @param {LaunchNote} note
+ */
+export const appendLaunchNote = (planFolder, note) =>
+  fs.appendFileSync(
+    path.join(planFolder, LAUNCH_NOTES_FILE),
+    `${JSON.stringify(note)}\n`,
+  )
+
+/**
+ * @param {string} planFolder
+ * @param {string} file a JSON-lines file of the plan folder
+ * @param {import("./shape.mjs").ShapeCheck} lineShape
+ * @returns {any[]} its lines, each of the right shape
+ * @throws {import("./commandFailure.mjs").CommandFailure} when a line is not
+ */
+function readCheckedLines(planFolder, file, lineShape) {
+  const linesFile = path.join(planFolder, file)
+  const checkedLines = readJsonLines(linesFile).map((line) =>
+    checkJsonText(line, lineShape),
   )
   failOnProblems(
-    `${launchesFile} is refused`,
+    `${linesFile} is refused`,
     checkedLines.flatMap(({ problems }, lineIndex) =>
       problems.map((problem) => `line ${lineIndex + 1}: ${problem}`),
     ),
     EXIT_CODE_NOT_USABLE,
   )
-  return checkedLines.map(({ content }) => /** @type {Launch} */ (content))
+  return checkedLines.map(({ content }) => content)
+}
+
+/**
+ * @param {string} planFolder
+ * @returns {Launch[]} oldest first, each with what was noted of it since; [] when no
+ *   agent was ever launched for the plan
+ */
+export function readLaunches(planFolder) {
+  /** @type {LaunchNote[]} */
+  const notes = readCheckedLines(
+    planFolder,
+    LAUNCH_NOTES_FILE,
+    LAUNCH_NOTE_SHAPE,
+  )
+  return readCheckedLines(planFolder, LAUNCHES_FILE, LAUNCH_SHAPE).map(
+    (/** @type {Launch} */ launch) =>
+      notes
+        .filter(
+          (note) => note.leaf === launch.leaf && note.launchAt === launch.at,
+        )
+        .reduce(
+          (noted, { at, endReason, agent, usage }) => ({
+            ...noted,
+            ...(endReason !== undefined && {
+              ended: { at, reason: endReason },
+            }),
+            ...(agent !== undefined && { agent }),
+            ...(usage !== undefined && { usage: { ...noted.usage, ...usage } }),
+          }),
+          launch,
+        ),
+  )
 }
 
 /**

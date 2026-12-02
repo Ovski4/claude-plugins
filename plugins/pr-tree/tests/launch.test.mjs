@@ -5,6 +5,7 @@ import assert from "node:assert/strict"
 import fs from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
+import { readLaunches } from "../scripts/lib/launches.mjs"
 import { findFreeSlot, listLaunchProblems } from "../scripts/lib/launching.mjs"
 import {
   buildPullRequestNode,
@@ -178,6 +179,48 @@ test("launch gives a launchable leaf its worktree, its branch, a slot and its br
   assert.equal(
     refuse("4.1"),
     '2 The leaf 4.1 of NC-1499 cannot be launched now:\n- it was launched already (its status is "running"): a leaf is launched once\n',
+  )
+
+  // What is learnt of the launch afterwards is noted beside the register.
+  assert.equal(
+    refuse("4.2", "--agent", "agent-7"),
+    "2 Nothing is noted of the leaf 4.2 of NC-1499:\n- it was never launched\n",
+  )
+  assert.equal(
+    refuse("4.1", "--usage", "a lot"),
+    '2 Nothing is noted of the leaf 4.1 of NC-1499:\n- "a lot" is not what an agent cost: give names and whole numbers, as tokens=120302,seconds=346\n',
+  )
+  assert.equal(
+    repo.runPrTree(
+      "",
+      "launch",
+      "4.1",
+      "--agent",
+      "agent-7",
+      "--usage",
+      "tokens=120302,seconds=346",
+    ).output,
+    "The agent of the leaf 4.1 is agent-7.\nThe agent of the leaf 4.1 cost 120302 tokens, 346 seconds.\n",
+  )
+  repo.runPrTree("", "launch", "4.1", "--usage", "seconds=400")
+  const readLaunchOfLeaf = () =>
+    JSON.parse(repo.runPrTree("", "status", "NC-1499", "--json").output)
+      .groups[0].leaves[0].launch
+  assert.equal(readLaunchOfLeaf().live, true)
+  assert.equal(
+    repo.runPrTree("", "launch", "4.1", "--end", "its agent died").output,
+    "The launch of the leaf 4.1 is ended: its agent died. Its slot is free; the leaf keeps what its agent recorded.\n",
+  )
+  assert.equal(readLaunchOfLeaf().live, false)
+  assert.equal(
+    refuse("4.1", "--end", "again"),
+    "2 Nothing is noted of the leaf 4.1 of NC-1499:\n- its launch cannot be ended: no agent is at work on it\n",
+  )
+  const [noted] = readLaunches(planFolder)
+  assert.match(noted.ended?.at ?? "", ISO_TIME)
+  assert.deepEqual(
+    [noted.ended?.reason, noted.agent, noted.usage],
+    ["its agent died", "agent-7", { tokens: 120302, seconds: 400 }],
   )
 })
 
