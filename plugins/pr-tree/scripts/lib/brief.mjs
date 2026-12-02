@@ -43,16 +43,16 @@ function locateLeafWork({ plan, leaf, settings, mainCheckout }) {
       settings.worktreesFolder,
       `${plan.story.key}-${leaf.slug}`,
     ),
-    branch: buildLeafBranchName(leaf, settings),
+    branch: buildLeafBranchName(leaf, plan.story, settings),
     targetBranch,
     parentLeaf,
     // A stacked leaf starts from the branch of the leaf it is stacked on, and its PR
     // targets that branch until the parent's PR is merged.
     base: parentLeaf
-      ? buildLeafBranchName(parentLeaf, settings)
+      ? buildLeafBranchName(parentLeaf, plan.story, settings)
       : `origin/${targetBranch}`,
     prBase: parentLeaf
-      ? buildLeafBranchName(parentLeaf, settings)
+      ? buildLeafBranchName(parentLeaf, plan.story, settings)
       : targetBranch,
   }
 }

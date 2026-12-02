@@ -39,19 +39,25 @@ export const readTargetsChoice = (planSettings) =>
  */
 
 /**
- * @param {string} branchPattern "feature/<ticket>" or "<ticket>-<slug>"
- * @param {{ ticket: string, slug?: string }} names
+ * @param {string} branchPattern "feature/<ticket>", "<ticket>-<slug>" or
+ *   "<story>-<slug>"
+ * @param {{ story: string, ticket: string, slug?: string }} names `story`: the story's
+ *   key; `ticket`: the leaf's ticket, or the one the feature branch is named after
  */
-const fillBranchPattern = (branchPattern, { ticket, slug = "" }) =>
-  branchPattern.replaceAll("<ticket>", ticket).replaceAll("<slug>", slug)
+const fillBranchPattern = (branchPattern, { story, ticket, slug = "" }) =>
+  branchPattern
+    .replaceAll("<story>", story)
+    .replaceAll("<ticket>", ticket)
+    .replaceAll("<slug>", slug)
 
 /**
  * @param {{ ticket: string, slug: string }} leaf
+ * @param {{ key: string }} story
  * @param {{ branchPatterns: { leaf: string } }} settings
  * @returns {string} the leaf's own branch: "NC-1520-day-header"
  */
-export const buildLeafBranchName = (leaf, settings) =>
-  fillBranchPattern(settings.branchPatterns.leaf, leaf)
+export const buildLeafBranchName = (leaf, story, settings) =>
+  fillBranchPattern(settings.branchPatterns.leaf, { ...leaf, story: story.key })
 
 /**
  * The target branches of a plan, feature branches first in the order their first leaf
@@ -64,7 +70,10 @@ export function findTargetBranches(plan, settings) {
   const allLeafIds = plan.leaves.map((leaf) => leaf.id)
   /** @param {string} ticket */
   const buildFeatureBranch = (ticket) =>
-    fillBranchPattern(settings.branchPatterns.feature, { ticket })
+    fillBranchPattern(settings.branchPatterns.feature, {
+      story: plan.story.key,
+      ticket,
+    })
   if (readTargetsChoice(plan.settings) === "story")
     // A single leaf goes to the main branch: a story branch would add a PR and gather nothing.
     return allLeafIds.length > 1

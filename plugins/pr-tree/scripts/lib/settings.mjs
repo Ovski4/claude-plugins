@@ -69,8 +69,11 @@ const PAGE_LANGUAGES = /** @type {const} */ (["fr", "en"])
  * @property {"fr" | "en"} language the pages' language until the developer picks another
  * @property {string} mainBranch
  * @property {string} worktreesFolder where the leaves' worktrees go, from the repo's root
- * @property {{ feature: string, leaf: string }} branchPatterns "feature/<ticket>",
- *   "<ticket>-<slug>"
+ * @property {{ feature: string, leaf: string }} branchPatterns the names of the
+ *   branches pr-tree creates: "feature/<ticket>", "<ticket>-<slug>". `<story>` is the
+ *   story's key, `<ticket>` the leaf's ticket (or the feature branch's), `<slug>` the
+ *   leaf's slug: "<story>-<slug>" names every leaf of NC-1500 "NC-1500-…" whatever its
+ *   sub-task
  * @property {{ target: number, limit: number, excluded: string[] }} lineCap `target`: the
  *   number of added or modified lines a leaf aims under. `limit`: the number it may never
  *   pass. Both are used when the developer set no preference. `excluded`: globs of the

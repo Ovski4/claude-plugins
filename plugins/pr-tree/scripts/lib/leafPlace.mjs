@@ -42,7 +42,7 @@ export function findLeafPlace({
     // The branch the parent was launched on, or the one it will get.
     parentBranch: parentLeaf
       ? (findBranchOfLaunchedLeaf(launchesOfPlan, parentLeaf.id) ??
-        buildLeafBranchName(parentLeaf, settings))
+        buildLeafBranchName(parentLeaf, plan.story, settings))
       : null,
     neededLeafIdsNotMerged: leaf.needs.filter(
       (leafId) => !mergedLeafIds.includes(leafId),

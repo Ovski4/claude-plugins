@@ -119,12 +119,17 @@ test("branch names follow the repo's patterns", () => {
     branchPatterns: { feature: "feat/<ticket>", leaf: "<ticket>/<slug>" },
   })
   assert.equal(
-    buildLeafBranchName({ ticket: "NC-1520", slug: "day-header" }, settings),
+    buildLeafBranchName(
+      { ticket: "NC-1520", slug: "day-header" },
+      STORY,
+      settings,
+    ),
     "NC-1520-day-header",
   )
   assert.equal(
     buildLeafBranchName(
       { ticket: "NC-1520", slug: "day-header" },
+      STORY,
       repoSettings,
     ),
     "NC-1520/day-header",
@@ -143,5 +148,33 @@ test("branch names follow the repo's patterns", () => {
       repoSettings,
     ).map((targetBranch) => targetBranch.branch),
     ["feat/NC-1520", "develop"],
+  )
+})
+
+test("<story> names a branch after the story, whatever the leaf's ticket", () => {
+  const storySettings = buildSettings({
+    branchPatterns: { feature: "<story>/<ticket>", leaf: "<story>-<slug>" },
+  })
+  assert.equal(
+    buildLeafBranchName(
+      { ticket: "NC-1520", slug: "day-header" },
+      STORY,
+      storySettings,
+    ),
+    "NC-1499-day-header",
+  )
+  assert.deepEqual(
+    findTargetBranches(
+      {
+        story: STORY,
+        settings: BY_SUB_TASK,
+        leaves: [
+          { id: "1", ticket: "NC-1520" },
+          { id: "2", ticket: "NC-1520" },
+        ],
+      },
+      storySettings,
+    ).map((targetBranch) => targetBranch.branch),
+    ["NC-1499/NC-1520"],
   )
 })

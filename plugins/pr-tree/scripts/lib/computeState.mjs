@@ -286,7 +286,7 @@ export function computeState({
       .filter((leaf) => leaf.stackedOn !== undefined)
       .map((leaf) => [
         findBranchOfLaunchedLeaf(launchesOfPlan, leaf.id) ??
-          buildLeafBranchName(leaf, settings),
+          buildLeafBranchName(leaf, plan.story, settings),
         leaf.id,
       ]),
   )
