@@ -105,8 +105,10 @@ import {
  * @property {import("./drift.mjs").DriftItem[]} drift where the leaves depart from the
  *   approved plan
  * @property {{ leaves: number, merged: number, running: number, yours: number }} counts
- *   `running`: the leaves an agent is at work on. `yours`: those that wait for the
+ *   `running`: the leaves whose status is "running". `yours`: those that wait for the
  *   developer's review or merge
+ * @property {{ taken: number, total: number }} slots `taken`: the agents at work, each
+ *   holding a slot until its launch ends. `total`: the plan's agents per wave
  */
 
 /**
@@ -402,6 +404,10 @@ export function computeState({
       merged: countLeavesWithStatus("merged"),
       running: countLeavesWithStatus("running"),
       yours: countLeavesWithStatus("mergeable", "to-review"),
+    },
+    slots: {
+      taken: leaves.filter((leaf) => leaf.launch.live).length,
+      total: plan.settings.agentsPerWave,
     },
   }
 }

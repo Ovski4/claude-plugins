@@ -325,7 +325,7 @@ export const describeState = (state, stepLabels) =>
           ? `changed since its approval on ${state.plan.approvedAt}: a draft again`
           : `approved on ${state.plan.approvedAt}`
     }; tool ${state.plan.tool}`,
-    `${describeLeafCount(state.counts.leaves)}: ${state.counts.merged} merged, ${state.counts.running} with an agent at work, ${state.counts.yours} waiting for you; ${state.drift.length} drift(s) from the plan`,
+    `${describeLeafCount(state.counts.leaves)}: ${state.counts.merged} merged, ${state.counts.running} with an agent at work, ${state.counts.yours} waiting for you; ${state.slots.taken} of ${state.slots.total} slot(s) taken; ${state.drift.length} drift(s) from the plan`,
     ...(state.developerQueue.length
       ? [
           "",

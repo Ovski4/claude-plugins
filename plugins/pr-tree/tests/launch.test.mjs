@@ -296,6 +296,10 @@ test("a leaf waits for a free slot and for the exclusive resources agents at wor
             })),
           },
         ],
+        slots: {
+          taken: leaves.filter(([, slot]) => slot !== null).length,
+          total: 2,
+        },
       })
     )
   const oneAtWork = buildState([

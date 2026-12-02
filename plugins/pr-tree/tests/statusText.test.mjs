@@ -44,7 +44,7 @@ test("a plan is printed leaf by leaf, each step with its state, its proof and wh
   assert.equal(
     describeState(state, STEP_LABELS),
     `NC-1499: FLOW regulation editor: planning mode; plan approved on 2026-11-26; tool claude-code
-2 leaves: 0 merged, 0 with an agent at work, 0 waiting for you; 1 drift(s) from the plan
+2 leaves: 0 merged, 0 with an agent at work, 0 waiting for you; 0 of 2 slot(s) taken; 1 drift(s) from the plan
 
 Feature branch feature/NC-1499 (NC-1499): 2 leaves
   [ ] 1. Feature branch pushed (branch): waiting, observed by git

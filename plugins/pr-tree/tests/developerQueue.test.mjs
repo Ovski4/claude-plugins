@@ -96,7 +96,7 @@ test("merges come before reviews, and among reviews the one that unblocks leaves
   ])
   assert.deepEqual(state.counts, { leaves: 4, merged: 0, running: 0, yours: 4 })
   assert.deepEqual(describeState(state, STEP_LABELS).split("\n").slice(1, 9), [
-    "4 leaves: 0 merged, 0 with an agent at work, 4 waiting for you; 3 drift(s) from the plan",
+    "4 leaves: 0 merged, 0 with an agent at work, 4 waiting for you; 0 of 2 slot(s) taken; 3 drift(s) from the plan",
     "",
     "Your move, in this order:",
     "  1. merge the leaf 2: #2102 https://github.com/example-org/navixis/pull/2102; 3 wait(s) for it",

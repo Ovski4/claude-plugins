@@ -70,11 +70,10 @@ export function listLaunchProblems({ plan, leaf, state, kind }) {
   const resourcesHeld = plan.leaves
     .filter((each) => liveLeafIds.includes(each.id))
     .flatMap((each) => each.uses.map((resource) => ({ resource, by: each.id })))
-  const { agentsPerWave } = plan.settings
   return keepProblems([
     ...listProblemsOfLeaf(leafState, kind),
-    liveLeafIds.length >= agentsPerWave &&
-      `every slot is taken: ${liveLeafIds.length} agent(s) at work (${liveLeafIds.join(", ")}) for ${agentsPerWave} agent(s) per wave`,
+    state.slots.taken >= state.slots.total &&
+      `every slot is taken: ${state.slots.taken} agent(s) at work (${liveLeafIds.join(", ")}) for ${state.slots.total} agent(s) per wave`,
     ...resourcesHeld
       .filter(({ resource }) => leaf.uses.includes(resource))
       .map(

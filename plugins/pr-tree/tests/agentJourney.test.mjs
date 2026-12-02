@@ -191,7 +191,7 @@ test("an agent records its steps one by one; the gate opens only when all those 
   assert.equal(status.exitCode, 0)
   assert.match(
     status.output,
-    /^NC-1499: FLOW regulation editor: planning mode; plan approved on 2026-11-26; tool claude-code\n2 leaves: 0 merged, 0 with an agent at work, 1 waiting for you; 1 drift\(s\) from the plan\n\nYour move, in this order:\n {2}1\. review the leaf 4\.2: #2105 https:\/\/github\.com\/example-org\/navixis\/pull\/2105\n\nFeature branch feature\/NC-1520 \(NC-1520\): 2 leaves\n/,
+    /^NC-1499: FLOW regulation editor: planning mode; plan approved on 2026-11-26; tool claude-code\n2 leaves: 0 merged, 0 with an agent at work, 1 waiting for you; 0 of 2 slot\(s\) taken; 1 drift\(s\) from the plan\n\nYour move, in this order:\n {2}1\. review the leaf 4\.2: #2105 https:\/\/github\.com\/example-org\/navixis\/pull\/2105\n\nFeature branch feature\/NC-1520 \(NC-1520\): 2 leaves\n/,
   )
   assert.match(
     status.output,
