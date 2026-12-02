@@ -10,6 +10,15 @@ import { buildLeaf, buildPlan } from "./support/planFixtures.mjs"
 import { createRepoWithFilledPlan } from "./support/repoWithPlan.mjs"
 import { ISO_TIME } from "./support/temporaryRepo.mjs"
 
+/** A question a leaf's agent asked, without its id nor its status. */
+const QUESTION_OF_LEAF = {
+  leaf: "4.2",
+  launchAt: "2026-11-27T08:02:11.000Z",
+  askedAt: "2026-11-27T08:30:00.000Z",
+  text: "Keep the 24 columns on a phone?",
+  options: ["Yes", "No, 12"],
+}
+
 /** A render that found nothing, of a plan whose hash each test gives. */
 const RENDER = {
   at: "2026-11-26T10:00:00.000Z",
@@ -132,11 +141,11 @@ test("an item of the wrong shape is refused with every reason, and nothing is ke
   const refuse = (...words) =>
     repo.runPrTree("", "inbox", "add", "NC-1499", ...words).errorOutput
   const typeRefused =
-    'The item is refused:\n- "type" must be one of plan-correction, plan-setting, plan-answer, plan-approved, wave-picked, changes-requested\n'
+    'The item is refused:\n- "type" must be one of plan-correction, plan-setting, plan-answer, plan-approved, answer, wave-picked, changes-requested\n'
   assert.deepEqual(
     [
       refuse("--words", "Split it."),
-      refuse("--type", "answer", "--words", "Yes."),
+      refuse("--type", "note", "--words", "Yes."),
       refuse("--type", "plan-correction", "--leaf", "four", "--option", "x"),
       refuse("--type", "plan-setting", "--setting", "colour", "--value", " "),
       refuse("--type", "wave-picked", "--leaves", "4.1,"),
@@ -204,6 +213,10 @@ test("an item is checked against the plan as it is: its leaves, its questions, i
         plan: draft,
         toolNames: ["claude-code"],
         render: { ...RENDER, planHash: hashPlan(draft) },
+        questions: [
+          { ...QUESTION_OF_LEAF, id: "4.2/1", status: "open" },
+          { ...QUESTION_OF_LEAF, id: "4.2/2", status: "answered" },
+        ],
         state,
         ...planAsItIs,
       },
@@ -237,6 +250,23 @@ test("an item is checked against the plan as it is: its leaves, its questions, i
       ["the question p1 has 2 options, counted from 0: none is at 2"],
       ["the question p2 is answered already"],
       ['the plan has no question "p9"'],
+    ],
+  )
+
+  assert.deepEqual(
+    [
+      check({ type: "answer", question: "4.2/1", option: 1 }),
+      check({ type: "answer", question: "4.2/1", option: 2 }),
+      check({ type: "answer", question: "4.2/1" }),
+      check({ type: "answer", question: "4.2/2", words: "Twelve." }),
+      check({ type: "answer", question: "4.2/9", words: "Twelve." }),
+    ],
+    [
+      [],
+      ["the question 4.2/1 has 2 options, counted from 0: none is at 2"],
+      ["an answer is an option, the developer's own words, or both"],
+      ["the question 4.2/2 is answered already"],
+      ['no leaf asked a question "4.2/9"'],
     ],
   )
 

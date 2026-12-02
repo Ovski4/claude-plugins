@@ -2,12 +2,15 @@
 // The brief of a leaf: the only context its agent gets. It is the repo's fixed text with
 // its slots filled from the plan and the settings, by a script.
 // The brief written at launch also gives the agent's slot and its ports.
-// TODO: the names the leaves it needs export, and the notes left by the developer's
-// answers, are missing from the brief written at launch: they come with the questions.
+// It also carries the developer's answers to the questions of other leaves that concern
+// this one.
+// TODO: the names the leaves it needs export are missing from the brief written at
+// launch.
 import path from "node:path"
 import { findApprovalState } from "./approval.mjs"
 import { fillBriefSlots } from "./briefFixed.mjs"
 import { locatePlanFolder } from "./plan.mjs"
+import { describeAnswer } from "./questions.mjs"
 import { PROMPTS_FOLDER } from "./settings.mjs"
 import { isSelfReviewRequired, listStepsOfLeaf } from "./stepCatalog.mjs"
 import {
@@ -25,6 +28,9 @@ import {
  * @property {string} briefFixed the fixed text, with its slots
  * @property {number} [slot] the slot of the agent, known once the leaf is launched:
  *   which of the agents running together it is, from 0
+ * @property {import("./questions.mjs").Question[]} [answersToCarry] the questions other
+ *   leaves' agents asked whose answer concerns this leaf: its brief carries each with
+ *   the developer's answer
  * @property {{ isMerged: boolean, branch: string | null }} [stackedOnAtLaunch] for a
  *   stacked leaf, where the leaf it is stacked on stands when it is launched: `isMerged`,
  *   its pull request is merged, so the leaf is no longer stacked and starts from its
@@ -160,6 +166,7 @@ const INSTRUCTION_OF_STEP = {
  */
 export function buildBrief(facts) {
   const { plan, leaf, settings, mainCheckout, briefFixed, slot } = facts
+  const answersToCarry = facts.answersToCarry ?? []
   const work = locateLeafWork(facts)
   const describeLeaf = (/** @type {import("./plan.mjs").Leaf} */ each) =>
     `${each.id} « ${each.title} »`
@@ -207,6 +214,18 @@ export function buildBrief(facts) {
             "",
             "Already on your base branch, the work of the leaves this one needs:",
             listInMarkdown(neededLeaves.map(describeLeaf)),
+          ]
+        : []),
+      ...(answersToCarry.length
+        ? [
+            "",
+            "Decided by the developer, from questions other leaves raised:",
+            listInMarkdown(
+              answersToCarry.map(
+                (question) =>
+                  `« ${question.text} » → « ${describeAnswer(question)} » (asked by the leaf ${question.leaf})`,
+              ),
+            ),
           ]
         : []),
     ].join("\n"),
@@ -304,6 +323,8 @@ export function buildBrief(facts) {
  * @param {import("./plan.mjs").Leaf} facts.leaf
  * @param {import("./settings.mjs").Settings} facts.settings
  * @param {string} facts.whatToDo what the follow-up is for, in the orchestrator's words
+ * @param {import("./questions.mjs").Question | null} facts.answeredQuestion the
+ *   question whose answer the follow-up applies; null when it applies none
  * @param {string | null} facts.pullRequestUrl the leaf's pull request; null without one
  * @param {string} facts.worktree the leaf's worktree
  * @param {string} facts.branch the leaf's branch
@@ -316,6 +337,7 @@ export const buildFollowUpBrief = ({
   leaf,
   settings,
   whatToDo,
+  answeredQuestion,
   pullRequestUrl,
   worktree,
   branch,
@@ -328,6 +350,18 @@ export const buildFollowUpBrief = ({
     "## What to do",
     "",
     whatToDo,
+    ...(answeredQuestion
+      ? [
+          "",
+          `The question the leaf's agent asked: « ${answeredQuestion.text} »`,
+          `The developer's answer: « ${describeAnswer(answeredQuestion)} »`,
+          ...(answeredQuestion.thread
+            ? [
+                `Reply with what you did in the thread left open for it, then resolve it: ${answeredQuestion.thread}`,
+              ]
+            : []),
+        ]
+      : []),
     "",
     "## Where",
     "",

@@ -33,6 +33,7 @@ import { locateLeafFolder } from "../lib/plan.mjs"
  * @param {import("../lib/settings.mjs").Settings} input.settings
  * @param {import("../lib/computeState.mjs").State} input.state the state of the plan, now
  * @param {string} input.whatToDo what the follow-up is for, in the orchestrator's words
+ * @param {string} [input.questionId] the question whose answer the follow-up applies
  * @returns {string[]} what was done, then what to do next, one line each
  * @throws {CommandFailure} when the leaf cannot be taken up now, or GitHub refuses
  */
@@ -45,13 +46,22 @@ export function launchFollowUp({
   settings,
   state,
   whatToDo,
+  questionId,
 }) {
-  const { launch, pr: pullRequest } = findLeafState(state, leaf.id)
+  const { launch, pr: pullRequest, questions } = findLeafState(state, leaf.id)
+  const answeredQuestion =
+    questions.find(
+      (question) =>
+        question.id === questionId && question.status === "answered",
+    ) ?? null
   failOnProblems(
     `The leaf ${leaf.id} of ${story} cannot be taken up now`,
     keepProblems([
       ...listLaunchProblems({ plan, leaf, state, kind: "follow-up" }),
       whatToDo.trim() === "" && "what the follow-up is for is empty",
+      questionId !== undefined &&
+        !answeredQuestion &&
+        `the leaf has no answered question "${questionId}" to apply`,
       launch.worktree !== null &&
         !fs.existsSync(launch.worktree) &&
         `its worktree is gone: ${launch.worktree}`,
@@ -74,6 +84,7 @@ export function launchFollowUp({
     leaf,
     settings,
     whatToDo,
+    answeredQuestion,
     pullRequestUrl: pullRequest?.url ?? null,
     worktree,
     branch,

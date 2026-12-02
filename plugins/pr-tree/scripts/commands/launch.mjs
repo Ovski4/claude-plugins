@@ -38,6 +38,7 @@ import {
   locatePlanFolder,
   readPlanIfUsable,
 } from "../lib/plan.mjs"
+import { readQuestions } from "../lib/questions.mjs"
 import { joinOrNone } from "../lib/shape.mjs"
 
 /**
@@ -132,9 +133,9 @@ function noteLastLaunch({ story, leafId, planFolder, readState, noted }) {
 /** @type {import("../cli.mjs").Command} */
 export const launchCommand = {
   usage:
-    'pr-tree launch <leaf> [--story <story>] [--follow-up "<what to do>"] [--end "<reason>"] [--agent <its reference>] [--usage <name>=<number>,…]',
+    'pr-tree launch <leaf> [--story <story>] [--follow-up "<what to do>" [--question <id>]] [--end "<reason>"] [--agent <its reference>] [--usage <name>=<number>,…]',
   argumentCount: 1,
-  options: ["story", "follow-up", "end", "agent", "usage"],
+  options: ["story", "follow-up", "question", "end", "agent", "usage"],
   run([leafId], { currentFolder, print, options }) {
     const story =
       options.story ?? findStoryOfLeaf(findMainCheckout(currentFolder), leafId)
@@ -181,6 +182,7 @@ export const launchCommand = {
           settings,
           state,
           whatToDo: whatFollowUpDoes,
+          questionId: options.question,
         }).join("\n"),
       )
 
@@ -238,6 +240,11 @@ export const launchCommand = {
       briefFixed: readBriefFixed(mainCheckout),
       slot,
       stackedOnAtLaunch,
+      answersToCarry: readQuestions(planFolder).filter(
+        (question) =>
+          question.applied?.how === "brief-note" &&
+          question.applied.leaf === leafId,
+      ),
     })
     const briefFile = locateBriefFile(planFolder, leafId)
     addWorktree(mainCheckout, work.worktree, work.branch, work.base)

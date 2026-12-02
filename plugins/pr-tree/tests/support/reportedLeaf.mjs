@@ -18,9 +18,10 @@ export const PULL_REQUEST_BODY =
 
 /**
  * @param {import("node:test").TestContext} testContext
- * @returns {{ repo: import("./temporaryRepo.mjs").TemporaryRepo, openPullRequestAndReport: () => void }}
+ * @returns {{ repo: import("./temporaryRepo.mjs").TemporaryRepo, openPullRequestAndReport: (reportChanges?: Partial<import("../../scripts/lib/report.mjs").Report>) => void }}
  *   the repo with the gate of the leaf 4.2 open; `openPullRequestAndReport` plays the
- *   agent's last acts: its draft pull request, then its report. GitHub is asked again
+ *   agent's last acts: its draft pull request, then its report, which asks no question
+ *   unless the test gives some. GitHub is asked again
  *   at every reading of the state
  */
 export function createRepoWithLeafReadyForItsPullRequest(testContext) {
@@ -87,7 +88,7 @@ export function createRepoWithLeafReadyForItsPullRequest(testContext) {
 
   return {
     repo,
-    openPullRequestAndReport() {
+    openPullRequestAndReport(reportChanges = {}) {
       openPullRequestOfLaunchedLeaf(repo, { body: PULL_REQUEST_BODY })
       const reportFile = path.join(path.dirname(repo.root), "report.json")
       repo.write(reportFile, {
@@ -103,6 +104,7 @@ export function createRepoWithLeafReadyForItsPullRequest(testContext) {
           "services/frontend/src/dayTimeline.test.tsx",
           "services/frontend/src/dayTimeline.tsx",
         ],
+        ...reportChanges,
       })
       runAsAgent("report", reportFile)
     },

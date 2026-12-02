@@ -18,6 +18,10 @@ import { launchCommand } from "./commands/launch.mjs"
 import { linesCommand } from "./commands/lines.mjs"
 import { planApproveCommand } from "./commands/planApprove.mjs"
 import { planInitCommand } from "./commands/planInit.mjs"
+import {
+  questionAnswerCommand,
+  questionApplyCommand,
+} from "./commands/question.mjs"
 import { planRenderCommand } from "./commands/planRender.mjs"
 import { reportCommand } from "./commands/report.mjs"
 import { runCommand } from "./commands/run.mjs"
@@ -70,6 +74,8 @@ const COMMANDS = {
   "inbox add": inboxAddCommand,
   "inbox list": inboxListCommand,
   "inbox done": inboxDoneCommand,
+  "question answer": questionAnswerCommand,
+  "question apply": questionApplyCommand,
   run: runCommand,
   "capture before": captureBeforeCommand,
   lines: linesCommand,

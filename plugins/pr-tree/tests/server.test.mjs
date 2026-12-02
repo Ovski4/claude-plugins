@@ -377,7 +377,7 @@ test("the page writes to the inbox of a story, and nowhere else: JSON, of the ri
         409,
         {
           error:
-            'The item is refused:\n- "type" must be one of plan-correction, plan-setting, plan-answer, plan-approved, wave-picked, changes-requested',
+            'The item is refused:\n- "type" must be one of plan-correction, plan-setting, plan-answer, plan-approved, answer, wave-picked, changes-requested',
         },
       ],
       [405, readsOnly],

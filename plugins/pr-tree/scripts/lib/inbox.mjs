@@ -3,8 +3,6 @@
 // file per item until the orchestrator acted on it. An item is checked before it is
 // kept (its shape here, what it says against the plan in inboxRules.mjs), and never
 // edited afterwards, except to say when it was consumed.
-// TODO: the type "answer" (the developer's answer to a leaf's question) is missing: it
-// comes with the questions.
 import crypto from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
@@ -16,6 +14,7 @@ import {
 import { writeJsonFile } from "./jsonFiles.mjs"
 import { LEAF_ID } from "./plan.mjs"
 import { readPlanRender } from "./planRender.mjs"
+import { answerQuestion, readQuestions } from "./questions.mjs"
 import {
   checkJsonText,
   filledText,
@@ -36,6 +35,8 @@ const INBOX_FOLDER = "inbox"
  *   0, or their own words.
  * `plan-approved`: their approval of the plan the page showed, named by its hash, with
  *   the authorization they give the agents in their own words.
+ * `answer`: their answer to a question a leaf's agent asked, as for `plan-answer`. It is
+ *   kept in the question as soon as it is taken in: the developer's answer is a fact.
  * `wave-picked`: the leaves they want launched now.
  * `changes-requested`: what they ask to change on a leaf whose pull request they read.
  */
@@ -55,6 +56,11 @@ const FIELDS_OF_TYPE = {
     words: optional(filledText),
   },
   "plan-approved": { authorization: filledText, planHash: filledText },
+  answer: {
+    question: filledText,
+    option: optional(wholeNumber),
+    words: optional(filledText),
+  },
   "wave-picked": { leaves: listOf(LEAF_ID, { atLeast: 1 }) },
   "changes-requested": { leaf: LEAF_ID, words: filledText },
 }
@@ -230,6 +236,7 @@ export async function keepGivenItems({
     plan,
     toolNames: Object.keys(settings.tools),
     render: readPlanRender(planFolder),
+    questions: readQuestions(planFolder),
     state: null,
   }
   failOnProblemsOfItems((given) =>
@@ -254,6 +261,13 @@ export async function keepGivenItems({
     /** @type {InboxItem} */
     const item = { id, at: now, via, ...given }
     writeJsonFile(locateItem(planFolder, id), item)
+    if (given.type === "answer")
+      answerQuestion(planFolder, /** @type {string} */ (given.question), {
+        ...(given.option !== undefined && { option: given.option }),
+        ...(given.words !== undefined && { words: given.words }),
+        at: now,
+        via,
+      })
     return item
   })
 }

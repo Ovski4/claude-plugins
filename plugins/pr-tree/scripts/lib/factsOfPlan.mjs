@@ -107,3 +107,11 @@ export function readStateOfPlan({ mainCheckout, planFolder, plan, settings }) {
     now,
   })
 }
+
+/**
+ * @param {Parameters<typeof readStateOfPlan>[0]} planToRead
+ * @returns {() => import("./computeState.mjs").State} reads the state of the plan when
+ *   called, for what needs it only in some cases
+ */
+export const buildStateReader = (planToRead) => () =>
+  readStateOfPlan(planToRead)

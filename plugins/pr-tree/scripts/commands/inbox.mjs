@@ -7,7 +7,7 @@
 // - inbox done <story> <id>: marks an item as acted on.
 import { hashPlan } from "../lib/approval.mjs"
 import { CommandFailure, EXIT_CODE_NOT_USABLE } from "../lib/commandFailure.mjs"
-import { readStateOfPlan } from "../lib/factsOfPlan.mjs"
+import { buildStateReader } from "../lib/factsOfPlan.mjs"
 import {
   consumeInboxItem,
   describeInboxItem,
@@ -69,8 +69,7 @@ export const inboxAddCommand = {
       settings,
       planFolder,
       plan,
-      readState: () =>
-        readStateOfPlan({ mainCheckout, planFolder, plan, settings }),
+      readState: buildStateReader({ mainCheckout, planFolder, plan, settings }),
     })
     print(`Kept in the inbox of ${story}: ${describeInboxItem(item)}`)
   },

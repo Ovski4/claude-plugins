@@ -187,6 +187,24 @@ test("launch gives a launchable leaf its worktree, its branch, a slot and its br
     '2 Several plans have a leaf "4.1": name the story with --story (NC-1499, NC-1500).\n',
   )
   fs.rmSync(otherPlanFolder, { recursive: true })
+  // An answer the developer gave to another leaf's question, which concerns this one.
+  repo.write(path.join(planFolder, "questions.json"), [
+    {
+      id: "4.2/1",
+      leaf: "4.2",
+      launchAt: "2026-11-27T08:02:11.000Z",
+      askedAt: "2026-11-27T08:30:00.000Z",
+      text: "Which type names the slot?",
+      options: ["Slot", "TimeSlot"],
+      status: "applied",
+      answer: { option: 1, at: "2026-11-27T09:00:00.000Z", via: "page" },
+      applied: {
+        at: "2026-11-27T09:05:00.000Z",
+        how: "brief-note",
+        leaf: "4.1",
+      },
+    },
+  ])
   assert.deepEqual(repo.runPrTree("", "launch", "4.1"), {
     exitCode: 0,
     output: `The leaf 4.1 is launched in slot 0: worktree ${worktree}, branch NC-1520-planning-types created from origin/feature/NC-1520.\nIts brief: ${briefFile}\nNext: start its agent now, in that worktree, with the brief as its only context.\n`,
@@ -201,6 +219,10 @@ test("launch gives a launchable leaf its worktree, its branch, a slot and its br
     repo.git("", "rev-parse", "origin/feature/NC-1520"),
   )
   const brief = fs.readFileSync(briefFile, "utf8")
+  assert.match(
+    brief,
+    /^- « Which type names the slot\? » → « TimeSlot » \(asked by the leaf 4\.2\)$/m,
+  )
   assert.match(
     brief,
     /^- You are the agent of slot 0: your ports are storybook 6008, and no other\.$/m,

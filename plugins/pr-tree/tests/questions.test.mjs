@@ -6,15 +6,23 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { test } from "node:test"
+import { buildBrief, buildFollowUpBrief } from "../scripts/lib/brief.mjs"
+import { readDefaultBriefFixed } from "../scripts/lib/briefFixed.mjs"
 import { listLeavesOfState } from "../scripts/lib/computeState.mjs"
 import {
+  describeAnswer,
   openQuestionsOfReport,
   readQuestions,
 } from "../scripts/lib/questions.mjs"
 import { describeState } from "../scripts/lib/statusText.mjs"
 import { buildFollowPageData } from "./support/followPageFixtures.mjs"
-import { computeStateOfPlan } from "./support/leafFactsFixtures.mjs"
+import {
+  buildSettings,
+  computeStateOfPlan,
+} from "./support/leafFactsFixtures.mjs"
 import { openPage } from "./support/pageDom.mjs"
+import { buildPlan } from "./support/planFixtures.mjs"
+import { createRepoWithLeafReadyForItsPullRequest } from "./support/reportedLeaf.mjs"
 import {
   buildFactsOfReportedLeaf,
   buildStackedPlan,
@@ -182,5 +190,225 @@ test("a question that waits gives its leaf the status question, holds the review
   assert.equal(
     (await readPage(computeWith([buildQuestion("3/1", "answered")])))[0],
     "Réponse envoyée",
+  )
+})
+
+test("the developer's answer, given in the chat, is kept in the question at once, and waits in the inbox for the orchestrator", (testContext) => {
+  const { repo, openPullRequestAndReport } =
+    createRepoWithLeafReadyForItsPullRequest(testContext)
+  const planFolder = path.join(repo.root, ".pr-tree/local/plans/NC-1499")
+  openPullRequestAndReport({ questions: [ASKED] })
+  /** @param {string[]} words what follows "pr-tree question answer NC-1499" */
+  const answer = (...words) =>
+    repo.runPrTree("", "question", "answer", "NC-1499", ...words)
+  assert.deepEqual(
+    [
+      answer("4.2/1", "--option", "second").errorOutput,
+      answer("4.2/1", "--option", "2").errorOutput,
+      answer("4.2/9", "--words", "Twelve.").errorOutput,
+    ],
+    [
+      'An option is named by its position, from 0: "second" is none.\n',
+      "The item is refused:\n- the question 4.2/1 has 2 options, counted from 0: none is at 2\n",
+      'The item is refused:\n- no leaf asked a question "4.2/9"\n',
+    ],
+  )
+  assert.deepEqual(answer("4.2/1", "--option", "1", "--words", "Twelve."), {
+    exitCode: 0,
+    output:
+      "The answer to the question 4.2/1 is kept. Next: act on it, then say how with pr-tree question apply NC-1499 4.2/1 --how <how>.\n",
+    errorOutput: "",
+  })
+  const [question] = readQuestions(planFolder)
+  assert.deepEqual(
+    [question.status, { ...question.answer, at: undefined }],
+    ["answered", { option: 1, words: "Twelve.", at: undefined, via: "chat" }],
+  )
+  assert.equal(
+    answer("4.2/1", "--option", "0").errorOutput,
+    "The item is refused:\n- the question 4.2/1 is answered already\n",
+  )
+  // The answer is the orchestrator's to act on; nothing is the developer's move.
+  assert.match(
+    repo.runPrTree("", "inbox", "list", "NC-1499").output,
+    / \(answer, via the chat\): question: "4\.2\/1", option: 1, words: "Twelve\."\n$/,
+  )
+  const status = repo.runPrTree("", "status", "NC-1499").output
+  assert.match(status, /; status question\n/)
+  assert.doesNotMatch(status, /Your move/)
+})
+
+test("the orchestrator says how it applied each answer; an answer for the designer opens its question again", (testContext) => {
+  const { repo, openPullRequestAndReport } =
+    createRepoWithLeafReadyForItsPullRequest(testContext)
+  const planFolder = path.join(repo.root, ".pr-tree/local/plans/NC-1499")
+  openPullRequestAndReport({
+    questions: ["q1", "q2", "q3", "q4", "q5"].map((id) => ({
+      ...ASKED,
+      id,
+      thread: "https://github.com/example-org/navixis/pull/2105#discussion_r1",
+    })),
+  })
+  /** @param {string[]} words what follows "pr-tree question apply NC-1499" */
+  const apply = (...words) => {
+    const { output, errorOutput } = repo.runPrTree(
+      "",
+      "question",
+      "apply",
+      "NC-1499",
+      ...words,
+    )
+    return output + errorOutput
+  }
+  const nothing = (/** @type {string} */ id) =>
+    `Nothing is recorded for the question ${id} of NC-1499:\n`
+  assert.equal(
+    apply("4.2/1", "--how", "no-change"),
+    `${nothing("4.2/1")}- it is not answered yet\n`,
+  )
+  for (const rank of [1, 2, 3, 4, 5])
+    repo.runPrTree(
+      "",
+      "question",
+      "answer",
+      "NC-1499",
+      `4.2/${rank}`,
+      "--option",
+      "1",
+      "--words",
+      "Twelve.",
+    )
+  assert.deepEqual(
+    [
+      apply("4.2/9", "--how", "no-change"),
+      apply("4.2/1", "--how", "later"),
+      apply("4.2/1", "--how", "commit"),
+      apply("4.2/1", "--how", "brief-note", "--leaf", "9.9"),
+      apply("4.2/1", "--how", "brief-note", "--leaf", "4.2"),
+    ],
+    [
+      `${nothing("4.2/9")}- no leaf asked it\n`,
+      `${nothing("4.2/1")}- --how says how the answer was applied: commit, no-change, new-leaf, designer-asked, brief-note\n`,
+      `${nothing("4.2/1")}- --ref names the commit that applied it\n`,
+      `${nothing("4.2/1")}- --leaf names a leaf of the plan\n`,
+      `${nothing("4.2/1")}- the leaf 4.2 is launched already: its agent has its brief\n`,
+    ],
+  )
+
+  // A follow-up that applies an answer carries the question, the answer and its thread.
+  assert.equal(
+    repo.runPrTree(
+      "",
+      "launch",
+      "4.2",
+      "--follow-up",
+      "Use 12 columns.",
+      "--question",
+      "4.2/9",
+    ).errorOutput,
+    'The leaf 4.2 of NC-1499 cannot be taken up now:\n- the leaf has no answered question "4.2/9" to apply\n',
+  )
+  repo.runPrTree(
+    "",
+    "launch",
+    "4.2",
+    "--follow-up",
+    "Use 12 columns.",
+    "--question",
+    "4.2/1",
+  )
+  assert.match(
+    fs.readFileSync(path.join(planFolder, "leaves/4.2/follow-up-1.md"), "utf8"),
+    /\n## What to do\n\nUse 12 columns\.\n\nThe question the leaf's agent asked: « Keep the 24 columns on a phone\? »\nThe developer's answer: « No, 12 — Twelve\. »\nReply with what you did in the thread left open for it, then resolve it: https:\/\/github\.com\/example-org\/navixis\/pull\/2105#discussion_r1\n\n## Where\n/,
+  )
+
+  assert.deepEqual(
+    [
+      apply("4.2/1", "--how", "commit", "--ref", "0f3a9c1"),
+      apply("4.2/2", "--how", "no-change"),
+      apply("4.2/3", "--how", "new-leaf", "--leaf", "4.1"),
+      apply("4.2/4", "--how", "brief-note", "--leaf", "4.1"),
+      apply("4.2/5", "--how", "designer-asked"),
+      apply("4.2/1", "--how", "no-change"),
+    ],
+    [
+      "The answer to the question 4.2/1 is applied: by the commit 0f3a9c1.\n",
+      "The answer to the question 4.2/2 is applied: it asks for no change.\n",
+      "The answer to the question 4.2/3 is applied: its work goes to the leaf 4.1, added to the plan.\n",
+      "The answer to the question 4.2/4 is applied: the brief of the leaf 4.1 will carry it at its launch.\n",
+      "The answer to the question 4.2/5 is applied: the designer is asked, and the question is open again for the answer that will come back.\n",
+      `${nothing("4.2/1")}- it is applied already\n`,
+    ],
+  )
+  const questions = readQuestions(planFolder)
+  assert.deepEqual(
+    questions.map(({ status, applied }) => [
+      status,
+      applied && { ...applied, at: undefined },
+    ]),
+    [
+      ["applied", { at: undefined, how: "commit", ref: "0f3a9c1" }],
+      ["applied", { at: undefined, how: "no-change" }],
+      ["applied", { at: undefined, how: "new-leaf", leaf: "4.1" }],
+      ["applied", { at: undefined, how: "brief-note", leaf: "4.1" }],
+      ["open", undefined],
+    ],
+  )
+  assert.equal(questions[4].answer, undefined)
+  assert.match(questions[4].designerAskedAt ?? "", /^\d{4}-/)
+  // Every answer left the inbox.
+  assert.equal(
+    repo.runPrTree("", "inbox", "list", "NC-1499").output,
+    "The inbox of NC-1499 holds nothing to act on.\n",
+  )
+
+  // The brief of the later leaf carries the answer that concerns it.
+  const plan = buildPlan()
+  assert.match(
+    buildBrief({
+      plan,
+      leaf: plan.leaves[0],
+      settings: buildSettings(),
+      mainCheckout: repo.root,
+      briefFixed: readDefaultBriefFixed(),
+      answersToCarry: questions.filter(
+        (question) => question.applied?.how === "brief-note",
+      ),
+    }),
+    /\nDecided by the developer, from questions other leaves raised:\n- « Keep the 24 columns on a phone\? » → « No, 12 — Twelve\. » \(asked by the leaf 4\.2\)\n/,
+  )
+})
+
+test("an answer is said as the option picked, the developer's words, or both; a question without a thread names none in a follow-up's brief", () => {
+  const answered = buildQuestion("4.2/1", "answered")
+  const at = "2026-11-27T09:00:00.000Z"
+  /** @param {{ option?: number, words?: string }} answer */
+  const withAnswer = (answer) => ({
+    ...answered,
+    answer: { ...answer, at, via: /** @type {const} */ ("page") },
+  })
+  assert.deepEqual(
+    [
+      describeAnswer(withAnswer({ option: 0 })),
+      describeAnswer(withAnswer({ words: "Ask the designer." })),
+      describeAnswer(withAnswer({ option: 1, words: "On phones only." })),
+    ],
+    ["Yes", "Ask the designer.", "No, 12 — On phones only."],
+  )
+  const plan = buildPlan()
+  assert.match(
+    buildFollowUpBrief({
+      story: plan.story,
+      leaf: plan.leaves[1],
+      settings: buildSettings(),
+      whatToDo: "Use 12 columns.",
+      answeredQuestion: withAnswer({ option: 1 }),
+      pullRequestUrl: null,
+      worktree: "/repo/worktree",
+      branch: "NC-1520-day-timeline",
+      slot: 0,
+      firstBriefFile: "/repo/briefs/4.2.md",
+    }),
+    /\nThe developer's answer: « No, 12 »\n\n## Where\n/,
   )
 })

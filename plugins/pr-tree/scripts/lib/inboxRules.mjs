@@ -13,10 +13,28 @@ import { listRepeatedValues } from "./shape.mjs"
  * @property {string[]} toolNames the AI tools of the repo's settings
  * @property {import("./planRender.mjs").PlanRender | null} render the last render of the
  *   plan; null when it never was
+ * @property {import("./questions.mjs").Question[]} questions the questions of the
+ *   plan's leaves
  * @property {import("./computeState.mjs").State | null} state the state of the plan,
  *   which costs a reading of Git and maybe of GitHub; null while it was not read: the
  *   rules that need it then say nothing
  */
+
+/**
+ * @param {{ option?: number, words?: string }} answer
+ * @param {string} questionId
+ * @param {string[]} [options] those of the question, when it is known
+ * @returns {(string | false)[]} what is wrong with an answer, whatever asked the question
+ */
+const listAnswerProblems = ({ option, words }, questionId, options) => [
+  option === undefined &&
+    words === undefined &&
+    "an answer is an option, the developer's own words, or both",
+  options !== undefined &&
+    option !== undefined &&
+    option >= options.length &&
+    `the question ${questionId} has ${options.length} options, counted from 0: none is at ${option}`,
+]
 
 /**
  * The rule of each type: what makes an item of that type one the orchestrator could
@@ -50,13 +68,7 @@ const RULE_OF_TYPE = {
         !asked && `the plan has no question "${question}"`,
         asked?.answer !== undefined &&
           `the question ${question} is answered already`,
-        option === undefined &&
-          words === undefined &&
-          "an answer is an option, the developer's own words, or both",
-        asked !== undefined &&
-          option !== undefined &&
-          option >= asked.options.length &&
-          `the question ${question} has ${asked.options.length} options, counted from 0: none is at ${option}`,
+        ...listAnswerProblems({ option, words }, question, asked?.options),
       ]
     },
   },
@@ -74,6 +86,19 @@ const RULE_OF_TYPE = {
         render?.planHash === currentHash &&
           render.problems.length > 0 &&
           `the plan breaks ${render.problems.length} rule(s)`,
+      ]
+    },
+  },
+  answer: {
+    readsState: false,
+    listProblems: ({ question, option, words }, { questions }) => {
+      const asked = questions.find((each) => each.id === question)
+      return [
+        !asked && `no leaf asked a question "${question}"`,
+        asked !== undefined &&
+          asked.status !== "open" &&
+          `the question ${question} is answered already`,
+        ...listAnswerProblems({ option, words }, question, asked?.options),
       ]
     },
   },
