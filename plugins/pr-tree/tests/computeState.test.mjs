@@ -190,12 +190,17 @@ test("a leaf whose agent did every step shows each proof, and waits for what Git
         facts: {},
       },
       {
+        // The fixtures' check is of a pull request, and this leaf shows none.
         id: "orchestrator-check",
         state: "waiting",
         proof: "file",
         level: "attested",
-        at: null,
-        facts: {},
+        at: "2026-11-27T08:40:00.000Z",
+        facts: {
+          head: "10e7f9c91a7209a0f723fccf607189070c7a786a",
+          riskyDiffsRead: 0,
+          drawingDepartures: 0,
+        },
       },
       {
         id: "developer-review",

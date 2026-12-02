@@ -140,6 +140,10 @@ export const FOLLOW_TEXTS = {
     "seen.findings":
       "constats retenus : {kept}, un commit chacun · écartés : {skipped} · laissés en question : {questions} · commits recoupés",
     "seen.report": "questions pour toi : {questions} · {lines} lignes",
+    "seen.check":
+      "rapport et {diffs} diffs à risque lus · écarts avec la maquette : {departures}",
+    "seen.check.stale":
+      "des commits sont arrivés sur la PR depuis : à vérifier de nouveau",
     "seen.pr": "#{number} {state}, vers {base}",
     "seen.pr.reviews":
       "auto-relectures : {selfReviews} · fils résolus : {resolved}, ouverts : {open}",
@@ -348,6 +352,9 @@ export const FOLLOW_TEXTS = {
     "seen.findings":
       "findings kept: {kept}, one commit each · skipped: {skipped} · left as a question: {questions} · commits cross-checked",
     "seen.report": "questions for you: {questions} · {lines} lines",
+    "seen.check":
+      "report and {diffs} risky diffs read · departures from the design: {departures}",
+    "seen.check.stale": "commits reached the PR since: to check again",
     "seen.pr": "#{number} {state}, into {base}",
     "seen.pr.reviews":
       "self-reviews: {selfReviews} · threads resolved: {resolved}, open: {open}",

@@ -3,9 +3,8 @@
 // by marking it "ready for review", or by putting on it the label the settings name
 // (`github.reviewedLabel`). Agents open the pull requests with the developer's own
 // account and may do neither: that sign is taken as the developer's review.
-// TODO: the step becomes the developer's move as soon as the agent's report is
-// accepted. It should also wait for the orchestrator's check of the report, which comes
-// with the command `check`.
+// The review is the developer's move once the agent finished and, in a repo that keeps
+// that step, the orchestrator checked what it reported.
 import { UNDECIDED } from "./stepOutcome.mjs"
 
 /**
@@ -85,8 +84,12 @@ export function evaluateDeveloperReview(
   const hasAgentFinished = stepIds.includes("report")
     ? stateOfEarlierSteps.report === "done"
     : !isLaunchLive
+  const isCheckedByOrchestrator =
+    !stepIds.includes("orchestrator-check") ||
+    stateOfEarlierSteps["orchestrator-check"] === "done"
   // A question that waits comes first: its answer may change what is to review.
   const isDevelopersMove =
-    !hasQuestionWaiting && (wasPushedAfterReview || hasAgentFinished)
+    !hasQuestionWaiting &&
+    (wasPushedAfterReview || (hasAgentFinished && isCheckedByOrchestrator))
   return { state: isDevelopersMove ? "yours" : null, at: null, facts }
 }

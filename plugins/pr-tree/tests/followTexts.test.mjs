@@ -530,3 +530,12 @@ test("a feature branch is merged, to merge, failed or waiting; an empty queue sa
     [{ leaf: group.leaves[1], group }, { group }, null, null, null, null],
   )
 })
+
+test("the orchestrator's check shows what it read, and the note it left", () => {
+  const seen = describeSeen("orchestrator-check", "done", {
+    riskyDiffsRead: 1,
+    drawingDepartures: 0,
+    note: "The lockfile is untouched.",
+  })
+  assert.ok(seen.endsWith(" · The lockfile is untouched."), seen)
+})

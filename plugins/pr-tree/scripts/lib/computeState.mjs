@@ -29,6 +29,7 @@ import { evaluateDeveloperReview } from "./steps/developerReview.mjs"
 import { evaluateFindingsStep } from "./steps/findingsStep.mjs"
 import { evaluateMerged } from "./steps/merged.mjs"
 import { evaluatePr } from "./steps/pr.mjs"
+import { evaluateOrchestratorCheck } from "./steps/orchestratorCheck.mjs"
 import { evaluateReport } from "./steps/reportStep.mjs"
 import { evaluateSetup } from "./steps/setup.mjs"
 import { hasStartMarker } from "./runs.mjs"
@@ -118,9 +119,7 @@ import {
  */
 
 /**
- * The rule of each step that has one.
- * TODO: orchestrator-check is read from a file the orchestrator registers with the
- * command `check`: until it exists, the step waits.
+ * The rule of each step.
  * @type {Record<string, import("./steps/stepOutcome.mjs").StepRule>}
  */
 const RULE_OF_STEP = {
@@ -134,6 +133,7 @@ const RULE_OF_STEP = {
   pr: evaluatePr,
   "captures-pr": evaluateCapturesPr,
   report: evaluateReport,
+  "orchestrator-check": evaluateOrchestratorCheck,
   ci: evaluateCi,
   "developer-review": evaluateDeveloperReview,
   merged: evaluateMerged,
@@ -195,7 +195,7 @@ export function computeLeafChecklist(
   /** @type {Record<string, import("./steps/stepOutcome.mjs").StepOutcome>} */
   const outcomeOfStep = {}
   for (const { id } of applicableSteps)
-    outcomeOfStep[id] = (RULE_OF_STEP[id] ?? (() => UNDECIDED))(leafFacts, {
+    outcomeOfStep[id] = RULE_OF_STEP[id](leafFacts, {
       ...context,
       stateOfEarlierSteps: Object.fromEntries(
         Object.entries(outcomeOfStep).map(([stepId, { state }]) => [

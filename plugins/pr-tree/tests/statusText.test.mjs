@@ -65,7 +65,7 @@ Leaf 3: History leftovers (logic, NC-1435, lane seed:clean); 176 lines, target 3
    -  9. Captures in the PR (captures-pr): not-applicable
   [x] 10. Final report (report): done, attested by file; 2 question(s) for the developer, 176 lines
   [ ] 11. PR checks (ci): waiting, observed by github
-  [ ] 12. Checked by the orchestrator (orchestrator-check): waiting, attested by file
+  [ ] 12. Checked by the orchestrator (orchestrator-check): waiting, attested by file; report and 0 risky diff(s) read, 0 departure(s) from the design, at 10e7f9c91; commits reached the PR since: to check again
   [ ] 13. Reviewed by you (developer-review): waiting, observed by github
   [ ] 14. Merged (merged): waiting, observed by github
   Drift, step-out-of-order: report is done while an earlier step is not: pr
@@ -82,7 +82,7 @@ Leaf 4.2: Compact day timeline (ui, NC-1520, lane Week view); about 220 lines ex
   [ ] 9. Captures in the PR (captures-pr): waiting, observed by github
   [ ] 10. Final report (report): waiting, attested by file
   [ ] 11. PR checks (ci): waiting, observed by github
-  [ ] 12. Checked by the orchestrator (orchestrator-check): waiting, attested by file
+  [ ] 12. Checked by the orchestrator (orchestrator-check): waiting, attested by file; report and 0 risky diff(s) read, 0 departure(s) from the design, at 10e7f9c91; commits reached the PR since: to check again
   [ ] 13. Reviewed by you (developer-review): waiting, observed by github
   [ ] 14. Merged (merged): waiting, observed by github
 

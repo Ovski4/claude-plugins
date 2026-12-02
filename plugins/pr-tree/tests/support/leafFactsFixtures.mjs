@@ -140,6 +140,15 @@ export const buildFactsOfNc1435 = (changes = {}) => ({
     acceptedAt: "2026-11-27T08:30:00.000Z",
   },
   questions: [],
+  // The orchestrator checked the pull request the fixtures open, as it is.
+  check: {
+    check: {
+      head: "10e7f9c91a7209a0f723fccf607189070c7a786a",
+      riskyDiffsRead: [],
+      drawingDepartures: "none",
+    },
+    acceptedAt: "2026-11-27T08:40:00.000Z",
+  },
   declaredMovedLines: 0,
   git: NC_1435_GIT_FACTS,
   pr: null,

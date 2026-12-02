@@ -6,6 +6,7 @@ import { readAcceptedFindings } from "./findings.mjs"
 import { readLeafGitFacts } from "./gitFacts.mjs"
 import { readDeclaredMovedLines } from "./movedLines.mjs"
 import { locateLeafFolder } from "./plan.mjs"
+import { readAcceptedCheck } from "./orchestratorCheck.mjs"
 import { readAcceptedReport } from "./report.mjs"
 import { readRuns } from "./runs.mjs"
 
@@ -19,6 +20,7 @@ import { readRuns } from "./runs.mjs"
  * @property {ReturnType<typeof readAcceptedReport>} report
  * @property {import("./questions.mjs").Question[]} questions what its reports asked the
  *   developer, oldest first
+ * @property {ReturnType<typeof readAcceptedCheck>} check the orchestrator's check
  * @property {number} declaredMovedLines the lines the agent declared as only moved; 0
  *   when it declared none
  * @property {import("./gitFacts.mjs").LeafGitFacts | null} git null for a leaf that was
@@ -53,6 +55,7 @@ export function readLeafFolderFacts(
     },
     report: readAcceptedReport(leafFolder),
     questions: questionsOfPlan.filter((question) => question.leaf === leafId),
+    check: readAcceptedCheck(leafFolder),
     declaredMovedLines: readDeclaredMovedLines(leafFolder),
   }
 }

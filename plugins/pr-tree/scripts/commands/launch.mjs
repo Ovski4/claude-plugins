@@ -31,37 +31,9 @@ import {
   recordLaunch,
 } from "../lib/launching.mjs"
 import { appendLaunchNote, readLaunches } from "../lib/launches.mjs"
-import { findMainCheckout, openStoryPlan } from "../lib/mainCheckout.mjs"
+import { openLeafOfPlan } from "../lib/mainCheckout.mjs"
 import { launchFollowUp } from "./launchFollowUp.mjs"
-import {
-  listStoriesWithPlan,
-  locatePlanFolder,
-  readPlanIfUsable,
-} from "../lib/plan.mjs"
 import { listAnswersForBriefOf, readQuestions } from "../lib/questions.mjs"
-import { joinOrNone } from "../lib/shape.mjs"
-
-/**
- * @param {string} mainCheckout
- * @param {string} leafId
- * @returns {string} the one story of the clone whose plan has this leaf
- * @throws {CommandFailure} when no plan or several have it
- */
-function findStoryOfLeaf(mainCheckout, leafId) {
-  const stories = listStoriesWithPlan(mainCheckout).filter((story) =>
-    readPlanIfUsable(locatePlanFolder(mainCheckout, story))?.leaves.some(
-      (leaf) => leaf.id === leafId,
-    ),
-  )
-  if (stories.length !== 1)
-    throw new CommandFailure(
-      stories.length
-        ? `Several plans have a leaf "${leafId}": name the story with --story (${stories.join(", ")}).`
-        : `No plan of this clone has a leaf "${leafId}".`,
-      EXIT_CODE_NOT_USABLE,
-    )
-  return stories[0]
-}
 
 const USAGE_PATTERN = /^[a-z]+=\d+(,[a-z]+=\d+)*$/i
 
@@ -137,18 +109,8 @@ export const launchCommand = {
   argumentCount: 1,
   options: ["story", "follow-up", "question", "end", "agent", "usage"],
   run([leafId], { currentFolder, print, options }) {
-    const story =
-      options.story ?? findStoryOfLeaf(findMainCheckout(currentFolder), leafId)
-    const { mainCheckout, settings, planFolder, plan } = openStoryPlan(
-      currentFolder,
-      story,
-    )
-    const leaf = plan.leaves.find((each) => each.id === leafId)
-    if (!leaf)
-      throw new CommandFailure(
-        `The plan of ${story} has no leaf "${leafId}". Its leaves: ${joinOrNone(plan.leaves.map((each) => each.id))}.`,
-        EXIT_CODE_NOT_USABLE,
-      )
+    const { story, mainCheckout, settings, planFolder, plan, leaf } =
+      openLeafOfPlan(currentFolder, leafId, options.story)
     const readState = () =>
       readStateOfPlan({ mainCheckout, planFolder, plan, settings })
     const { end, agent, usage } = options

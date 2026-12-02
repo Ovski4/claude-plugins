@@ -227,6 +227,14 @@ const SEEN_OF_LEAF_STEP = {
       lines: facts.diffLines,
     }),
   ],
+  "orchestrator-check": (facts, state, { translate }) => [
+    translate("seen.check", {
+      diffs: facts.riskyDiffsRead,
+      departures: facts.drawingDepartures,
+    }),
+    ...(state === "done" ? [] : [translate("seen.check.stale")]),
+    ...(facts.note ? [facts.note] : []),
+  ],
   ci: describeChecksSeen,
   "developer-review": describeDeveloperReviewSeen,
   merged: describeMergedSeen,

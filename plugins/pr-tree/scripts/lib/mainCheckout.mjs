@@ -16,6 +16,7 @@ import {
   locateLeafFolder,
   locatePlanFolder,
   readPlan,
+  readPlanIfUsable,
 } from "./plan.mjs"
 import { readSettings } from "./settings.mjs"
 import { joinOrNone } from "./shape.mjs"
@@ -129,4 +130,38 @@ export function openStoryPlan(currentFolder, story) {
     )
   const planFolder = locatePlanFolder(mainCheckout, story)
   return { mainCheckout, settings, planFolder, plan: readPlan(planFolder) }
+}
+
+/**
+ * What a command that takes a leaf starts with: the story the leaf is of, its plan, and
+ * the leaf itself.
+ * @param {string} currentFolder
+ * @param {string} leafId as the command line gives it
+ * @param {string} [storyGiven] the story, when the command line names it; else it is
+ *   the one story of the clone whose plan has a leaf of that id
+ * @throws {CommandFailure} when no plan, or several, have such a leaf
+ */
+export function openLeafOfPlan(currentFolder, leafId, storyGiven) {
+  const mainCheckout = findMainCheckout(currentFolder)
+  const storiesWithLeaf = listStoriesWithPlan(mainCheckout).filter((story) =>
+    readPlanIfUsable(locatePlanFolder(mainCheckout, story))?.leaves.some(
+      (leaf) => leaf.id === leafId,
+    ),
+  )
+  if (storyGiven === undefined && storiesWithLeaf.length !== 1)
+    throw new CommandFailure(
+      storiesWithLeaf.length
+        ? `Several plans have a leaf "${leafId}": name the story with --story (${storiesWithLeaf.join(", ")}).`
+        : `No plan of this clone has a leaf "${leafId}".`,
+      EXIT_CODE_NOT_USABLE,
+    )
+  const story = storyGiven ?? storiesWithLeaf[0]
+  const storyPlan = openStoryPlan(currentFolder, story)
+  const leaf = storyPlan.plan.leaves.find((each) => each.id === leafId)
+  if (!leaf)
+    throw new CommandFailure(
+      `The plan of ${story} has no leaf "${leafId}". Its leaves: ${joinOrNone(storyPlan.plan.leaves.map((each) => each.id))}.`,
+      EXIT_CODE_NOT_USABLE,
+    )
+  return { story, ...storyPlan, leaf }
 }

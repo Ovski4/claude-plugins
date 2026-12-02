@@ -13,8 +13,7 @@ import {
 } from "../lib/commandFailure.mjs"
 import { computeLeafChecklist } from "../lib/computeState.mjs"
 import { countLeafLines } from "../lib/countLeafLines.mjs"
-import { refreshPullRequestOfBranch } from "../lib/githubCache.mjs"
-import { GithubFailure } from "../lib/githubFacts.mjs"
+import { refreshPullRequestOrFail } from "../lib/githubCache.mjs"
 import { readLeafFolderFacts } from "../lib/leafFacts.mjs"
 import { findLeafPlace } from "../lib/leafPlace.mjs"
 import { buildReportSummary } from "../lib/reportSummary.mjs"
@@ -50,21 +49,11 @@ export const reportCommand = {
     const fileText = readFileToRegister(path.resolve(currentFolder, file))
     // GitHub is asked now, and not through what was last kept of it: the agent has just
     // opened the pull request. The answer is kept for the next `status`.
-    let pullRequest
-    try {
-      pullRequest = refreshPullRequestOfBranch({
-        mainCheckout,
-        planFolder,
-        branch: launch.branch,
-      })
-    } catch (error) {
-      // A mistake of the code is not GitHub failing: it is not answered with "again".
-      if (!(error instanceof GithubFailure)) throw error
-      throw new CommandFailure(
-        `GitHub could not be read, so the report cannot be compared with the leaf's pull request: ${error.message}. Run pr-tree report ${file} again.`,
-        EXIT_CODE_NOT_USABLE,
-      )
-    }
+    const pullRequest = refreshPullRequestOrFail(
+      { mainCheckout, planFolder, branch: launch.branch },
+      (reason) =>
+        `GitHub could not be read, so the report cannot be compared with the leaf's pull request: ${reason}. Run pr-tree report ${file} again.`,
+    )
     const { problems, report } = checkReportText(fileText, {
       leaf,
       changedFiles: git.changedFiles,

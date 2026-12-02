@@ -97,7 +97,7 @@ shown_by_the_server() {
 shown_by_the_server
 
 pause "the agent opens its draft pull request and reports"
-say "The agent opens its draft pull request and reports: the review is the developer's move"
+say "The agent opens its draft pull request and reports: its part is done"
 github_has_pull_request "$BRANCH" 2110 "$BASE"
 cat > "$DEMO/report.json" <<'JSON'
 { "prUrl": "https://github.com/example-org/navixis/pull/2110", "diffLines": 1,
@@ -109,6 +109,13 @@ cat > "$DEMO/report.json" <<'JSON'
   "unsettledChoices": [], "briefProblems": [] }
 JSON
 (cd "$WORKTREE" && quietly report "$DEMO/report.json")
+shown_by_the_server
+
+pause "the orchestrator checks what the report cannot prove"
+say "The orchestrator reads what the leaf changed and says so: the review is the developer's move"
+run check 2.2
+echo '{ "head": "10e7f9c91a7209a0f723fccf607189070c7a786a", "riskyDiffsRead": [], "drawingDepartures": "none" }' > "$DEMO/check.json"
+run check 2.2 --file "$DEMO/check.json"
 shown_by_the_server
 
 pause "a check of the pull request is cancelled"

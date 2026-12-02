@@ -6,6 +6,7 @@
 import { CommandFailure, EXIT_CODE_NOT_USABLE } from "./lib/commandFailure.mjs"
 import { branchCommand } from "./commands/branch.mjs"
 import { captureBeforeCommand } from "./commands/captureBefore.mjs"
+import { checkCommand } from "./commands/check.mjs"
 import { findingsCommand } from "./commands/findings.mjs"
 import { gateCommand } from "./commands/gate.mjs"
 import {
@@ -76,6 +77,7 @@ const COMMANDS = {
   "inbox done": inboxDoneCommand,
   "question answer": questionAnswerCommand,
   "question apply": questionApplyCommand,
+  check: checkCommand,
   run: runCommand,
   "capture before": captureBeforeCommand,
   lines: linesCommand,

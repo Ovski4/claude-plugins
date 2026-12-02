@@ -4,6 +4,7 @@
 // each. When GitHub cannot be read, the last good answer stays, with the reason and the
 // time of the next try.
 import path from "node:path"
+import { CommandFailure, EXIT_CODE_NOT_USABLE } from "./commandFailure.mjs"
 import { fetchPullRequestOfEachBranch, GithubFailure } from "./githubFacts.mjs"
 import { readJsonFileIfThere, writeJsonFile } from "./jsonFiles.mjs"
 
@@ -155,4 +156,27 @@ export function refreshPullRequestOfBranch({
     prOfBranch: { ...kept.prOfBranch, [branch]: pullRequest },
   })
   return pullRequest
+}
+
+/**
+ * The pull request of one branch as GitHub has it now, for a command that cannot go on
+ * without it.
+ * @param {Parameters<typeof refreshPullRequestOfBranch>[0]} branchOfPlan
+ * @param {(reason: string) => string} describeFailure the message of the command when
+ *   GitHub cannot be read, from GitHub's reason
+ * @returns {import("./githubFacts.mjs").PrFacts | null} null for a branch without a
+ *   pull request
+ * @throws {CommandFailure} when GitHub cannot be read
+ */
+export function refreshPullRequestOrFail(branchOfPlan, describeFailure) {
+  try {
+    return refreshPullRequestOfBranch(branchOfPlan)
+  } catch (error) {
+    // A mistake of the code is not GitHub failing: it is not answered with "again".
+    if (!(error instanceof GithubFailure)) throw error
+    throw new CommandFailure(
+      describeFailure(error.message),
+      EXIT_CODE_NOT_USABLE,
+    )
+  }
 }

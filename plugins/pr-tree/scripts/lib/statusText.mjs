@@ -152,6 +152,17 @@ const WHAT_WAS_SEEN_OF_STEP = {
   review: describeFindingsStep,
   report: (/** @type {import("./steps/reportStep.mjs").ReportFacts} */ facts) =>
     `${facts.questions} question(s) for the developer, ${facts.diffLines} lines`,
+  "orchestrator-check": (
+    /** @type {import("./steps/orchestratorCheck.mjs").OrchestratorCheckFacts} */ facts,
+    /** @type {import("./computeState.mjs").StepStateName} */ state,
+  ) =>
+    [
+      `report and ${facts.riskyDiffsRead} risky diff(s) read, ${facts.drawingDepartures} departure(s) from the design, at ${facts.head.slice(0, 9)}`,
+      ...(state === "done"
+        ? []
+        : ["commits reached the PR since: to check again"]),
+      ...(facts.note ? [facts.note] : []),
+    ].join("; "),
   pr: describePr,
   "captures-pr": (
     /** @type {import("./steps/capturesPr.mjs").CapturesPrFacts} */ facts,

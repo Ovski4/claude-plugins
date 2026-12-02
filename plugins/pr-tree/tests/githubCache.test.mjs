@@ -9,6 +9,7 @@ import { test } from "node:test"
 import {
   readGithubFacts,
   refreshPullRequestOfBranch,
+  refreshPullRequestOrFail,
 } from "../scripts/lib/githubCache.mjs"
 import {
   GithubFailure,
@@ -235,4 +236,25 @@ test("the pull request of one branch is asked for at once, and kept beside what 
     }),
     null,
   )
+})
+
+test("a command that needs a pull request now stops on a GitHub that fails with its own words, and on a mistake of the code with the mistake", () => {
+  /** @param {Error} failure what asking GitHub throws */
+  const refresh = (failure) => () =>
+    refreshPullRequestOrFail(
+      {
+        mainCheckout: "/repo",
+        planFolder: "/repo/.pr-tree/plans/NC-1499",
+        branch: "NC-1520-day-timeline",
+        fetchPullRequests: () => {
+          throw failure
+        },
+      },
+      (reason) => `GitHub could not be read: ${reason}. Run it again.`,
+    )
+  assert.throws(refresh(new GithubFailure("gh: not logged in")), {
+    message: "GitHub could not be read: gh: not logged in. Run it again.",
+    exitCode: 2,
+  })
+  assert.throws(refresh(new TypeError("a mistake of the code")), TypeError)
 })
