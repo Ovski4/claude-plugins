@@ -27,13 +27,13 @@ Two rules run through everything:
 
 ## What it needs
 
-| Needed                          | Why                                                             |
-| ------------------------------- | --------------------------------------------------------------- |
-| Node 20 or later                | To run the command. It uses Node's standard library only.       |
-| Git                             | Every state of a leaf's code is read from its branch.           |
-| `.pr-tree/settings.json`        | The repo's packages and their setup and check commands.         |
-| `.pr-tree/local/` in .gitignore | The plans and the proofs live there, in the main checkout only. |
-| `gh`, signed in                 | To read the pull requests. Without it, everything else works.   |
+| Needed                           | Why                                                                                                    |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Node 20 or later                 | To run the command. It uses Node's standard library only.                                              |
+| Git                              | Every state of a leaf's code is read from its branch.                                                  |
+| `.pr-tree/settings.json`         | The repo's packages and their setup and check commands.                                                |
+| `.pr-tree/local/` ignored by Git | The plans and the proofs live there, in the main checkout only; `init` adds it to `.git/info/exclude`. |
+| `gh`, signed in                  | To read the pull requests. Without it, everything else works.                                          |
 
 The command is `bin/pr-tree.mjs`. It runs from anywhere inside the clone or one of its
 worktrees, and always reads and writes the plans in the **main checkout**.
@@ -92,9 +92,12 @@ pr-tree plan approve NC-1499 --authorization "<the developer's own words>"
   S1, W1, X1), the plan's settings, tool and questions (P1, T1, Q1), and what a model may
   not change (K1: a leaf the developer decided; K2: a launched leaf). It also writes the
   brief of each leaf, from `.pr-tree/brief-fixed.md` and the leaf's entry.
-- **The branch a leaf's PR targets is computed**, never written in the plan: the feature
-  branch of its sub-task when that sub-task has several leaves, the story's feature
-  branch when every sub-task has a single leaf, the main branch otherwise.
+- **The branch a leaf's PR targets is computed**, never written in the plan. By default
+  (`targets: "story"` in the plan's settings) every leaf goes to the story's feature
+  branch, or to the main branch when the plan has a single leaf. With
+  `targets: "sub-task"`: the feature branch of its sub-task when that sub-task has
+  several leaves, the story's feature branch when every sub-task has a single leaf, the
+  main branch otherwise.
 - **`snapshot.html` is one file that opens without a server**, and is not live: it shows
   the plan as it was last rendered, and `pr-tree snapshot` is run again after each render. The
   developer reads each leaf and its brief there, ticks what they read, answers the
@@ -119,7 +122,7 @@ pr-tree snapshot NC-1499     the same page as one file, not live
   token of the address it printed. One server per clone: a second `serve` prints the
   address of the first. A server started again has a new token: a page left open says so when the server came back on the same port, and says it is disconnected otherwise.
 - **The page follows by itself.** While a page is open on a story, the server reads its
-  state again every 10 seconds and sends it when it changed. GitHub is asked at most once per `github.pollSeconds` (60 by default): one request for the pull requests of all the branches, and one more per open pull request marked ready, for the last push of its branch.
+  state again every 10 seconds and sends it when it changed. GitHub is asked at most once per `github.pollSeconds` (60 by default): one request for the pull requests of all the branches, and one more per open pull request marked ready (or labelled), for the last push of its branch.
 - **When GitHub cannot be read**, what was read before stays shown, with when it was
   read and when the next try comes: each failed try doubles the wait, up to 5 minutes.
 - **A leaf's status** is one of: planned, blocked (it needs leaves that are not merged),
@@ -130,7 +133,7 @@ pr-tree snapshot NC-1499     the same page as one file, not live
 - **Drift** is what departs from the plan, named and never blocking: a file outside the
   leaf's own, a size over 1.5 times the estimate, over the target or over the limit, a PR on the wrong
   branch or not opened as a draft, a step done before an earlier one, a commit subject
-  outside `commitPattern`, a push after the PR was marked ready, a leaf whose entry
+  outside `commitPattern`, a push after the developer's review, a leaf whose entry
   changed since the approval, a stack too deep.
 
 ## Commands
@@ -188,7 +191,8 @@ The fields and their defaults are the `Settings` type of `scripts/lib/settings.m
   },
   "agentSlots": { "ports": { "storybook": 6008 } },
   "steps": { "captures-pr": { "enabled": false } },
-  "github": { "pollSeconds": 60 },
+  "branchPatterns": { "feature": "feature/<story>", "leaf": "<story>-<slug>" },
+  "github": { "pollSeconds": 60, "selfReviewMarker": "Claude PR Review" },
   "server": { "port": 4777 }
 }
 ```
@@ -204,14 +208,22 @@ The fields and their defaults are the `Settings` type of `scripts/lib/settings.m
   number of folders, `**` any depth, `*` anything but a slash.
 - **`steps.<id>`**: `enabled: false` removes a step from every checklist (not `code`,
   `pr`, `developer-review`, `merged`); `label` renames it.
+- **`branchPatterns`**: the names of the branches pr-tree computes. `<story>` is the
+  story's key, `<ticket>` the leaf's ticket, `<slug>` the leaf's slug. Default:
+  `feature/<ticket>` and `<ticket>-<slug>`.
 - **`github.pollSeconds`**: how long an answer of GitHub is kept before it is asked
   again. One request costs about one point of GitHub's hourly allowance per branch.
+- **`github.selfReviewMarker`**: a comment of the PR's author holding this text counts
+  as its self-review, as a review does. Default: `Claude PR Review`.
+- **`github.reviewedLabel`**: how the developer says they reviewed a PR. Absent (the
+  default): by marking it ready. A label's name: by putting that label on it, a draft
+  included. Either way, a push after the sign sends the PR back to the developer.
 - **The settings are read in the main checkout**, never in the worktree: an agent that
   edits its own copy does not change the commands that prove its work.
 
 The developer's preferences (line target, line limit, agents per wave, tool, language,
 the size under which a review is called quick, the size under which a leaf is left to
-the orchestrator) come from `.pr-tree/local/preferences.json`, then
+the orchestrator, `targets`) come from `.pr-tree/local/preferences.json`, then
 `~/.config/pr-tree/preferences.json`, then the settings, then the defaults. They only
 seed new plans.
 
@@ -245,21 +257,21 @@ and its size are measured from the merge base of the branch and that ref.
 
 ## The steps
 
-| #   | Id                   | Proof             | When it is done                                                                                                                                                                                                     |
-| --- | -------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `setup`              | command, observed | every command of the last run ended with 0, skipped ones aside                                                                                                                                                      |
-| 2   | `captures-before`    | file, observed    | `ui` leaves: at least one capture registered                                                                                                                                                                        |
-| 3   | `code`               | git, observed     | a commit, a size not over the limit, and checks run on one of the leaf's commits; failed over the limit                                                                                                             |
-| 4   | `checks`             | command, observed | the last run passed **on the branch's last commit**; a later commit makes it wait again, and so does a run whose every command was skipped                                                                          |
-| 5   | `smoke`              | command, observed | leaves whose plan gives a smoke command (`smokeRun`): its last run passed on the branch's last commit                                                                                                               |
-| 6–7 | `simplify`, `review` | file, attested    | a findings file is accepted; fails if a kept finding's commit leaves the branch                                                                                                                                     |
-| 8   | `pr`                 | GitHub, observed  | the leaf's branch has a pull request, opened as a draft, reviewed by its own author (unless `steps.pr.selfReview` is `off`), into the branch computed for the leaf, or into the branch of the leaf it is stacked on |
-| 9   | `captures-pr`        | GitHub, observed  | `ui` leaves: the PR's description holds at least one image                                                                                                                                                          |
-| 10  | `report`             | file, attested    | a report is accepted                                                                                                                                                                                                |
-| 11  | `ci`                 | GitHub, observed  | every check of the PR's last commit passed or was skipped; a cancelled check shows as cancelled, to run again, and not as failed                                                                                    |
-| 12  | `orchestrator-check` | file, attested    | waits: the orchestrator's loop is not built                                                                                                                                                                         |
-| 13  | `developer-review`   | GitHub, observed  | the PR, opened as a draft, was marked ready, and no push reached it since; it is the developer's move once the agent reported                                                                                       |
-| 14  | `merged`             | GitHub, observed  | the PR is merged; it is the developer's move once every earlier step but the orchestrator's check is done, the leaves it needs are merged, and the PR targets the leaf's own branch                                 |
+| #   | Id                   | Proof             | When it is done                                                                                                                                                                                                                                                               |
+| --- | -------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `setup`              | command, observed | every command of the last run ended with 0, skipped ones aside                                                                                                                                                                                                                |
+| 2   | `captures-before`    | file, observed    | `ui` leaves: at least one capture registered                                                                                                                                                                                                                                  |
+| 3   | `code`               | git, observed     | a commit, a size not over the limit, and checks run on one of the leaf's commits; failed over the limit                                                                                                                                                                       |
+| 4   | `checks`             | command, observed | the last run passed **on the branch's last commit**; a later commit makes it wait again, and so does a run whose every command was skipped                                                                                                                                    |
+| 5   | `smoke`              | command, observed | leaves whose plan gives a smoke command (`smokeRun`): its last run passed on the branch's last commit                                                                                                                                                                         |
+| 6–7 | `simplify`, `review` | file, attested    | a findings file is accepted; fails if a kept finding's commit leaves the branch                                                                                                                                                                                               |
+| 8   | `pr`                 | GitHub, observed  | the leaf's branch has a pull request, opened as a draft, reviewed by its own author (a review, or a comment holding `github.selfReviewMarker`; unless `steps.pr.selfReview` is `off`), into the branch computed for the leaf, or into the branch of the leaf it is stacked on |
+| 9   | `captures-pr`        | GitHub, observed  | `ui` leaves: the PR's description holds at least one image                                                                                                                                                                                                                    |
+| 10  | `report`             | file, attested    | a report is accepted                                                                                                                                                                                                                                                          |
+| 11  | `ci`                 | GitHub, observed  | every check of the PR's last commit passed or was skipped; a cancelled check shows as cancelled, to run again, and not as failed                                                                                                                                              |
+| 12  | `orchestrator-check` | file, attested    | waits: the orchestrator's loop is not built                                                                                                                                                                                                                                   |
+| 13  | `developer-review`   | GitHub, observed  | the PR, opened as a draft, was marked ready (or carries `github.reviewedLabel`), and no push reached it since; it is the developer's move once the agent reported                                                                                                             |
+| 14  | `merged`             | GitHub, observed  | the PR is merged; it is the developer's move once every earlier step but the orchestrator's check is done, the leaves it needs are merged, and the PR targets the leaf's own branch                                                                                           |
 
 A branch several leaves target has its own checklist of five steps: the branch is
 pushed, its leaves are merged, its pull request to the main branch exists, that PR's
