@@ -131,6 +131,11 @@ pr-tree snapshot NC-1499     the same page as one file, not live
   leaves" removes them, "drift only" fades the rows without a drift.
 - **A clone with several plans** gets their list at the server's address; a story's
   page links back to it. With one plan, the address opens it. `?story=NC-1499` names one.
+- **A leaf is launched** when its plan is approved, the leaves it needs are merged (or
+  it is stacked on one whose PR is open), a slot is free (`agentsPerWave`) and no agent
+  at work holds an exclusive resource it uses. A launch is live, and holds its slot,
+  until a report is accepted for it or the orchestrator ends it; in a repo that turned
+  the report step off, until its PR is opened and reviewed by its author.
 - **When GitHub cannot be read**, what was read before stays shown, with when it was
   read and when the next try comes: each failed try doubles the wait, up to 5 minutes.
 - **A leaf's status** is one of: planned, blocked (it needs leaves that are not merged),
@@ -150,23 +155,27 @@ Exit codes: `0` done; `1` unexpected error; `2` not usable or not allowed now; `
 breaks a rule; `4` a setup or check command of the settings failed. Codes 2 and 3 list
 every reason.
 
-| Command                                          | Run by       | Does                                                                                                                                                                         |
-| ------------------------------------------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `init`                                           | developer    | writes the repo's first `.pr-tree/settings.json` and `.pr-tree/brief-fixed.md`, and leaves `.pr-tree/local/` out of Git                                                      |
-| `settings check`                                 | anyone       | lists every problem of the settings, of the fixed text of the briefs and of the developer's preferences                                                                      |
-| `plan init <story> --specs <file>…`              | orchestrator | copies the approved specs, writes `plan-brief.md`, and a `plan.json` with no leaf unless the story has one; `--title` names the story, `--reset` empties an existing plan    |
-| `plan render <story>`                            | orchestrator | checks the plan against the rules, writes the briefs and the index of the plans (`.pr-tree/local/index.md`); `--corrected <leaf>` names a leaf the developer corrected again |
-| `snapshot <story>`                               | orchestrator | writes `snapshot.html`, the page of the plan as it was last rendered, with the state of its leaves as it is read then                                                        |
-| `plan approve <story> --authorization "<words>"` | orchestrator | stamps a rendered plan that breaks no rule with the developer's own words, writes `plan.md` and the briefs with the authorization                                            |
-| `run <setup\|checks\|smoke>`                     | agent        | runs the commands the settings give for the leaf's package, or the smoke command the plan gives for the leaf, and records the run with its commit                            |
-| `capture before <folder or image>…`              | agent        | copies the "before" captures of a `ui` leaf; refused once the leaf changed a file                                                                                            |
-| `lines [--moved <n>]`                            | agent        | prints the leaf's size against the plan's target and limit; `--moved` declares the lines the agent only moved, which are taken off the size                                  |
-| `step <id> start`                                | agent        | marks the start of a step whose proof is a file, so that it shows as running                                                                                                 |
-| `findings <simplify\|review> <file>`             | agent        | checks a findings file and keeps it as the step's proof                                                                                                                      |
-| `gate`                                           | agent        | exits with 0 only when every step before the PR is done for the current commit                                                                                               |
-| `report <file>`                                  | agent        | checks the final report against the diff and the findings, and keeps it                                                                                                      |
-| `status <story> [--json]`                        | anyone       | prints what waits for the developer, then each leaf with its status, its checklist and its drift; `--json` prints the computed state                                         |
-| `serve [--port <n>]`                             | developer    | starts the server of the clone and prints the address of the page; runs until Ctrl+C. Without `--port`, the port of the settings, or the next free one                       |
+| Command                                                                          | Run by       | Does                                                                                                                                                                                                                   |
+| -------------------------------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `init`                                                                           | developer    | writes the repo's first `.pr-tree/settings.json` and `.pr-tree/brief-fixed.md`, and leaves `.pr-tree/local/` out of Git                                                                                                |
+| `settings check`                                                                 | anyone       | lists every problem of the settings, of the fixed text of the briefs and of the developer's preferences                                                                                                                |
+| `plan init <story> --specs <file>…`                                              | orchestrator | copies the approved specs, writes `plan-brief.md`, and a `plan.json` with no leaf unless the story has one; `--title` names the story, `--reset` empties an existing plan                                              |
+| `plan render <story>`                                                            | orchestrator | checks the plan against the rules, writes the briefs and the index of the plans (`.pr-tree/local/index.md`); `--corrected <leaf>` names a leaf the developer corrected again                                           |
+| `snapshot <story>`                                                               | orchestrator | writes `snapshot.html`, the page of the plan as it was last rendered, with the state of its leaves as it is read then                                                                                                  |
+| `plan approve <story> --authorization "<words>"`                                 | orchestrator | stamps a rendered plan that breaks no rule with the developer's own words, writes `plan.md` and the briefs with the authorization                                                                                      |
+| `branch <story>`                                                                 | orchestrator | creates on the remote each feature branch the approved plan targets and the remote lacks, from the remote's main branch                                                                                                |
+| `launch <leaf> [--story <story>]`                                                | orchestrator | checks that the leaf may start now, creates its worktree and its branch, gives it a free slot, writes its brief with its slot and ports, and records the launch; the story is needed when two plans have the leaf's id |
+| `launch <leaf> --follow-up "<what to do>"`                                       | orchestrator | gives a leaf whose agent finished to an agent again, in the same worktree, with a short brief; a PR that was ready is made a draft again                                                                               |
+| `launch <leaf> --end "<reason>"` / `--agent <ref>` / `--usage <name>=<number>,…` | orchestrator | ends a launch whose agent will not report; notes the tool's reference to the agent, and what it cost                                                                                                                   |
+| `run <setup\|checks\|smoke>`                                                     | agent        | runs the commands the settings give for the leaf's package, or the smoke command the plan gives for the leaf, and records the run with its commit                                                                      |
+| `capture before <folder or image>…`                                              | agent        | copies the "before" captures of a `ui` leaf; refused once the leaf changed a file                                                                                                                                      |
+| `lines [--moved <n>]`                                                            | agent        | prints the leaf's size against the plan's target and limit; `--moved` declares the lines the agent only moved, which are taken off the size                                                                            |
+| `step <id> start`                                                                | agent        | marks the start of a step whose proof is a file, so that it shows as running                                                                                                                                           |
+| `findings <simplify\|review> <file>`                                             | agent        | checks a findings file and keeps it as the step's proof                                                                                                                                                                |
+| `gate`                                                                           | agent        | exits with 0 only when every step before the PR is done for the current commit                                                                                                                                         |
+| `report <file>`                                                                  | agent        | checks the final report against the diff and the findings, and keeps it                                                                                                                                                |
+| `status <story> [--json]`                                                        | anyone       | prints what waits for the developer, then each leaf with its status, its checklist and its drift; `--json` prints the computed state                                                                                   |
+| `serve [--port <n>]`                                                             | developer    | starts the server of the clone and prints the address of the page; runs until Ctrl+C. Without `--port`, the port of the settings, or the next free one                                                                 |
 
 Agent commands take no story and no leaf: both come from the current branch, looked up in
 the launch register of each plan. A branch no launch recorded is refused.
@@ -251,7 +260,9 @@ Under `.pr-tree/local/plans/<story>/` of the main checkout:
 | `plan.md`                            | `plan approve`                                               | the approved plan as a text to read                                                                 |
 | `plan-approved.json`                 | `plan approve`                                               | the plan as it was approved: what a launched leaf promised                                          |
 | `github.json`                        | `status`, `snapshot`, `report`, the server                   | what GitHub last said of the plan's pull requests, and when: reused during `github.pollSeconds`     |
-| `launches.jsonl`                     | by hand for now                                              | one line per launch (type `Launch` of `scripts/lib/launches.mjs`)                                   |
+| `launches.jsonl`                     | `launch`                                                     | one line per launch (type `Launch` of `scripts/lib/launches.mjs`); never rewritten                  |
+| `launch-notes.jsonl`                 | `launch --end`, `--agent`, `--usage`                         | what is learnt of a launch afterwards: its end, its agent, its cost                                 |
+| `leaves/<leaf>/follow-up-<n>.md`     | `launch --follow-up`                                         | the brief of a follow-up                                                                            |
 | `leaves/<leaf>/runs.jsonl`           | `run`, `step`                                                | one line per command run or start marker                                                            |
 | `leaves/<leaf>/captures/before/`     | `capture before`                                             | the images, and `captures.json` with their hash and commit                                          |
 | `leaves/<leaf>/findings-<step>.json` | `findings`, from the agent's file                            | the accepted findings (type `FindingsFile`)                                                         |
@@ -380,8 +391,9 @@ npm run e2e           # the page in Firefox; not part of the coverage figure
 
 ## Not built yet
 
-- **`launches.jsonl` is written by hand** (the core's demo does it): `launch` comes next,
-  with the worktrees and the launch part of the briefs.
+- **Starting the agent is not pr-tree's act**: `launch` prepares the leaf and prints the
+  brief's path; the orchestrator starts the agent with its tool. The orchestrator's
+  queue (`next`, `wait`), the inbox, the questions and the orchestrator's check come next.
 - **Jira is not read**: a plan starts from specs files only, and any ticket is taken for
   a leaf.
 - **The plan is not reviewed by a fresh agent** before the developer reads it (`plan
