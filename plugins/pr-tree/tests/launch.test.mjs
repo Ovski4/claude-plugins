@@ -216,6 +216,15 @@ test("launch gives a launchable leaf its worktree, its branch, a slot and its br
     refuse("4.1", "--end", "again"),
     "2 Nothing is noted of the leaf 4.1 of NC-1499:\n- its launch cannot be ended: no agent is at work on it\n",
   )
+  // A leaf whose launch ended before its PR can be taken up all the same.
+  assert.match(
+    repo.runPrTree("", "launch", "4.1", "--follow-up", "Start again.").output,
+    /^The leaf 4\.1 is taken up in slot 0, in its worktree /,
+  )
+  assert.match(
+    readText("leaves/4.1/follow-up-1.md"),
+    /whose agent finished\. Its pull request: none yet\.\n/,
+  )
   const [noted] = readLaunches(planFolder)
   assert.match(noted.ended?.at ?? "", ISO_TIME)
   assert.deepEqual(
@@ -296,11 +305,21 @@ test("a leaf waits for a free slot and for the exclusive resources agents at wor
   ])
   assert.equal(findFreeSlot(oneAtWork), 0)
   assert.deepEqual(
-    listLaunchProblems({ plan, leaf: plan.leaves[1], state: oneAtWork }),
+    listLaunchProblems({
+      plan,
+      leaf: plan.leaves[1],
+      state: oneAtWork,
+      kind: "first-run",
+    }),
     [],
   )
   assert.deepEqual(
-    listLaunchProblems({ plan, leaf: plan.leaves[2], state: oneAtWork }),
+    listLaunchProblems({
+      plan,
+      leaf: plan.leaves[2],
+      state: oneAtWork,
+      kind: "first-run",
+    }),
     ['it uses "e2e-stack", which the leaf 1 holds while its agent works'],
   )
   const twoAtWork = buildState([
@@ -310,7 +329,12 @@ test("a leaf waits for a free slot and for the exclusive resources agents at wor
   ])
   assert.equal(findFreeSlot(twoAtWork), 2)
   assert.deepEqual(
-    listLaunchProblems({ plan, leaf: plan.leaves[2], state: twoAtWork }),
+    listLaunchProblems({
+      plan,
+      leaf: plan.leaves[2],
+      state: twoAtWork,
+      kind: "first-run",
+    }),
     [
       "every slot is taken: 2 agent(s) at work (1, 2) for 2 agent(s) per wave",
       'it uses "e2e-stack", which the leaf 1 holds while its agent works',

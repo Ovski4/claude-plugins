@@ -235,12 +235,12 @@ const LONGEST_WAIT_FOR_GH_MILLISECONDS = 30_000
  * @param {string} repoFolder a checkout of the repo: `gh` reads its GitHub repository
  *   from the remote, and fills {owner} and {repo} itself
  * @param {string[]} ghArguments
- * @returns {any} the JSON `gh` printed
+ * @returns {string} what `gh` printed
+ * @throws {GithubFailure}
  */
-function runGh(repoFolder, ghArguments) {
-  let printed
+function runGhForText(repoFolder, ghArguments) {
   try {
-    printed = execFileSync("gh", ghArguments, {
+    return execFileSync("gh", ghArguments, {
       cwd: repoFolder,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
@@ -259,8 +259,26 @@ function runGh(repoFolder, ghArguments) {
           stderr.trim().split("\n")[0] || "gh ended without saying why",
     )
   }
-  return JSON.parse(printed)
 }
+
+/**
+ * @param {string} repoFolder
+ * @param {string[]} ghArguments
+ * @returns {any} the JSON `gh` printed
+ * @throws {GithubFailure}
+ */
+const runGh = (repoFolder, ghArguments) =>
+  JSON.parse(runGhForText(repoFolder, ghArguments))
+
+/**
+ * Makes a pull request that is ready a draft again: its review is asked again once the
+ * work that follows is done. One of the few things pr-tree writes on GitHub.
+ * @param {string} repoFolder a checkout of the repo
+ * @param {number} number the pull request's
+ * @throws {GithubFailure}
+ */
+export const convertPullRequestToDraft = (repoFolder, number) =>
+  void runGhForText(repoFolder, ["pr", "ready", String(number), "--undo"])
 
 // How much of a branch's activity is read to find its last push: the deletion of the
 // branch or a few other entries may come before it.

@@ -6,7 +6,8 @@
 // With --end, --agent or --usage it notes something of the leaf's last launch instead:
 // that it is ended because its agent will not report, the tool's reference to the
 // agent, what the agent cost.
-// TODO: follow-up launches are missing.
+// With --follow-up "<what to do>" it takes up a leaf whose agent finished
+// (launchFollowUp.mjs).
 import fs from "node:fs"
 import path from "node:path"
 import { hashJsonValue } from "../lib/approval.mjs"
@@ -33,6 +34,7 @@ import {
   readLaunches,
 } from "../lib/launches.mjs"
 import { findMainCheckout, openStoryPlan } from "../lib/mainCheckout.mjs"
+import { launchFollowUp } from "./launchFollowUp.mjs"
 import {
   listStoriesWithPlan,
   locatePlanFolder,
@@ -130,9 +132,9 @@ function noteLastLaunch({ story, leafId, planFolder, readState, noted }) {
 /** @type {import("../cli.mjs").Command} */
 export const launchCommand = {
   usage:
-    'pr-tree launch <leaf> [--story <story>] [--end "<reason>"] [--agent <its reference>] [--usage <name>=<number>,…]',
+    'pr-tree launch <leaf> [--story <story>] [--follow-up "<what to do>"] [--end "<reason>"] [--agent <its reference>] [--usage <name>=<number>,…]',
   argumentCount: 1,
-  options: ["story", "end", "agent", "usage"],
+  options: ["story", "follow-up", "end", "agent", "usage"],
   run([leafId], { currentFolder, print, options }) {
     const story =
       options.story ?? findStoryOfLeaf(findMainCheckout(currentFolder), leafId)
@@ -160,11 +162,23 @@ export const launchCommand = {
         }).join("\n"),
       )
     const state = readState()
+    if (options["follow-up"] !== undefined)
+      return print(
+        launchFollowUp({
+          story,
+          mainCheckout,
+          planFolder,
+          plan,
+          leaf,
+          state,
+          whatToDo: options["follow-up"],
+        }).join("\n"),
+      )
     const work = locateLeafWork({ plan, leaf, settings, mainCheckout })
     const cannotLaunch = `The leaf ${leafId} of ${story} cannot be launched now`
     failOnProblems(
       cannotLaunch,
-      listLaunchProblems({ plan, leaf, state }),
+      listLaunchProblems({ plan, leaf, state, kind: "first-run" }),
       EXIT_CODE_NOT_USABLE,
     )
     // What the leaf starts from: the branch of the leaf it is stacked on, which this

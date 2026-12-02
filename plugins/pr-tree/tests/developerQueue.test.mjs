@@ -36,7 +36,7 @@ test("merges come before reviews, and among reviews the one that unblocks leaves
     {
       report: {
         report: buildReportOfNc1435(),
-        acceptedAt: "2026-11-27T07:00:00.000Z",
+        acceptedAt: "2026-11-27T08:05:00.000Z",
       },
     },
   )
@@ -81,7 +81,7 @@ test("merges come before reviews, and among reviews the one that unblocks leaves
       unblocks: [],
       lines: 176,
       isQuick: false,
-      since: "2026-11-27T07:00:00.000Z",
+      since: "2026-11-27T08:05:00.000Z",
     },
     {
       type: "review",

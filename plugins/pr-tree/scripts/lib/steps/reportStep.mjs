@@ -9,12 +9,13 @@ import { UNDECIDED } from "./stepOutcome.mjs"
  */
 
 /**
- * Done when a report is accepted.
+ * Done when a report is accepted for the leaf's last launch: while an agent is at work
+ * again on a leaf that reported, the earlier report no longer closes it.
  * Facts: `prUrl`, `diffLines`, `questions` (how many go to the developer).
  * @type {import("./stepOutcome.mjs").StepRule}
  */
-export function evaluateReport({ report }) {
-  if (!report) return UNDECIDED
+export function evaluateReport({ report }, { isLaunchLive }) {
+  if (!report || isLaunchLive) return UNDECIDED
   return {
     state: "done",
     at: report.acceptedAt,

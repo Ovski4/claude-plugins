@@ -5,6 +5,7 @@
 // - pullRequests.json: per head branch, the pull requests GitHub would return for it, as
 //   the GraphQL query's nodes; a branch not named there has none;
 // - activity.json: per branch, its activity list; a branch not named there is refused;
+// - "pr ready <number> --undo" makes that pull request of pullRequests.json a draft;
 // - failure.txt: when it exists, every call fails with its text, as `gh` does when it is
 //   not signed in or GitHub is unreachable.
 // Each call is added to calls.log, one line per call.
@@ -33,7 +34,16 @@ fs.appendFileSync(
 if (fs.existsSync(locate("failure.txt")))
   fail(fs.readFileSync(locate("failure.txt"), "utf8").trim())
 
-if (callArguments[1] === "graphql") {
+if (callArguments[0] === "pr") {
+  const pullRequestsOfBranch = readAnswers("pullRequests.json")
+  for (const pullRequest of Object.values(pullRequestsOfBranch).flat())
+    if (String(pullRequest.number) === callArguments[2])
+      pullRequest.isDraft = true
+  fs.writeFileSync(
+    locate("pullRequests.json"),
+    JSON.stringify(pullRequestsOfBranch),
+  )
+} else if (callArguments[1] === "graphql") {
   const pullRequestsOfBranch = readAnswers("pullRequests.json")
   const repository = Object.fromEntries(
     callArguments
