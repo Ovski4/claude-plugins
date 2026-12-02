@@ -16,7 +16,8 @@ import {
 import { addFollowToPageData, readPlanPageData } from "../lib/planPage.mjs"
 import { readSettings } from "../lib/settings.mjs"
 import { buildStandalonePage } from "../lib/standalonePage.mjs"
-import { answerApiRequest, answerError } from "./routes.mjs"
+import { buildPlansIndexPage } from "./plansIndexPage.mjs"
+import { answerApiRequest, answerError, listPlans } from "./routes.mjs"
 import { LOCAL_ADDRESS, TOKEN_HEADER } from "./serverFile.mjs"
 import { createStateFeeds } from "./stateFeeds.mjs"
 
@@ -53,7 +54,8 @@ function decodeIfWellFormed(word) {
 }
 
 /**
- * The page of a story: the one the address names with "story", else the first one.
+ * The page of a story: the one the address names with "story", else the clone's only
+ * one. Without a story named, a clone with several plans answers with their list.
  * @param {string} mainCheckout
  * @param {string | null} storyAsked
  * @param {string} token the server's, which the page's own requests carry
@@ -61,6 +63,17 @@ function decodeIfWellFormed(word) {
  */
 function answerPage(mainCheckout, storyAsked, token) {
   const stories = listStoriesWithPlan(mainCheckout)
+  const settings = readSettings(mainCheckout)
+  if (storyAsked === null && stories.length > 1)
+    return {
+      status: 200,
+      contentType: "text/html; charset=utf-8",
+      body: buildPlansIndexPage({
+        language: settings.language,
+        plans: listPlans({ mainCheckout }),
+        token,
+      }),
+    }
   const story = storyAsked ?? stories[0]
   if (!stories.includes(story))
     return answerError(
@@ -70,7 +83,6 @@ function answerPage(mainCheckout, storyAsked, token) {
         : `No plan for the story "${storyAsked}".`,
     )
   const planFolder = locatePlanFolder(mainCheckout, story)
-  const settings = readSettings(mainCheckout)
   return {
     status: 200,
     contentType: "text/html; charset=utf-8",
@@ -87,6 +99,7 @@ function answerPage(mainCheckout, storyAsked, token) {
         // The page receives the state from the server once it listens.
         state: null,
         token,
+        hasOtherPlans: stories.length > 1,
       }),
     }),
   }

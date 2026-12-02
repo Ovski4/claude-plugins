@@ -194,6 +194,13 @@ export function showFollowView(pageData, language, translate) {
     },
   }
 
+  if (follow.hasOtherPlans) {
+    const plansLink = /** @type {HTMLAnchorElement} */ (
+      getElement("plans-link")
+    )
+    plansLink.href = `/?t=${encodeURIComponent(/** @type {string} */ (follow.token))}`
+    plansLink.hidden = false
+  }
   drawLegend(translate)
   drawTreeFilters(view)
   wireTreeArrows()

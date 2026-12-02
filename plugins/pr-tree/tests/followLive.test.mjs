@@ -7,6 +7,7 @@ import {
   buildFollowedState,
   buildFollowPageData,
 } from "./support/followPageFixtures.mjs"
+import { buildPageData } from "./support/pageDataFixtures.mjs"
 import { openPage } from "./support/pageDom.mjs"
 
 process.env.TZ = "UTC"
@@ -230,4 +231,31 @@ test("a live page says so while the server is heard, that GitHub is not read, an
   stream?.close()
   for (let turn = 0; turn < 20; turn += 1) await page.settle()
   assert.equal(page.get("live-pill").className, "live-pill disconnected")
+})
+
+test("a page given by a server that lists several plans links back to them", async () => {
+  /** @type {typeof fetch} */
+  const neverAnswers = () => new Promise(() => {})
+  const openServedPage = (/** @type {boolean} */ hasOtherPlans) =>
+    openPage({
+      pageData: buildPageData({ token: "the token", hasOtherPlans }),
+      fetch: neverAnswers,
+    })
+  const readPlansLink = (
+    /** @type {Awaited<ReturnType<typeof openPage>>} */ page,
+  ) => [
+    page.get("plans-link").hidden,
+    page.get("plans-link").getAttribute("href"),
+    page.get("plans-link").textContent,
+  ]
+  assert.deepEqual(readPlansLink(await openServedPage(true)), [
+    false,
+    "/?t=the%20token",
+    "← Tous les plans",
+  ])
+  assert.deepEqual(readPlansLink(await openServedPage(false)), [
+    true,
+    null,
+    "← Tous les plans",
+  ])
 })

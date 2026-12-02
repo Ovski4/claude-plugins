@@ -19,6 +19,7 @@ export const PAGE_TEXTS = {
   fr: {
     "page.title": "Arbre des PRs",
     "page.subject": "{key} — {title}",
+    "header.otherPlans": "← Tous les plans",
     "header.builtOn": "Sur quoi le plan est construit",
     "approval.never-approved": "Brouillon",
     "approval.approved": "Plan approuvé le {date}",
@@ -230,6 +231,7 @@ export const PAGE_TEXTS = {
   en: {
     "page.title": "PR tree",
     "page.subject": "{key} — {title}",
+    "header.otherPlans": "← All the plans",
     "header.builtOn": "What the plan is built on",
     "approval.never-approved": "Draft",
     "approval.approved": "Plan approved on {date}",

@@ -5,7 +5,7 @@ import fs from "node:fs"
 import { fileURLToPath } from "node:url"
 
 /** @param {string} file from the folder scripts/page: "page.css", "scripts/dom.mjs" */
-const readPageFile = (file) =>
+export const readPageFile = (file) =>
   fs.readFileSync(
     fileURLToPath(new URL(`../page/${file}`, import.meta.url)),
     "utf8",

@@ -16,6 +16,8 @@ import { listStepsForPage } from "./stepCatalog.mjs"
  *   when the page was written; null in a page a server gives, which receives it live
  * @property {string | null} token what the page's requests to its server carry; null in
  *   a page written as a file, which is not live
+ * @property {boolean} hasOtherPlans whether the server that gives the page lists other
+ *   plans at its home address; false in a page written as a file
  * @property {string} mainBranch the repo's main branch
  * @property {import("./stepCatalog.mjs").PageStep[]} steps the steps of a leaf, in order
  * @property {{ id: string, label: { en: string, fr: string } }[]} integrationSteps the
@@ -65,6 +67,7 @@ export function readPlanPageData({ story, planFolder, plan, settings }) {
  * @param {import("./settings.mjs").Settings} input.settings
  * @param {import("./computeState.mjs").State | null} input.state
  * @param {string | null} input.token
+ * @param {boolean} [input.hasOtherPlans]
  * @returns {PageData}
  */
 export const addFollowToPageData = ({
@@ -72,11 +75,13 @@ export const addFollowToPageData = ({
   settings,
   state,
   token,
+  hasOtherPlans = false,
 }) => ({
   ...planPageData,
   follow: {
     state,
     token,
+    hasOtherPlans,
     mainBranch: settings.mainBranch,
     steps: listStepsForPage(settings.steps),
     integrationSteps: INTEGRATION_STEPS.map(({ id, label }) => ({ id, label })),

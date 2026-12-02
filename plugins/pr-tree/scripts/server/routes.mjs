@@ -65,9 +65,10 @@ const NOT_FOUND = answerError(404, "Nothing at this address.")
 
 /**
  * The stories of the clone, each with where its plan stands.
- * @param {RouteContext} context
+ * @param {{ mainCheckout: string }} context
+ * @returns {import("./plansIndexPage.mjs").ListedPlan[]}
  */
-function listPlans({ mainCheckout }) {
+export function listPlans({ mainCheckout }) {
   return listStoriesWithPlan(mainCheckout).map((story) => {
     const planFolder = locatePlanFolder(mainCheckout, story)
     // One plan that cannot be read must not keep the others out of the list.

@@ -110,7 +110,9 @@ test("the page of a story is served with what it draws; a plan that is not rende
   assert.match(page.body, /"story":\{"key":"NC-1499"/)
   // The page carries the server's token, and receives the state once it listens.
   assert.ok(
-    page.body.includes(`"follow":{"state":null,"token":"${server.token}"`),
+    page.body.includes(
+      `"follow":{"state":null,"token":"${server.token}","hasOtherPlans":false`,
+    ),
   )
   assert.equal(
     (await server.ask(`${pageAddress}&story=NC-1499`, { token: null })).body,
@@ -156,6 +158,27 @@ test("the page of a story is served with what it draws; a plan that is not rende
         changedAt: undefined,
       },
     ],
+  )
+
+  // With several plans, the home address lists them, and a story's page links back.
+  const index = await server.ask(pageAddress, { token: null })
+  assert.deepEqual(
+    [index.status, index.contentType],
+    [200, "text/html; charset=utf-8"],
+  )
+  assert.deepEqual(
+    [...index.body.matchAll(/<tr><td>(.*?)<\/tr>/g)].map(([, row]) =>
+      row.replaceAll(/\d{4}-\d\d-\d\d/g, "<day>"),
+    ),
+    [
+      `<a href="/?t=${server.token}&amp;story=NC-0001">NC-0001</a></td><td colspan="3">plan.json cannot be read</td>`,
+      `<a href="/?t=${server.token}&amp;story=NC-1499">NC-1499</a> — FLOW regulation editor: planning mode</td><td>Draft</td><td>2</td><td><day></td>`,
+    ],
+  )
+  assert.ok(
+    (
+      await server.ask(`${pageAddress}&story=NC-1499`, { token: null })
+    ).body.includes(`"token":"${server.token}","hasOtherPlans":true`),
   )
 
   // A settings file that is refused: the server says why, and goes on answering.
