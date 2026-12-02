@@ -54,6 +54,8 @@ export const FOLLOW_TEXTS = {
     "tree.integration": "{branch} → {mainBranch}",
     "tree.featureBranch": "ticket {ticket}",
     "tree.mainBranch": "branche principale",
+    "tree.linesOfPr":
+      "Lignes ajoutées par la PR selon GitHub, fichiers exclus compris : la branche n'a pas de commit à elle dans ce clone",
     "tree.drift.one": "{count} écart",
     "tree.drift.several": "{count} écarts",
     "status.merged": "Mergée",
@@ -246,6 +248,8 @@ export const FOLLOW_TEXTS = {
     "tree.integration": "{branch} → {mainBranch}",
     "tree.featureBranch": "ticket {ticket}",
     "tree.mainBranch": "main branch",
+    "tree.linesOfPr":
+      "Lines the PR adds according to GitHub, excluded files included: the branch has no commit of its own in this clone",
     "tree.drift.one": "{count} drift",
     "tree.drift.several": "{count} drifts",
     "status.merged": "Merged",

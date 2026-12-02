@@ -67,3 +67,38 @@ test("status shows the feature branch's checklist and the drift Git shows of a l
     "api repos/{owner}/{repo}/activity?ref=feature%2FNC-1520&per_page=10",
   ])
 })
+
+test("a leaf's size comes from the remote branch when the local one is gone, else from its PR on GitHub", (testContext) => {
+  const { repo, worktree } = createRepoWithLaunchedLeaf(testContext)
+  repo.git("", "update-ref", `refs/remotes/origin/${LEAF_BASE}`, LEAF_BASE)
+  repo.write(
+    path.join(worktree, "services/frontend/src/day.ts"),
+    "export const day = 1\nexport const night = 0\n",
+  )
+  repo.commitAll(worktree, "feat(frontend): day | NC-1520")
+  repo.git("", "update-ref", `refs/remotes/origin/${LEAF_BRANCH}`, LEAF_BRANCH)
+  repo.git("", "worktree", "remove", "--force", worktree)
+  repo.git("", "branch", "-D", LEAF_BRANCH)
+  writeGithubAnswers(repo, {
+    pullRequests: {
+      [LEAF_BRANCH]: [
+        buildPullRequestNode({ number: 2105, base: LEAF_BASE, additions: 9 }),
+      ],
+    },
+  })
+  /** @returns {{ count: number | null, countedOn: string | null }} */
+  const readLinesOfLeaf = () => {
+    const state = JSON.parse(
+      repo.runPrTree("", "status", "NC-1499", "--json").output,
+    )
+    const { count, countedOn } = state.groups
+      .flatMap((/** @type {any} */ group) => group.leaves)
+      .find((/** @type {any} */ leaf) => leaf.id === "4.2").lines
+    return { count, countedOn }
+  }
+  assert.deepEqual(readLinesOfLeaf(), { count: 2, countedOn: "branch" })
+
+  // A remote branch deleted once merged leaves the count to GitHub.
+  repo.git("", "update-ref", "-d", `refs/remotes/origin/${LEAF_BRANCH}`)
+  assert.deepEqual(readLinesOfLeaf(), { count: 9, countedOn: "pr" })
+})

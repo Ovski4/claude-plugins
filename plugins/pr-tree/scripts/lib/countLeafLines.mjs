@@ -65,25 +65,35 @@ export function findSizeZone(lineCount, { lineTarget, lineLimit }) {
  * @property {number} movedLines those of them the agent declared as only moved
  *   (movedLines.mjs). Attested, not observed.
  * @property {SizeZone} zone where the size stands once the moved lines are taken off
+ * @property {"branch" | "pr"} countedOn `branch`: the diff of the leaf's branch, with
+ *   the excluded files left out. `pr`: the lines GitHub says its PR adds, excluded files
+ *   included, when the branch has no commit of its own here (gone from this clone, or
+ *   merged into its base).
  */
 
 /**
- * @param {import("./gitFacts.mjs").ChangedFile[]} changedFiles the leaf's diff
- * @param {number} movedLines
+ * @param {Pick<import("./leafFacts.mjs").LeafFacts, "git" | "pr" | "declaredMovedLines">} leafFacts
  * @param {string[]} excludedGlobs
  * @param {{ lineTarget: number, lineLimit: number }} planSettings
- * @returns {LeafSize}
+ * @returns {LeafSize | null} null when neither a branch nor a PR gives it
  */
 export function measureLeaf(
-  changedFiles,
-  movedLines,
+  { git, pr, declaredMovedLines },
   excludedGlobs,
   planSettings,
 ) {
-  const { count } = countLeafLines(changedFiles, excludedGlobs)
+  const isPrCounted = pr !== null && !git?.commits.length
+  if (!git && !isPrCounted) return null
+  const lines = isPrCounted
+    ? pr.addedLines
+    : countLeafLines(
+        /** @type {import("./gitFacts.mjs").LeafGitFacts} */ (git).changedFiles,
+        excludedGlobs,
+      ).count
   return {
-    lines: count,
-    movedLines,
-    zone: findSizeZone(count - movedLines, planSettings),
+    lines,
+    movedLines: declaredMovedLines,
+    zone: findSizeZone(lines - declaredMovedLines, planSettings),
+    countedOn: isPrCounted ? "pr" : "branch",
   }
 }

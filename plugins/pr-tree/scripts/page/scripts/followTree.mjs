@@ -98,6 +98,8 @@ function drawLeafRowOfTree(view, leaf) {
     drawPullRequestCell(view, leaf.pr),
     createElement("td", {
       className: sizeZone === undefined ? undefined : `size ${sizeZone}`,
+      title:
+        leaf.lines.countedOn === "pr" ? translate("tree.linesOfPr") : undefined,
       text:
         leaf.lines.count === null
           ? translate("tree.estimate", { lines: leaf.lines.estimate })

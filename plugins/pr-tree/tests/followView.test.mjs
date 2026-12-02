@@ -259,6 +259,34 @@ test("the tree lists the leaves under their branch, each with its pull request, 
     notLaunched.get("queue-empty").textContent,
     "Nothing waits for you.",
   )
+
+  // A branch this clone lacks is measured by what its PR adds, and the cell says so.
+  const measuredOnGithub = await openPage({
+    projectLanguage: "en",
+    pageData: buildPageData({
+      plan: plan,
+      state: computeStateOfPlan({
+        plan: plan,
+        factsOfLeaves: {
+          4.1: buildFactsOfReportedLeaf(
+            "2",
+            { additions: 9 },
+            {
+              git: null,
+            },
+          ),
+        },
+      }),
+    }),
+  })
+  const sizeCell = measuredOnGithub.findAll("#follow-tree tbody tr > td")[2]
+  assert.deepEqual(
+    [sizeCell.textContent, sizeCell.getAttribute("title")],
+    [
+      "9",
+      "Lines the PR adds according to GitHub, excluded files included: the branch has no commit of its own in this clone",
+    ],
+  )
 })
 
 test("a row is picked by a click and let go by a second one or by Escape; the arrows move from row to row", async () => {

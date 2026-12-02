@@ -48,7 +48,13 @@ test("a leaf whose agent did every step shows each proof, and waits for what Git
     ticket: "NC-1435",
     kind: "logic",
     lane: "seed:clean",
-    lines: { count: 176, estimate: 180, target: 300, limit: 400 },
+    lines: {
+      count: 176,
+      countedOn: "branch",
+      estimate: 180,
+      target: 300,
+      limit: 400,
+    },
     launch: {
       live: false,
       slot: 0,
@@ -89,6 +95,7 @@ test("a leaf whose agent did every step shows each proof, and waits for what Git
           lines: 176,
           movedLines: 0,
           zone: "within-target",
+          countedOn: "branch",
           target: 300,
           limit: 400,
           excluded: ["**/*.css"],
@@ -219,6 +226,7 @@ test("a leaf that was never launched waits on every step, and has no size yet", 
   )
   assert.deepEqual(leafState.lines, {
     count: null,
+    countedOn: null,
     estimate: 180,
     target: 300,
     limit: 400,

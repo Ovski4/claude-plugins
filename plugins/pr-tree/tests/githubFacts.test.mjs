@@ -45,6 +45,7 @@ test("a draft an agent opened gives its number, its base, its self-reviews and i
     headCommit: "10e7f9c91a7209a0f723fccf607189070c7a786a",
     state: "open",
     isDraft: true,
+    addedLines: 214,
     mergedAt: null,
     wasOpenedAsDraft: true,
     lastMarkedReadyAt: null,

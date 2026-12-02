@@ -60,7 +60,7 @@ import {
  * @property {string} ticket
  * @property {import("./stepCatalog.mjs").LeafKind} kind
  * @property {string} lane
- * @property {{ count: number | null, estimate: number, target: number, limit: number }} lines
+ * @property {{ count: number | null, countedOn: "branch" | "pr" | null, estimate: number, target: number, limit: number }} lines
  *   `count`: the leaf's size as measured, null before it has a branch
  * @property {StepState[]} steps the whole catalog, in order
  * @property {{ live: boolean, slot: number | null, since: string | null, branch: string | null, base: string | null, worktree: string | null }} launch
@@ -152,14 +152,7 @@ export function computeLeafChecklist(
   // are not told apart yet: they come with the command `launch`.
   const isLaunchLive = lastLaunch !== undefined && leafFacts.report === null
   const excludedGlobs = settings.lineCap.excluded
-  const size = leafFacts.git
-    ? measureLeaf(
-        leafFacts.git.changedFiles,
-        leafFacts.declaredMovedLines,
-        excludedGlobs,
-        planSettings,
-      )
-    : null
+  const size = measureLeaf(leafFacts, excludedGlobs, planSettings)
   const applicableSteps = listStepsOfLeaf(leaf, settings.steps)
   const context = {
     leaf,
@@ -225,6 +218,7 @@ export function computeLeafChecklist(
     lane: leaf.lane,
     lines: {
       count: size?.lines ?? null,
+      countedOn: size?.countedOn ?? null,
       estimate: leaf.estimateLines,
       target: planSettings.lineTarget,
       limit: planSettings.lineLimit,

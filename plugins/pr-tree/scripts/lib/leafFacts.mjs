@@ -69,8 +69,14 @@ export function readLeafFacts(
   const lastLaunch = folderFacts.launches.at(-1)
   return {
     ...folderFacts,
+    // A branch pushed from another clone, or deleted here, is read from the remote.
     git: lastLaunch
-      ? readLeafGitFacts(repoFolder, lastLaunch.branch, lastLaunch.base)
+      ? (readLeafGitFacts(repoFolder, lastLaunch.branch, lastLaunch.base) ??
+        readLeafGitFacts(
+          repoFolder,
+          `origin/${lastLaunch.branch}`,
+          lastLaunch.base,
+        ))
       : null,
     pr: (lastLaunch && prOfBranch[lastLaunch.branch]) ?? null,
   }
