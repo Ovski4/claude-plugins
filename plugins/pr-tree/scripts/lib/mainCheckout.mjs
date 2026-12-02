@@ -133,6 +133,29 @@ export function openStoryPlan(currentFolder, story) {
 }
 
 /**
+ * @param {string} currentFolder
+ * @param {string} leafId
+ * @returns {string} the one story of the clone whose plan has a leaf of that id
+ * @throws {CommandFailure} when no plan, or several, have such a leaf
+ */
+function findOnlyStoryWithLeaf(currentFolder, leafId) {
+  const mainCheckout = findMainCheckout(currentFolder)
+  const storiesWithLeaf = listStoriesWithPlan(mainCheckout).filter((story) =>
+    readPlanIfUsable(locatePlanFolder(mainCheckout, story))?.leaves.some(
+      (leaf) => leaf.id === leafId,
+    ),
+  )
+  if (storiesWithLeaf.length !== 1)
+    throw new CommandFailure(
+      storiesWithLeaf.length
+        ? `Several plans have a leaf "${leafId}": name the story with --story (${storiesWithLeaf.join(", ")}).`
+        : `No plan of this clone has a leaf "${leafId}".`,
+      EXIT_CODE_NOT_USABLE,
+    )
+  return storiesWithLeaf[0]
+}
+
+/**
  * What a command that takes a leaf starts with: the story the leaf is of, its plan, and
  * the leaf itself.
  * @param {string} currentFolder
@@ -142,20 +165,7 @@ export function openStoryPlan(currentFolder, story) {
  * @throws {CommandFailure} when no plan, or several, have such a leaf
  */
 export function openLeafOfPlan(currentFolder, leafId, storyGiven) {
-  const mainCheckout = findMainCheckout(currentFolder)
-  const storiesWithLeaf = listStoriesWithPlan(mainCheckout).filter((story) =>
-    readPlanIfUsable(locatePlanFolder(mainCheckout, story))?.leaves.some(
-      (leaf) => leaf.id === leafId,
-    ),
-  )
-  if (storyGiven === undefined && storiesWithLeaf.length !== 1)
-    throw new CommandFailure(
-      storiesWithLeaf.length
-        ? `Several plans have a leaf "${leafId}": name the story with --story (${storiesWithLeaf.join(", ")}).`
-        : `No plan of this clone has a leaf "${leafId}".`,
-      EXIT_CODE_NOT_USABLE,
-    )
-  const story = storyGiven ?? storiesWithLeaf[0]
+  const story = storyGiven ?? findOnlyStoryWithLeaf(currentFolder, leafId)
   const storyPlan = openStoryPlan(currentFolder, story)
   const leaf = storyPlan.plan.leaves.find((each) => each.id === leafId)
   if (!leaf)

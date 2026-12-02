@@ -3,11 +3,13 @@
 // agent's report, and the rules of check.json on leaves built by hand.
 import assert from "node:assert/strict"
 import fs from "node:fs"
+import os from "node:os"
 import path from "node:path"
 import { test } from "node:test"
 import {
   checkCheckText,
   describeWhatToCheck,
+  readAcceptedCheck,
 } from "../scripts/lib/orchestratorCheck.mjs"
 import {
   buildPrFacts,
@@ -54,7 +56,7 @@ test("check prints what the orchestrator has to read, then accepts a check.json 
   const printed = check("4.2")
   assert.match(
     printed,
-    /^0 What to check of the leaf 4\.2 « Compact day timeline », beside its report:\nPull request #2105, at 10e7f9c91a7209a0f723fccf607189070c7a786a: https:\/\/github\.com\/example-org\/navixis\/pull\/2105\nExisting files the leaf changed, each to read:\n {2}- services\/frontend\/src\/dayTimeline\.tsx: git -C \S+ diff [0-9a-f]{40}\.\.[0-9a-f]{40} -- services\/frontend\/src\/dayTimeline\.tsx\n/,
+    /^0 What to check of the leaf 4\.2 « Compact day timeline », beside its report:\nPull request #2105, at 10e7f9c91a7209a0f723fccf607189070c7a786a: https:\/\/github\.com\/example-org\/navixis\/pull\/2105\nExisting files the leaf changed, each to read:\n {2}- services\/frontend\/src\/dayTimeline\.tsx: git -C '\S+' diff -M [0-9a-f]{40}\.\.[0-9a-f]{40} -- 'services\/frontend\/src\/dayTimeline\.tsx'\n/,
   )
   assert.match(
     printed,
@@ -205,7 +207,6 @@ test("what to check lists each soft spot of a report, and a check of the wrong s
   /** @param {unknown} check */
   const listProblems = (check) =>
     checkCheckText(JSON.stringify(check), { ...leafToCheck, hasDesign: false })
-      .problems
   const riskyDiffsRead = NC_1435_GIT_FACTS.changedFiles
     .filter((changedFile) => changedFile.change !== "added")
     .map((changedFile) => changedFile.path)
@@ -226,5 +227,53 @@ test("what to check lists each soft spot of a report, and a check of the wrong s
       ['"drawingDepartures" must hold at least 1 item(s), it holds 0'],
       ['"drawingDepartures" must be "none": the leaf implements no design'],
     ],
+  )
+})
+
+test("the command to read a diff quotes its paths for the shell, and gives a renamed file's earlier path", () => {
+  const lines = describeWhatToCheck(
+    {
+      git: {
+        ...NC_1435_GIT_FACTS,
+        changedFiles: [
+          { path: "docs/it's new.md", change: "modified", addedLines: 2 },
+          {
+            path: "src/hours.ts",
+            previousPath: "src/time.ts",
+            change: "renamed",
+            addedLines: 0,
+          },
+        ],
+      },
+      pr: buildPrFacts(),
+      report: buildReportOfNc1435(),
+      questions: [],
+    },
+    "/my repo",
+  )
+  const range = `${NC_1435_GIT_FACTS.mergeBase}..${NC_1435_GIT_FACTS.head}`
+  assert.deepEqual(lines.slice(1, 4), [
+    "Existing files the leaf changed, each to read:",
+    `  - docs/it's new.md: git -C '/my repo' diff -M ${range} -- 'docs/it'\\''s new.md'`,
+    `  - src/hours.ts: git -C '/my repo' diff -M ${range} -- 'src/time.ts' 'src/hours.ts'`,
+  ])
+})
+
+test("a check kept that is damaged counts as no check: the leaf is to check again, and the plan stays readable", (testContext) => {
+  const leafFolder = fs.mkdtempSync(path.join(os.tmpdir(), "pr-tree-check-"))
+  testContext.after(() => fs.rmSync(leafFolder, { recursive: true }))
+  const readAfterWriting = (/** @type {string} */ fileText) => {
+    fs.writeFileSync(path.join(leafFolder, "check.json"), fileText)
+    return readAcceptedCheck(leafFolder)?.check ?? null
+  }
+  const check = { head: PR_HEAD, riskyDiffsRead: [], drawingDepartures: "none" }
+  assert.deepEqual(
+    [
+      readAcceptedCheck(leafFolder),
+      readAfterWriting('{ "head": "10e7'),
+      readAfterWriting(`{ "head": "${PR_HEAD}" }`),
+      readAfterWriting(JSON.stringify(check)),
+    ],
+    [null, null, null, check],
   )
 })

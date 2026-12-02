@@ -67,7 +67,7 @@ export function fillPlaceholders(command, placeholderValues) {
  * Paths as one shell argument each, so that a space or a quote in a name cannot end it.
  * @param {string[]} paths
  */
-const quoteForShell = (paths) =>
+export const quoteForShell = (paths) =>
   paths.map((path) => `'${path.replaceAll("'", `'\\''`)}'`).join(" ")
 
 const TEST_FILE_NAME = /^(.+)\.(?:test|spec)\.[^.]+$/

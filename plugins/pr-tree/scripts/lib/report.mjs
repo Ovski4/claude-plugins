@@ -8,6 +8,7 @@
 import path from "node:path"
 import { keepProblems } from "./commandFailure.mjs"
 import { countFindingsByDecision, FINDINGS_STEPS } from "./findings.mjs"
+import { keepExistingFilesChanged } from "./gitFacts.mjs"
 import { keepAcceptedFile, readAcceptedFile } from "./jsonFiles.mjs"
 import {
   checkJsonText,
@@ -212,10 +213,9 @@ function listProblemsAgainstFacts(
         (touchedPath) =>
           `"filesTouched" names a file the diff does not change: ${touchedPath}`,
       ),
-    ...changedFiles
+    ...keepExistingFilesChanged(changedFiles)
       .filter(
         (changedFile) =>
-          changedFile.change !== "added" &&
           !ownedPaths.includes(changedFile.path) &&
           !sharedPathsReported.includes(changedFile.path),
       )

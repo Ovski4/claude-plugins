@@ -3,15 +3,17 @@
 // read by the orchestrator, which then says so in check.json. A model writes it, so the
 // step it proves is attested; what a script can cross-check is checked here: the check
 // is of the pull request as it is, and names every diff it had to read.
+import fs from "node:fs"
 import path from "node:path"
 import { keepProblems } from "./commandFailure.mjs"
-import { keepAcceptedFile, readAcceptedFile } from "./jsonFiles.mjs"
+import { quoteForShell } from "./commandPlaceholders.mjs"
+import { keepExistingFilesChanged } from "./gitFacts.mjs"
+import { keepAcceptedFile } from "./jsonFiles.mjs"
 import {
   checkJsonText,
   filledText,
   listOf,
   objectOf,
-  oneOf,
   optional,
 } from "./shape.mjs"
 
@@ -43,14 +45,12 @@ const CHECK_SHAPE = objectOf({
 })
 
 /**
- * @param {import("./gitFacts.mjs").ChangedFile[]} changedFiles the leaf's diff
- * @returns {string[]} the paths of the files that existed before the leaf and that it
- *   changed, moved or deleted
+ * @param {Check} check
+ * @returns {{ what: string, questionId: string }[]} its departures from the design,
+ *   none included
  */
-export const listRiskyDiffs = (changedFiles) =>
-  changedFiles
-    .filter((changedFile) => changedFile.change !== "added")
-    .map((changedFile) => changedFile.path)
+export const listDepartures = (check) =>
+  check.drawingDepartures === "none" ? [] : check.drawingDepartures
 
 /**
  * @typedef {object} LeafToCheck what a check is of
@@ -84,9 +84,11 @@ export function describeWhatToCheck(
     `Pull request #${pr.number}, at ${pr.headCommit}: ${pr.url}`,
     ...list(
       "Existing files the leaf changed, each to read:",
-      listRiskyDiffs(git.changedFiles).map(
-        (changedPath) =>
-          `${changedPath}: git -C ${repoFolder} diff ${git.mergeBase}..${git.head} -- ${changedPath}`,
+      // A renamed file is read with its earlier path, for Git to show what changed in
+      // it and not a whole new file.
+      keepExistingFilesChanged(git.changedFiles).map(
+        ({ path: changedPath, previousPath }) =>
+          `${changedPath}: git -C ${quoteForShell([repoFolder])} diff -M ${git.mergeBase}..${git.head} -- ${quoteForShell([...(previousPath === undefined ? [] : [previousPath]), changedPath])}`,
       ),
     ),
     ...list(
@@ -127,48 +129,45 @@ export function describeWhatToCheck(
  * @param {string} fileText what the orchestrator wrote
  * @param {LeafToCheck & { hasDesign: boolean }} leafToCheck `hasDesign`: the leaf
  *   implements a design, so it may depart from it
- * @returns {{ problems: string[], check: Check | null }} every problem of the file;
- *   `check` is what it holds when it is JSON
+ * @returns {string[]} every problem of the file
  */
 export function checkCheckText(fileText, { git, pr, questions, hasDesign }) {
   const { problems: shapeProblems, content } = checkJsonText(
     fileText,
     CHECK_SHAPE,
   )
-  if (shapeProblems.length) return { problems: shapeProblems, check: null }
+  if (shapeProblems.length) return shapeProblems
   const check = /** @type {Check} */ (content)
-  const riskyDiffs = listRiskyDiffs(git.changedFiles)
-  const departures =
-    check.drawingDepartures === "none" ? [] : check.drawingDepartures
+  const riskyDiffs = keepExistingFilesChanged(git.changedFiles).map(
+    (changedFile) => changedFile.path,
+  )
+  const departures = listDepartures(check)
   const questionIds = questions.map((question) => question.id)
-  return {
-    check,
-    problems: keepProblems([
-      check.head !== pr.headCommit &&
-        `"head" is ${check.head}, and the pull request is at ${pr.headCommit}: check it as it is`,
-      ...riskyDiffs
-        .filter((changedPath) => !check.riskyDiffsRead.includes(changedPath))
-        .map(
-          (changedPath) =>
-            `"riskyDiffsRead" lacks ${changedPath}, an existing file the leaf changed`,
-        ),
-      ...check.riskyDiffsRead
-        .filter((readPath) => !riskyDiffs.includes(readPath))
-        .map(
-          (readPath) =>
-            `"riskyDiffsRead" names ${readPath}, which is not an existing file the leaf changed`,
-        ),
-      departures.length > 0 &&
-        !hasDesign &&
-        '"drawingDepartures" must be "none": the leaf implements no design',
-      ...departures
-        .filter(({ questionId }) => !questionIds.includes(questionId))
-        .map(
-          ({ what, questionId }) =>
-            `the departure "${what}" names the question ${questionId}, which the leaf did not ask: a choice the design does not draw is the developer's`,
-        ),
-    ]),
-  }
+  return keepProblems([
+    check.head !== pr.headCommit &&
+      `"head" is ${check.head}, and the pull request is at ${pr.headCommit}: check it as it is`,
+    ...riskyDiffs
+      .filter((changedPath) => !check.riskyDiffsRead.includes(changedPath))
+      .map(
+        (changedPath) =>
+          `"riskyDiffsRead" lacks ${changedPath}, an existing file the leaf changed`,
+      ),
+    ...check.riskyDiffsRead
+      .filter((readPath) => !riskyDiffs.includes(readPath))
+      .map(
+        (readPath) =>
+          `"riskyDiffsRead" names ${readPath}, which is not an existing file the leaf changed`,
+      ),
+    departures.length > 0 &&
+      !hasDesign &&
+      '"drawingDepartures" must be "none": the leaf implements no design',
+    ...departures
+      .filter(({ questionId }) => !questionIds.includes(questionId))
+      .map(
+        ({ what, questionId }) =>
+          `the departure "${what}" names the question ${questionId}, which the leaf did not ask: a choice the design does not draw is the developer's`,
+      ),
+  ])
 }
 
 /**
@@ -182,11 +181,20 @@ export const acceptCheck = (leafFolder, fileText) =>
 /**
  * @param {string} leafFolder
  * @returns {{ check: Check, acceptedAt: string } | null} null when no check was
- *   accepted for the leaf; `acceptedAt` is ISO 8601 in UTC
+ *   accepted for the leaf, and when the file kept is damaged: the leaf is then to check
+ *   again, and the state of the plan's other leaves stays readable. `acceptedAt` is ISO
+ *   8601 in UTC
  */
 export function readAcceptedCheck(leafFolder) {
-  const accepted = readAcceptedFile(path.join(leafFolder, CHECK_FILE))
-  return (
-    accepted && { check: accepted.content, acceptedAt: accepted.acceptedAt }
+  const checkFile = path.join(leafFolder, CHECK_FILE)
+  if (!fs.existsSync(checkFile)) return null
+  const { problems, content } = checkJsonText(
+    fs.readFileSync(checkFile, "utf8"),
+    CHECK_SHAPE,
   )
+  if (problems.length) return null
+  return {
+    check: /** @type {Check} */ (content),
+    acceptedAt: fs.statSync(checkFile).mtime.toISOString(),
+  }
 }

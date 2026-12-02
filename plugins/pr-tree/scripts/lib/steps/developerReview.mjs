@@ -84,8 +84,11 @@ export function evaluateDeveloperReview(
   const hasAgentFinished = stepIds.includes("report")
     ? stateOfEarlierSteps.report === "done"
     : !isLaunchLive
+  // In a repo that turned the report off, `pr-tree check` has no report to start from
+  // and the orchestrator's check is not waited for.
   const isCheckedByOrchestrator =
     !stepIds.includes("orchestrator-check") ||
+    !stepIds.includes("report") ||
     stateOfEarlierSteps["orchestrator-check"] === "done"
   // A question that waits comes first: its answer may change what is to review.
   const isDevelopersMove =

@@ -39,6 +39,7 @@ export function tryGit(folder, ...gitArguments) {
  * @typedef {object} ChangedFile a file that differs between a leaf's base and its branch
  * @property {string} path from the repo's root; the new path of a renamed file
  * @property {"added" | "modified" | "deleted" | "renamed"} change
+ * @property {string} [previousPath] the path a renamed file had before the leaf
  * @property {number | null} addedLines the lines added or modified in it (Git shows a
  *   modified line as one added line); null for a binary file
  */
@@ -57,6 +58,14 @@ export function tryGit(folder, ...gitArguments) {
  * @property {LeafCommit[]} commits the leaf's own commits, oldest first
  * @property {ChangedFile[]} changedFiles the leaf's diff: merge base against head
  */
+
+/**
+ * @param {ChangedFile[]} changedFiles the leaf's diff
+ * @returns {ChangedFile[]} the files that existed before the leaf and that it changed,
+ *   moved or deleted
+ */
+export const keepExistingFilesChanged = (changedFiles) =>
+  changedFiles.filter((changedFile) => changedFile.change !== "added")
 
 // What separates the fields of one commit, and its trailers from one another, in what
 // `git log` prints: two characters no commit message holds.
@@ -93,12 +102,11 @@ function readChangedFiles(repoFolder, range) {
     const [addedLines] = /** @type {string} */ (numstatFields.shift()).split(
       "\t",
     )
-    if (statusLetter === "R") {
-      statusFields.shift()
-      numstatFields.splice(0, 2)
-    }
+    const previousPath = statusLetter === "R" ? statusFields.shift() : undefined
+    if (statusLetter === "R") numstatFields.splice(0, 2)
     changedFiles.push({
       path: /** @type {string} */ (statusFields.shift()),
+      ...(previousPath !== undefined && { previousPath }),
       change: CHANGE_OF_STATUS_LETTER[statusLetter] ?? "modified",
       addedLines: addedLines === "-" ? null : Number(addedLines),
     })

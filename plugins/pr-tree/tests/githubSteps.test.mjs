@@ -512,11 +512,14 @@ test("in a repo without the report step, the review is the developer's move once
   assert.deepEqual(
     [
       { pr: buildPrFacts(DRAFT), report: null },
+      // Without a report, the orchestrator has no check to make: none is waited for.
+      { pr: buildPrFacts(DRAFT), report: null, check: null },
       { pr: buildPrFacts({ ...DRAFT, reviewAuthors: [] }), report: null },
     ].map((facts) =>
       describeStepOfNc1435("developer-review", facts, { settings }),
     ),
     [
+      "[@] 13. Reviewed by you (developer-review): yours, observed by github; the PR is a draft; the agent reported: review it on GitHub and mark it ready",
       "[@] 13. Reviewed by you (developer-review): yours, observed by github; the PR is a draft; the agent reported: review it on GitHub and mark it ready",
       "[ ] 13. Reviewed by you (developer-review): waiting, observed by github; the PR is a draft",
     ],

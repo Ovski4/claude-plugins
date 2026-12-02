@@ -1,6 +1,7 @@
 // @ts-check
 // Step "orchestrator-check": attested by the check the orchestrator registered with
 // `pr-tree check`, which compared it with the leaf's diff and its pull request.
+import { listDepartures } from "../orchestratorCheck.mjs"
 import { UNDECIDED } from "./stepOutcome.mjs"
 
 /**
@@ -18,15 +19,14 @@ import { UNDECIDED } from "./stepOutcome.mjs"
  */
 export function evaluateOrchestratorCheck({ check, pr }) {
   if (!check) return UNDECIDED
-  const { head, riskyDiffsRead, drawingDepartures, note } = check.check
+  const { head, riskyDiffsRead, note } = check.check
   return {
     state: pr?.headCommit === head ? "done" : null,
     at: check.acceptedAt,
     facts: {
       head,
       riskyDiffsRead: riskyDiffsRead.length,
-      drawingDepartures:
-        drawingDepartures === "none" ? 0 : drawingDepartures.length,
+      drawingDepartures: listDepartures(check.check).length,
       ...(note !== undefined && { note }),
     },
   }

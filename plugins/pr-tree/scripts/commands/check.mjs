@@ -4,7 +4,6 @@
 // checks the check.json the orchestrator wrote and keeps it as the proof of the step.
 import path from "node:path"
 import {
-  CommandFailure,
   EXIT_CODE_NOT_USABLE,
   EXIT_CODE_RULE_BROKEN,
   failOnProblems,
@@ -12,7 +11,7 @@ import {
 } from "../lib/commandFailure.mjs"
 import { refreshPullRequestOrFail } from "../lib/githubCache.mjs"
 import { readFileToRegister } from "../lib/jsonFiles.mjs"
-import { readLaunches } from "../lib/launches.mjs"
+import { findBranchOfLaunchedLeaf, readLaunches } from "../lib/launches.mjs"
 import { readLeafFacts } from "../lib/leafFacts.mjs"
 import { openLeafOfPlan } from "../lib/mainCheckout.mjs"
 import {
@@ -35,7 +34,7 @@ export const checkCommand = {
       options.story,
     )
     const launches = readLaunches(planFolder)
-    const branch = launches.findLast((launch) => launch.leaf === leafId)?.branch
+    const branch = findBranchOfLaunchedLeaf(launches, leafId)
     // GitHub is asked now: the check is of the pull request as it is.
     const prOfBranch =
       branch === undefined
@@ -83,13 +82,12 @@ export const checkCommand = {
     const fileText = readFileToRegister(
       path.resolve(currentFolder, options.file),
     )
-    const { problems } = checkCheckText(fileText, {
-      ...leafToCheck,
-      hasDesign: leaf.kind === "ui",
-    })
     failOnProblems(
       `${options.file} is refused`,
-      problems,
+      checkCheckText(fileText, {
+        ...leafToCheck,
+        hasDesign: leaf.kind === "ui",
+      }),
       EXIT_CODE_RULE_BROKEN,
     )
     acceptCheck(locateLeafFolder(planFolder, leafId), fileText)
