@@ -103,6 +103,9 @@ pr-tree plan approve NC-1499 --authorization "<the developer's own words>"
   developer reads each leaf and its brief there, ticks what they read, answers the
   plan's questions and writes their corrections. The page writes no file: it builds the
   text they paste in the conversation, for their corrections and for their approval.
+  The bar counts the leaves read over those that can be ticked ("8 / 8 checked · 2
+  waiting"). A leaf whose brief file was edited by hand since pr-tree wrote it says so:
+  it cannot be ticked, and the approval is not offered, until `plan render` runs again.
 - **An approval stands for the plan as it was**: `plan.json` carries a hash of itself,
   and any change afterwards makes the plan a draft again, to render and approve again.
 
@@ -123,6 +126,11 @@ pr-tree snapshot NC-1499     the same page as one file, not live
   address of the first. A server started again has a new token: a page left open says so when the server came back on the same port, and says it is disconnected otherwise.
 - **The page follows by itself.** While a page is open on a story, the server reads its
   state again every 10 seconds and sends it when it changed. GitHub is asked at most once per `github.pollSeconds` (60 by default): one request for the pull requests of all the branches, and one more per open pull request marked ready (or labelled), for the last push of its branch.
+- **The Follow tree has three display choices**, kept by the browser per plan: "only
+  what waits for me" fades the rows with nothing for the developer, "without merged
+  leaves" removes them, "drift only" fades the rows without a drift.
+- **A clone with several plans** gets their list at the server's address; a story's
+  page links back to it. With one plan, the address opens it. `?story=NC-1499` names one.
 - **When GitHub cannot be read**, what was read before stays shown, with when it was
   read and when the next try comes: each failed try doubles the wait, up to 5 minutes.
 - **A leaf's status** is one of: planned, blocked (it needs leaves that are not merged),
@@ -238,6 +246,7 @@ Under `.pr-tree/local/plans/<story>/` of the main checkout:
 | `plan.json`                          | `plan init`, then the orchestrator; `plan approve` stamps it | the plan (type `Plan` of `scripts/lib/plan.mjs`)                                                    |
 | `render.json`                        | `plan render`                                                | the broken rules and warnings of the last render, the plan's hash, the leaves the developer decided |
 | `briefs/<leaf>.md`                   | `plan init`, `plan render`, `plan approve`                   | the brief an agent receives for the leaf                                                            |
+| `brief-hashes.json`                  | `plan init`, `plan render`, `plan approve`                   | the hash of each brief as written: what tells a brief edited by hand since                          |
 | `snapshot.html`                      | `snapshot`                                                   | the page of the plan, in one file                                                                   |
 | `plan.md`                            | `plan approve`                                               | the approved plan as a text to read                                                                 |
 | `plan-approved.json`                 | `plan approve`                                               | the plan as it was approved: what a launched leaf promised                                          |
@@ -378,9 +387,7 @@ npm run e2e           # the page in Firefox; not part of the coverage figure
 - **The plan is not reviewed by a fresh agent** before the developer reads it (`plan
 review`, rule V1).
 - **The page only reads**: launching, relaunching and answering from the page come with
-  the orchestrator's loop. Its display choices ("only what waits for me"…) and its
-  notifications are not built, and a clone with several plans shows the first unless
-  the address names one (`?story=NC-1499`).
+  the orchestrator's loop. Its notifications are not built.
 - **GitHub is read for the pull requests of the plan's branches only**: a PR opened
   outside the plan is not seen. Reviews and threads are read up to 50 per PR, checks up
   to 100. A report's `lockfileChanges` are not compared with the diff.
