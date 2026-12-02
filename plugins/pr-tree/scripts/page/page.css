@@ -375,6 +375,33 @@
   font-family: ui-monospace, monospace;
   font-size: 12px;
 }
+/* The display choices of the Follow tree: they fade or remove rows, never change a fact. */
+.follow-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+}
+/* Read by a screen reader, not drawn. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.follow-filters label {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+}
+.follow-tree tr.faded td {
+  opacity: 0.4;
+}
 /* A row of the Follow tree opens its panel: the name reads as a link, with an arrow
    towards the panel, and the whole row lights up under the pointer. */
 .node-pick {

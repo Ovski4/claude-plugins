@@ -581,3 +581,54 @@ test("a pull request whose address is not a web address is named without a link"
     "noopener noreferrer",
   )
 })
+
+test("the display choices fade what does not wait for the developer or has no drift, remove the merged leaves, and are kept by the browser", async () => {
+  const state = buildFollowedState()
+  // The leaf 2 is merged, and the leaf 3 has no drift.
+  const [group] = state.groups
+  group.leaves[0].status = "merged"
+  state.drift = state.drift.filter((driftItem) => driftItem.leaf !== "3")
+  const pageData = buildFollowPageData({ state })
+  const page = await openPage({ pageData })
+  /** @returns {(string | null)[]} the rows of the tree, faded ones in brackets */
+  const readRows = () =>
+    page.findAll("#follow-tree tbody tr:not(.target-branch)").map((row) => {
+      const name =
+        row.getAttribute("data-followed-leaf") ??
+        row.getAttribute("data-integration")
+      return row.classList.contains("faded") ? `(${name})` : name
+    })
+  /** @param {string} filter */
+  const clickFilter = (filter) =>
+    page.find(`#follow-filters label[data-filter="${filter}"] input`).click()
+  assert.deepEqual(readTexts(page.findAll("#follow-filters label")), [
+    "Seulement ce qui m'attend",
+    "Sans les feuilles mergées",
+    "Seulement les dérives",
+  ])
+  assert.deepEqual(readRows(), ["2", "3", "4", "feature/NC-1499"])
+
+  clickFilter("waiting")
+  assert.deepEqual(readRows(), ["2", "3", "(4)", "(feature/NC-1499)"])
+  clickFilter("waiting")
+  clickFilter("drift")
+  assert.deepEqual(readRows(), ["2", "(3)", "4", "(feature/NC-1499)"])
+  clickFilter("unmerged")
+  assert.deepEqual(readRows(), ["(3)", "4", "(feature/NC-1499)"])
+
+  // The choices are found again at the next visit, and one the page does not know is left out.
+  const keptFilters = page.window.localStorage.getItem(
+    "pr-tree.followFilters.NC-1499",
+  )
+  assert.equal(keptFilters, '["unmerged","drift"]')
+  const later = await openPage({
+    pageData,
+    kept: { "pr-tree.followFilters.NC-1499": '["unmerged","colours"]' },
+  })
+  assert.deepEqual(
+    later
+      .findAll("#follow-filters input")
+      .map((box) => /** @type {HTMLInputElement} */ (box).checked),
+    [false, true, false],
+  )
+})

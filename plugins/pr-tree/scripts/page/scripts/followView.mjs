@@ -7,7 +7,13 @@ import { drawLegend } from "./followMarks.mjs"
 import { drawNodePanel } from "./followNodePanel.mjs"
 import { formatTimeForReader } from "./followProof.mjs"
 import { drawQueue } from "./followQueue.mjs"
-import { drawFollowTree, wireTreeArrows } from "./followTree.mjs"
+import { keep, readKeptList } from "./browserMemory.mjs"
+import {
+  drawFollowTree,
+  drawTreeFilters,
+  TREE_FILTERS,
+  wireTreeArrows,
+} from "./followTree.mjs"
 import { getElement } from "./dom.mjs"
 
 /** @typedef {import("../../lib/computeState.mjs").State} State */
@@ -32,6 +38,9 @@ import { getElement } from "./dom.mjs"
  *   `snapshot`: a page written as a file, which is not live. `connecting`: nothing
  *   received yet. `live`: the server was heard from. `disconnected`: the stream was
  *   cut. `refused`: the server was started again, with another token
+ * @property {import("./followTree.mjs").TreeFilter[]} filters the display choices that
+ *   are on, kept by the browser for this plan
+ * @property {(filter: import("./followTree.mjs").TreeFilter, isOn: boolean) => void} setFilter
  * @property {FollowNode | null} pickedNode the node the panel shows
  * @property {(node: FollowNode | null) => void} pickNode picks a row of the tree, or
  *   lets go of it when it is the one picked; null lets go of whatever is picked
@@ -83,6 +92,7 @@ export function showFollowView(pageData, language, translate) {
   const { follow } = pageData
   // The page's title without the count of what waits for the developer.
   const pageTitle = document.title
+  const filtersKey = `pr-tree.followFilters.${pageData.story.key}`
   const followView = getElement("follow-view")
   /** @returns {Element[]} what the keyboard can reach in the view */
   const listControlsOfView = () => [...followView.querySelectorAll("button, a")]
@@ -144,6 +154,16 @@ export function showFollowView(pageData, language, translate) {
     state: follow.state,
     problem: null,
     connection: follow.token === null ? "snapshot" : "connecting",
+    filters: readKeptList(filtersKey).filter((kept) =>
+      TREE_FILTERS.includes(kept),
+    ),
+    setFilter(filter, isOn) {
+      view.filters = TREE_FILTERS.filter((each) =>
+        each === filter ? isOn : view.filters.includes(each),
+      )
+      keep(filtersKey, JSON.stringify(view.filters))
+      draw()
+    },
     pickedNode: null,
     pickNode(node) {
       view.pickedNode = isSameNode(view.pickedNode, node) ? null : node
@@ -175,6 +195,7 @@ export function showFollowView(pageData, language, translate) {
   }
 
   drawLegend(translate)
+  drawTreeFilters(view)
   wireTreeArrows()
   draw()
   return view
