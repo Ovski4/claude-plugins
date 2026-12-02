@@ -8,6 +8,11 @@ import { branchCommand } from "./commands/branch.mjs"
 import { captureBeforeCommand } from "./commands/captureBefore.mjs"
 import { findingsCommand } from "./commands/findings.mjs"
 import { gateCommand } from "./commands/gate.mjs"
+import {
+  inboxAddCommand,
+  inboxDoneCommand,
+  inboxListCommand,
+} from "./commands/inbox.mjs"
 import { initCommand } from "./commands/init.mjs"
 import { launchCommand } from "./commands/launch.mjs"
 import { linesCommand } from "./commands/lines.mjs"
@@ -62,6 +67,9 @@ const COMMANDS = {
   serve: serveCommand,
   branch: branchCommand,
   launch: launchCommand,
+  "inbox add": inboxAddCommand,
+  "inbox list": inboxListCommand,
+  "inbox done": inboxDoneCommand,
   run: runCommand,
   "capture before": captureBeforeCommand,
   lines: linesCommand,
