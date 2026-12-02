@@ -4,11 +4,24 @@ import assert from "node:assert/strict"
 import fs from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
+import { hashPlan } from "../scripts/lib/approval.mjs"
+import { listItemProblemsAgainstPlan } from "../scripts/lib/inboxRules.mjs"
+import { buildPlan } from "./support/planFixtures.mjs"
 import { createRepoWithFilledPlan } from "./support/repoWithPlan.mjs"
+
+/** A render that found nothing, of a plan whose hash each test gives. */
+const RENDER = {
+  at: "2026-11-26T10:00:00.000Z",
+  planHash: "",
+  problems: [],
+  warnings: [],
+  leavesDecidedByDeveloper: [],
+}
 import { ISO_TIME } from "./support/temporaryRepo.mjs"
 
 test("an item given in the chat is kept as a file, listed until it is consumed, and consumed once", (testContext) => {
-  const { repo, planFolder } = createRepoWithFilledPlan(testContext)
+  const { repo, planFolder, runPlan } = createRepoWithFilledPlan(testContext)
+  runPlan("render", "NC-1499")
   /** @param {string[]} words what follows "pr-tree inbox" */
   const runInbox = (...words) => repo.runPrTree("", "inbox", ...words)
   assert.equal(
@@ -20,20 +33,26 @@ test("an item given in the chat is kept as a file, listed until it is consumed, 
     "The inbox of NC-1499 holds nothing.\n",
   )
 
+  /** @param {string[][]} items the words of each, after the story */
+  const addEach = (...items) =>
+    items.map((words) => runInbox("add", "NC-1499", ...words))
   const added = [
-    ["--type", "plan-correction", "--leaf", "4.2", "--words", "Split it."],
-    ["--type", "plan-setting", "--setting", "agentsPerWave", "--value", "3"],
-    ["--type", "plan-setting", "--setting", "tool", "--value", "codex"],
-    ["--type", "plan-answer", "--question", "p1", "--option", "1"],
-    ["--type", "wave-picked", "--leaves", "4.1,4.2"],
-    ["--type", "plan-approved", "--authorization", "Go ahead."],
-  ].map((words) => runInbox("add", "NC-1499", ...words))
+    ...addEach(
+      ["--type", "plan-correction", "--leaf", "4.2", "--words", "Split it."],
+      ["--type", "plan-setting", "--setting", "agentsPerWave", "--value", "3"],
+      ["--type", "plan-setting", "--setting", "tool", "--value", "claude-code"],
+      ["--type", "plan-approved", "--authorization", "Go ahead."],
+    ),
+    // Once the plan is approved, its first leaf can be picked.
+    runPlan("approve", "NC-1499", "--authorization", "Go ahead."),
+    ...addEach(["--type", "wave-picked", "--leaves", "4.1"]),
+  ]
   assert.deepEqual(
     added.map(({ exitCode, errorOutput }) => [exitCode, errorOutput]),
     added.map(() => [0, ""]),
   )
   const files = fs.readdirSync(path.join(planFolder, "inbox")).sort()
-  assert.equal(files.length, 6)
+  assert.equal(files.length, 5)
   assert.match(files[0], /^\d{8}T\d{9}Z-plan-correction-[0-9a-f]{6}\.json$/)
   const [correction] = files.map((file) =>
     JSON.parse(fs.readFileSync(path.join(planFolder, "inbox", file), "utf8")),
@@ -60,13 +79,15 @@ test("an item given in the chat is kept as a file, listed until it is consumed, 
     [
       '(plan-correction, via the chat): leaf: "4.2", words: "Split it."',
       '(plan-setting, via the chat): setting: "agentsPerWave", value: 3',
-      '(plan-setting, via the chat): setting: "tool", value: "codex"',
-      '(plan-answer, via the chat): question: "p1", option: 1',
-      '(wave-picked, via the chat): leaves: ["4.1","4.2"]',
-      `(plan-approved, via the chat): authorization: "Go ahead.", planHash: "${JSON.parse(listed[5].match(/planHash: (".*")$/)?.[1] ?? '""')}"`,
+      '(plan-setting, via the chat): setting: "tool", value: "claude-code"',
+      listed[3].replace(/^\S+ /, ""),
+      '(wave-picked, via the chat): leaves: ["4.1"]',
     ],
   )
-  assert.match(listed[5], /planHash: "[0-9a-f]{64}"$/)
+  assert.match(
+    listed[3],
+    / \(plan-approved, via the chat\): authorization: "Go ahead\.", planHash: "[0-9a-f]{64}"$/,
+  )
 
   assert.equal(
     runInbox("done", "NC-1499", correction.id).output,
@@ -77,7 +98,13 @@ test("an item given in the chat is kept as a file, listed until it is consumed, 
     output: "",
     errorOutput: `The inbox of NC-1499 has no item "${correction.id}" to act on: see pr-tree inbox list NC-1499.\n`,
   })
-  assert.equal(runInbox("list", "NC-1499").output.trim().split("\n").length, 5)
+  assert.equal(runInbox("list", "NC-1499").output.trim().split("\n").length, 4)
+  // What the plan contradicts is refused, as what has the wrong shape.
+  assert.equal(
+    runInbox("add", "NC-1499", "--type", "wave-picked", "--leaves", "4.2,9.9")
+      .errorOutput,
+    'The item is refused:\n- the leaf 4.2 cannot be launched now: its status is "blocked"\n- the plan has no leaf "9.9"\n',
+  )
   assert.match(
     runInbox("list", "NC-1499", "--all").output,
     new RegExp(
@@ -100,6 +127,7 @@ test("an item of the wrong shape is refused with every reason, and nothing is ke
       refuse("--type", "plan-correction", "--leaf", "four", "--option", "x"),
       refuse("--type", "plan-setting", "--setting", "colour", "--value", " "),
       refuse("--type", "wave-picked", "--leaves", "4.1,"),
+      refuse("--type", "plan-answer", "--question", "p1", "--option", "1"),
     ],
     [
       typeRefused,
@@ -107,7 +135,156 @@ test("an item of the wrong shape is refused with every reason, and nothing is ke
       'The item is refused:\n- "option" is not a known field\n- "leaf" must be a leaf id made of numbers and dots, such as 4.2\n- "words" is missing\n',
       'The item is refused:\n- "setting" must be one of tool, lineTarget, lineLimit, agentsPerWave\n- "value" must be a whole number or a non-empty text\n',
       'The item is refused:\n- "leaves[1]" must be a leaf id made of numbers and dots, such as 4.2\n',
+      'The item is refused:\n- the plan has no question "p1"\n',
     ],
   )
   assert.equal(fs.existsSync(path.join(planFolder, "inbox")), false)
+})
+
+test("an item is checked against the plan as it is: its leaves, its questions, its render, its approval and its state", () => {
+  const question = {
+    id: "p1",
+    about: ["4.2"],
+    text: "Does the timeline keep its 24 columns on a phone?",
+    options: ["Yes", "No, 12"],
+  }
+  const draft = buildPlan({
+    approval: undefined,
+    questions: [question, { ...question, id: "p2", answer: 0 }],
+  })
+  const approved = buildPlan()
+  /** @param {[id: string, status: string, isLive: boolean, hasPullRequest: boolean][]} leaves */
+  const buildState = (leaves) =>
+    /** @type {import("../scripts/lib/computeState.mjs").State} */ (
+      /** @type {unknown} */ ({
+        groups: [
+          {
+            leaves: leaves.map(([id, status, isLive, hasPullRequest]) => ({
+              id,
+              status,
+              launch: { live: isLive },
+              pr: hasPullRequest ? {} : null,
+            })),
+          },
+        ],
+        slots: {
+          taken: leaves.filter(([, , isLive]) => isLive).length,
+          total: 2,
+        },
+      })
+    )
+  const state = buildState([
+    ["1", "launchable", false, false],
+    ["2", "launchable", false, false],
+    ["3", "running", true, true],
+    ["4", "to-review", false, true],
+    ["5", "merged", false, true],
+  ])
+  /**
+   * @param {Record<string, unknown>} given
+   * @param {Partial<import("../scripts/lib/inboxRules.mjs").PlanAsItIs>} [planAsItIs]
+   */
+  const check = (given, planAsItIs) =>
+    listItemProblemsAgainstPlan(
+      /** @type {import("../scripts/lib/inbox.mjs").GivenItem} */ (given),
+      {
+        plan: draft,
+        toolNames: ["claude-code"],
+        render: { ...RENDER, planHash: hashPlan(draft) },
+        readState: () => state,
+        ...planAsItIs,
+      },
+    )
+  const RENDER_OF_APPROVED = { ...RENDER, planHash: hashPlan(approved) }
+  assert.deepEqual(
+    [
+      check({ type: "plan-correction", words: "Fewer leaves." }),
+      check({ type: "plan-correction", leaf: "9.9", words: "Split it." }),
+      check({ type: "plan-setting", setting: "tool", value: "codex" }),
+      check({ type: "plan-setting", setting: "lineTarget", value: 0 }),
+      check({ type: "plan-setting", setting: "lineLimit", value: "many" }),
+      check({ type: "plan-setting", setting: "lineLimit", value: 500 }),
+      check({ type: "plan-answer", question: "p1", option: 1 }),
+      check({ type: "plan-answer", question: "p1", words: "Twelve." }),
+      check({ type: "plan-answer", question: "p1" }),
+      check({ type: "plan-answer", question: "p1", option: 2 }),
+      check({ type: "plan-answer", question: "p2", option: 0 }),
+      check({ type: "plan-answer", question: "p9", option: 0 }),
+    ],
+    [
+      [],
+      ['the plan has no leaf "9.9"'],
+      ['the tool "codex" is not one of the settings\': claude-code'],
+      ["lineTarget must be a whole number, 1 or more"],
+      ["lineLimit must be a whole number, 1 or more"],
+      [],
+      [],
+      [],
+      ["an answer is an option, the developer's own words, or both"],
+      ["the question p1 has 2 options, counted from 0: none is at 2"],
+      ["the question p2 is answered already"],
+      ['the plan has no question "p9"'],
+    ],
+  )
+
+  const approval = { type: "plan-approved", authorization: "Go ahead." }
+  const brokenRule = { rule: "L3", leafIds: ["4.2"], subject: "500", text: "" }
+  assert.deepEqual(
+    [
+      check({ ...approval, planHash: hashPlan(draft) }),
+      check({ ...approval, planHash: "0f3a" }),
+      check({ ...approval, planHash: hashPlan(draft) }, { render: null }),
+      check(
+        { ...approval, planHash: hashPlan(draft) },
+        {
+          render: {
+            ...RENDER,
+            planHash: hashPlan(draft),
+            problems: [brokenRule],
+          },
+        },
+      ),
+      check(
+        { ...approval, planHash: hashPlan(approved) },
+        { plan: approved, render: RENDER_OF_APPROVED },
+      ),
+    ],
+    [
+      [],
+      [
+        "the plan changed since the page showed it: read it again, then approve it",
+      ],
+      ["the plan was not rendered as it is: its rules were not checked"],
+      ["the plan breaks 1 rule(s)"],
+      ["the plan is approved already"],
+    ],
+  )
+
+  assert.deepEqual(
+    [
+      check({ type: "wave-picked", leaves: ["1"] }),
+      check({ type: "wave-picked", leaves: ["1", "1", "3", "9"] }),
+      check({ type: "changes-requested", leaf: "4", words: "Rename it." }),
+      check({ type: "changes-requested", leaf: "1", words: "Rename it." }),
+      check({ type: "changes-requested", leaf: "3", words: "Rename it." }),
+      check({ type: "changes-requested", leaf: "5", words: "Rename it." }),
+      check({ type: "changes-requested", leaf: "9", words: "Rename it." }),
+    ],
+    [
+      [],
+      [
+        "the leaf 1 is picked twice",
+        'the leaf 3 cannot be launched now: its status is "running"',
+        'the plan has no leaf "9"',
+        "4 leaves are picked for 1 free slot(s)",
+      ],
+      [],
+      ["the leaf 1 has no pull request to change"],
+      ["an agent is still at work on the leaf 3: ask once it finished"],
+      [
+        "the pull request of the leaf 5 is merged: what is left goes to another leaf",
+      ],
+      ['the plan has no leaf "9"'],
+    ],
+  )
 })
