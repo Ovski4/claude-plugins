@@ -49,6 +49,7 @@ test("a draft an agent opened gives its number, its base, its self-reviews and i
     mergedAt: null,
     wasOpenedAsDraft: true,
     lastMarkedReadyAt: null,
+    labels: [],
     selfReviewCount: 1,
     authorComments: [],
     resolvedThreadCount: 0,
@@ -289,4 +290,18 @@ test("GitHub is asked once for every branch, then for the last push of each read
     () => fetchPullRequestOfEachBranch(repo.root, ["NC-1520-day-timeline"]),
     /the gh command is not installed: GitHub is read through it/,
   )
+})
+
+test("a label gives when it was last put on, unless that is older than the label events read", () => {
+  const node = buildPullRequestNode({
+    labels: [
+      { name: "reviewed", addedAt: "2026-11-27T10:12:29Z" },
+      { name: "frontend", addedAt: "2026-11-20T09:00:00Z" },
+    ],
+  })
+  node.labelEvents.nodes = node.labelEvents.nodes.slice(0, 1)
+  assert.deepEqual(readFactsOf(node)?.labels, [
+    { name: "reviewed", addedAt: "2026-11-27T10:12:29Z" },
+    { name: "frontend", addedAt: null },
+  ])
 })

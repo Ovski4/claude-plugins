@@ -134,22 +134,32 @@ const describeChecksSeen = (facts, state, { translate }) =>
 
 /** @type {DescribeSeen} */
 function describeDeveloperReviewSeen(facts, state, { translate, formatTime }) {
-  if (facts.wasPushedAfterReady)
-    return [translate("seen.review.pushedAfterReady")]
+  // The texts of a label as the sign of review end in ".label".
+  const signKey = facts.reviewedLabel === undefined ? "" : ".label"
+  const label = facts.reviewedLabel ?? ""
+  if (facts.wasPushedAfterReview)
+    return [translate(`seen.review.pushedAfterReview${signKey}`, { label })]
   if (state === "done")
     return [
-      facts.markedReadyAt
-        ? translate("seen.review.markedReady", {
-            time: formatTime(facts.markedReadyAt),
+      facts.reviewedAt
+        ? translate(`seen.review.reviewed${signKey}`, {
+            label,
+            time: formatTime(facts.reviewedAt),
           })
-        : translate("seen.review.mergedWithoutReady"),
+        : translate(`seen.review.mergedWithoutReview${signKey}`, { label }),
       ...(facts.isLastPushKnown
         ? []
         : [translate("seen.review.pushesUnknown")]),
     ]
   return [
-    translate(facts.isDraft ? "seen.review.draft" : "seen.review.openedReady"),
-    ...(state === "yours" ? [translate("seen.review.yours")] : []),
+    signKey
+      ? translate("seen.review.noLabel", { label })
+      : translate(
+          facts.isDraft ? "seen.review.draft" : "seen.review.openedReady",
+        ),
+    ...(state === "yours"
+      ? [translate(`seen.review.yours${signKey}`, { label })]
+      : []),
   ]
 }
 

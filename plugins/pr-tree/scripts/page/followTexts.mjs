@@ -152,10 +152,16 @@ export const FOLLOW_TEXTS = {
       "annulés : {checks} (rien n'a échoué : à relancer)",
     "seen.ci.running": "en cours : {checks}",
     "seen.ci.passed": "réussis : {passed}, sautés : {skipped}",
-    "seen.review.pushedAfterReady":
+    "seen.review.pushedAfterReview":
       "un push est arrivé après qu'elle a été marquée prête : repasse-la en brouillon, puis marque-la prête une fois relue",
-    "seen.review.markedReady": "marquée prête le {time}",
-    "seen.review.mergedWithoutReady": "mergée sans avoir été marquée prête",
+    "seen.review.pushedAfterReview.label":
+      "un push est arrivé après la pose de l'étiquette « {label} » : retire-la, puis remets-la une fois relue",
+    "seen.review.reviewed": "marquée prête le {time}",
+    "seen.review.reviewed.label": "étiquette « {label} » posée le {time}",
+    "seen.review.mergedWithoutReview": "mergée sans avoir été marquée prête",
+    "seen.review.mergedWithoutReview.label":
+      "mergée sans l'étiquette « {label} »",
+    "seen.review.noLabel": "la PR n'a pas l'étiquette « {label} »",
     "seen.review.pushesUnknown":
       "les pushes qui ont suivi n'ont pas pu être lus",
     "seen.review.draft": "la PR est en brouillon",
@@ -163,6 +169,8 @@ export const FOLLOW_TEXTS = {
       "la PR a été ouverte prête, ce qui n'est pas une relecture : repasse-la en brouillon",
     "seen.review.yours":
       "l'agent a rendu son rapport : relis-la sur GitHub, puis marque-la prête",
+    "seen.review.yours.label":
+      "l'agent a rendu son rapport : relis-la sur GitHub, puis pose l'étiquette « {label} »",
     "seen.merged.done": "mergée le {time}",
     "seen.merged.yours": "peut être mergée maintenant",
     "seen.merged.waitsForLeaves": "attend les feuilles {leaves}",
@@ -191,7 +199,7 @@ export const FOLLOW_TEXTS = {
     "drift.commit-format.trailers":
       "commits avec une mention interdite ({trailers}) : {subjects}",
     "drift.changed-after-ready":
-      "un push est arrivé sur sa PR après qu'elle a été marquée prête",
+      "un push est arrivé sur sa PR après ta relecture",
     "drift.plan-changed":
       "sa fiche dans le plan a changé depuis l'approbation : {fields}",
     "drift.plan-changed.newLeaf":
@@ -344,16 +352,25 @@ export const FOLLOW_TEXTS = {
       "cancelled: {checks} (nothing failed: to run again)",
     "seen.ci.running": "running: {checks}",
     "seen.ci.passed": "passed: {passed}, skipped: {skipped}",
-    "seen.review.pushedAfterReady":
+    "seen.review.pushedAfterReview":
       "a push came after it was marked ready: make it a draft, then mark it ready once reviewed",
-    "seen.review.markedReady": "marked ready {time}",
-    "seen.review.mergedWithoutReady": "merged without having been marked ready",
+    "seen.review.pushedAfterReview.label":
+      "a push came after the label “{label}” was put on: take it off, then put it on again once reviewed",
+    "seen.review.reviewed": "marked ready {time}",
+    "seen.review.reviewed.label": "labelled “{label}” {time}",
+    "seen.review.mergedWithoutReview":
+      "merged without having been marked ready",
+    "seen.review.mergedWithoutReview.label":
+      "merged without the label “{label}”",
+    "seen.review.noLabel": "the PR has no label “{label}”",
     "seen.review.pushesUnknown": "the pushes that followed could not be read",
     "seen.review.draft": "the PR is a draft",
     "seen.review.openedReady":
       "the PR was opened ready, which is no review: make it a draft",
     "seen.review.yours":
       "the agent reported: review it on GitHub, then mark it ready",
+    "seen.review.yours.label":
+      "the agent reported: review it on GitHub, then put the label “{label}” on it",
     "seen.merged.done": "merged {time}",
     "seen.merged.yours": "can be merged now",
     "seen.merged.waitsForLeaves": "waits for the leaves {leaves}",
@@ -380,8 +397,7 @@ export const FOLLOW_TEXTS = {
       "commit subjects that do not match {pattern}: {subjects}",
     "drift.commit-format.trailers":
       "commits with a forbidden trailer ({trailers}): {subjects}",
-    "drift.changed-after-ready":
-      "a push reached its PR after it was marked ready",
+    "drift.changed-after-ready": "a push reached its PR after your review",
     "drift.plan-changed":
       "its entry in the plan changed since the approval: {fields}",
     "drift.plan-changed.newLeaf":

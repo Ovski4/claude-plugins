@@ -25,8 +25,8 @@ import { findStepOfChecklist, LEAF_STEPS } from "./stepCatalog.mjs"
  * `commit-format`: commits break the repo's rules. Facts: `commitPattern` and
  * `subjectsOffPattern`; `forbiddenTrailers`, those found, and
  * `subjectsWithForbiddenTrailer`.
- * `changed-after-ready`: a push reached the pull request after it was marked ready. No
- * fact.
+ * `changed-after-ready`: a push reached the pull request after the developer's sign of
+ * review (marked ready, or the label of the settings). No fact.
  * `plan-changed`: the leaf's entry differs from the approved plan. Facts:
  * `changedFields`, the fields of the leaf that differ; `isNewLeaf`, true for a leaf the
  * approved plan did not have.
@@ -237,7 +237,7 @@ export function findDriftOfLeaf({
     ],
     [
       "changed-after-ready",
-      factsOfStep("developer-review").wasPushedAfterReady === true && {},
+      factsOfStep("developer-review").wasPushedAfterReview === true && {},
     ],
   )
 

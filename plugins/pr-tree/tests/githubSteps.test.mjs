@@ -272,7 +272,7 @@ test("the review is the developer's move once the agent reported, and done once 
       "[ ] 13. Reviewed by you (developer-review): waiting, observed by github; the PR is a draft",
       "[x] 13. Reviewed by you (developer-review): done, observed by github; marked ready 2026-11-27T10:12:29Z; pushes after that could not be read",
       "[x] 13. Reviewed by you (developer-review): done, observed by github; marked ready 2026-11-27T10:12:29Z",
-      "[@] 13. Reviewed by you (developer-review): yours, observed by github; a push reached the PR after it was marked ready: make it a draft and mark it ready again once reviewed",
+      "[@] 13. Reviewed by you (developer-review): yours, observed by github; a push reached the PR after your review: make it a draft and mark it ready again once reviewed",
       "[@] 13. Reviewed by you (developer-review): yours, observed by github; the PR was opened ready, which is no review: make it a draft; the agent reported: review it on GitHub and mark it ready",
       "[x] 13. Reviewed by you (developer-review): done, observed by github; marked ready 2026-11-27T10:12:29Z",
       "[ ] 13. Reviewed by you (developer-review): waiting, observed by github; the PR was opened ready, which is no review: make it a draft",
@@ -436,5 +436,45 @@ test("a leaf's place gives its target branch, the branch of the leaf it is stack
       parentBranch: null,
       neededLeafIdsNotMerged: [],
     },
+  )
+})
+
+test("with a label as the sign of review, the label counts, on a draft too, until a push comes after it", () => {
+  const settings = buildSettings({ github: { reviewedLabel: "reviewed" } })
+  const LABELLED = {
+    ...DRAFT,
+    labels: [{ name: "reviewed", addedAt: "2026-11-27T10:12:29Z" }],
+  }
+  assert.deepEqual(
+    [
+      { pr: buildPrFacts(LABELLED, "2026-11-27T10:00:00Z") },
+      { pr: buildPrFacts(LABELLED, "2026-11-27T10:30:00Z") },
+      // Ready without the label: marking it ready is not the sign here.
+      { pr: buildPrFacts(READY) },
+      {
+        pr: buildPrFacts({
+          ...READY,
+          state: "MERGED",
+          mergedAt: "2026-11-27T11:00:00Z",
+        }),
+      },
+      {
+        pr: buildPrFacts({
+          ...LABELLED,
+          isDraft: false,
+          state: "MERGED",
+          mergedAt: "2026-11-27T11:00:00Z",
+        }),
+      },
+    ].map((facts) =>
+      describeStepOfNc1435("developer-review", facts, { settings }),
+    ),
+    [
+      '[x] 13. Reviewed by you (developer-review): done, observed by github; labelled "reviewed" 2026-11-27T10:12:29Z',
+      '[@] 13. Reviewed by you (developer-review): yours, observed by github; a push reached the PR after your review: take the label "reviewed" off and put it on again once reviewed',
+      '[@] 13. Reviewed by you (developer-review): yours, observed by github; the PR has no label "reviewed"; the agent reported: review it on GitHub and put the label "reviewed" on it',
+      '[x] 13. Reviewed by you (developer-review): done, observed by github; merged without the label "reviewed"',
+      '[x] 13. Reviewed by you (developer-review): done, observed by github; labelled "reviewed" 2026-11-27T10:12:29Z',
+    ],
   )
 })

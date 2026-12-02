@@ -28,6 +28,8 @@ import { execFileSync } from "node:child_process"
  * @property {string | null} lastMarkedReadyAt when it was last marked "ready for
  *   review"; null for one that never was
  * @property {number} selfReviewCount the reviews its own author submitted
+ * @property {{ name: string, addedAt: string | null }[]} labels the labels on it, each
+ *   with when it was last put on; null when that is older than the last 20 label events
  * @property {string[]} authorComments the texts of the comments its own author wrote on
  *   its conversation, the last 50
  * @property {number} resolvedThreadCount
@@ -63,6 +65,10 @@ const PULL_REQUEST_FIELDS = `
   }
   lastReadyEvent: timelineItems(itemTypes: [READY_FOR_REVIEW_EVENT], last: 1) {
     nodes { ... on ReadyForReviewEvent { createdAt } }
+  }
+  labels(first: 20) { nodes { name } }
+  labelEvents: timelineItems(itemTypes: [LABELED_EVENT], last: 20) {
+    nodes { ... on LabeledEvent { createdAt label { name } } }
   }`
 
 // A branch has one pull request, or two when the first was closed and another opened.
@@ -158,6 +164,13 @@ function readPullRequest(pullRequest) {
       ? firstDraftOrReadyEvent.__typename === "ReadyForReviewEvent"
       : pullRequest.isDraft,
     lastMarkedReadyAt: pullRequest.lastReadyEvent.nodes[0]?.createdAt ?? null,
+    labels: pullRequest.labels.nodes.map((/** @type {any} */ { name }) => ({
+      name,
+      addedAt:
+        pullRequest.labelEvents.nodes.findLast(
+          (/** @type {any} */ event) => event.label.name === name,
+        )?.createdAt ?? null,
+    })),
     selfReviewCount: pullRequest.reviews.nodes.filter(isByAuthor).length,
     authorComments: pullRequest.comments.nodes
       .filter(isByAuthor)
@@ -255,8 +268,8 @@ const ACTIVITIES_READ_PER_BRANCH = 10
 
 /**
  * Asks GitHub for the pull request of each branch, then, for each pull request that is
- * ready and not merged, for the last push of its branch: it tells whether a commit
- * reached it after the developer marked it ready.
+ * open and ready or labelled, for the last push of its branch: it tells whether a commit
+ * reached it after the developer reviewed it.
  * @param {string} repoFolder a checkout of the repo
  * @param {string[]} branches the head branches of the plan; none asks nothing
  * @returns {Record<string, PrFacts | null>} per branch, its pull request
@@ -283,7 +296,11 @@ export function fetchPullRequestOfEachBranch(repoFolder, branches) {
     branches,
   )
   for (const [branch, pullRequest] of Object.entries(prOfBranch))
-    if (pullRequest?.state === "open" && !pullRequest.isDraft)
+    // A label may be the developer's sign of review, on a draft too.
+    if (
+      pullRequest?.state === "open" &&
+      (!pullRequest.isDraft || pullRequest.labels.length > 0)
+    )
       try {
         pullRequest.lastPushedAt = readLastPushOfBranchActivity(
           runGh(repoFolder, [

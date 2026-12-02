@@ -210,12 +210,12 @@ test("the checks, the review and the merge say what GitHub shows of each", () =>
   const review = {
     isDraft: true,
     isLastPushKnown: false,
-    wasPushedAfterReady: false,
+    wasPushedAfterReview: false,
   }
   const ready = {
     ...review,
     isDraft: false,
-    markedReadyAt: "2026-11-26T14:28:02Z",
+    reviewedAt: "2026-11-26T14:28:02Z",
   }
   const merge = { waitsForLeaves: [], waitsForNewBase: false }
   assert.deepEqual(
@@ -238,7 +238,7 @@ test("the checks, the review and the merge say what GitHub shows of each", () =>
       }),
       describeSeen("developer-review", "yours", {
         ...ready,
-        wasPushedAfterReady: true,
+        wasPushedAfterReview: true,
       }),
       describeSeen("merged", "done", {
         ...merge,
@@ -265,6 +265,35 @@ test("the checks, the review and the merge say what GitHub shows of each", () =>
       "peut être mergée maintenant",
       "pas mergée",
       "attend les feuilles 4.1, 4.3 · sa PR vise encore la branche de la feuille sur laquelle elle est empilée · pas mergée",
+    ],
+  )
+})
+
+test("with a label as the sign of review, the review step names the label", () => {
+  const review = {
+    isDraft: true,
+    reviewedLabel: "reviewed",
+    isLastPushKnown: true,
+    wasPushedAfterReview: false,
+  }
+  assert.deepEqual(
+    [
+      describeSeen("developer-review", "yours", review),
+      describeSeen("developer-review", "done", {
+        ...review,
+        reviewedAt: "2026-11-26T14:28:02Z",
+      }),
+      describeSeen("developer-review", "done", review),
+      describeSeen("developer-review", "yours", {
+        ...review,
+        wasPushedAfterReview: true,
+      }),
+    ],
+    [
+      "la PR n'a pas l'étiquette « reviewed » · l'agent a rendu son rapport : relis-la sur GitHub, puis pose l'étiquette « reviewed »",
+      "étiquette « reviewed » posée le 26/11/2026 14:28:02",
+      "mergée sans l'étiquette « reviewed »",
+      "un push est arrivé après la pose de l'étiquette « reviewed » : retire-la, puis remets-la une fois relue",
     ],
   )
 })
@@ -384,7 +413,7 @@ test("each kind of drift is said in one line", () => {
       "« PR » est faite alors qu'une étape précédente ne l'est pas : Code et tests, Revue de code",
       'sujets de commit qui ne suivent pas ^feat : "wip"',
       'commits avec une mention interdite (Co-Authored-By) : "feat: a", "feat: b"',
-      "un push est arrivé sur sa PR après qu'elle a été marquée prête",
+      "un push est arrivé sur sa PR après ta relecture",
       "sa fiche dans le plan a changé depuis l'approbation : owns, needs",
       "le plan n'avait pas cette feuille quand il a été approuvé",
       "sa PR vise NC-1520-day, la branche de la feuille 4.3, elle-même empilée",

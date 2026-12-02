@@ -29,6 +29,8 @@
  *   request to review it
  * @property {string} selfReviewMarker the text that makes a comment of a PR's author
  *   count as its self-review
+ * @property {string | null} reviewedLabel the label that is the developer's sign of
+ *   review; null when the sign is "marked ready"
  * @property {string[]} stepIds the steps the leaf has, in checklist order
  * @property {Record<string, StepOutcome["state"]>} stateOfEarlierSteps per step id, what
  *   the rules of the steps before this one in the checklist decided

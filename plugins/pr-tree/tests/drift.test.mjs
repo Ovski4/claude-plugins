@@ -213,7 +213,7 @@ test("a pull request opened ready, into a wrong branch or onto a stacked leaf is
         ),
       },
     }),
-    ["3 changed-after-ready: a push reached its PR after it was marked ready"],
+    ["3 changed-after-ready: a push reached its PR after your review"],
   )
 })
 

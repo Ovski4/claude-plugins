@@ -29,7 +29,11 @@ test("an empty settings file gives every default", () => {
       defaultTool: null,
       steps: {},
       jira: null,
-      github: { pollSeconds: 60, selfReviewMarker: "Claude PR Review" },
+      github: {
+        pollSeconds: 60,
+        selfReviewMarker: "Claude PR Review",
+        reviewedLabel: null,
+      },
       server: { port: 4777 },
     },
   })
@@ -104,6 +108,7 @@ test("what the repo sets replaces the default, field by field", () => {
   assert.deepEqual(settings?.github, {
     pollSeconds: 90,
     selfReviewMarker: "Claude PR Review",
+    reviewedLabel: null,
   })
   assert.equal(settings?.language, "fr")
 })

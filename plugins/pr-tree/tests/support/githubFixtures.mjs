@@ -57,6 +57,8 @@ export const buildReviewThread = (isResolved, authorLogin, position = 1) => ({
  *   account was deleted since
  * @param {ReturnType<typeof buildReviewThread>[]} [changes.threads]
  * @param {number} [changes.additions] the lines its diff adds
+ * @param {{ name: string, addedAt: string }[]} [changes.labels] the labels on it, with
+ *   when each was put on
  * @param {{ login: string, body: string }[]} [changes.comments] the comments of its
  *   conversation
  * @param {object[] | null} [changes.checks] null for a commit no check ran on
@@ -73,6 +75,7 @@ export const buildPullRequestNode = ({
   headCommit = "10e7f9c91a7209a0f723fccf607189070c7a786a",
   additions = 214,
   comments = [],
+  labels = [],
   reviewAuthors = ["dev-account"],
   deletedAccountReviewCount = 0,
   threads = [],
@@ -97,6 +100,13 @@ export const buildPullRequestNode = ({
   body,
   additions,
   author: { login: "dev-account" },
+  labels: { nodes: labels.map(({ name }) => ({ name })) },
+  labelEvents: {
+    nodes: labels.map(({ name, addedAt }) => ({
+      createdAt: addedAt,
+      label: { name },
+    })),
+  },
   comments: {
     nodes: comments.map(({ login, body }) => ({ author: { login }, body })),
   },

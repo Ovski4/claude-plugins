@@ -91,10 +91,13 @@ const PAGE_LANGUAGES = /** @type {const} */ (["fr", "en"])
  * @property {import("./stepCatalog.mjs").StepOverrides} steps
  * @property {{ baseUrl: string, statuses: Record<string, Record<string, string>> } | null} jira
  *   null: the repo does not use Jira
- * @property {{ pollSeconds: number, selfReviewMarker: string }} github `pollSeconds`:
+ * @property {{ pollSeconds: number, selfReviewMarker: string, reviewedLabel: string | null }} github `pollSeconds`:
  *   how long an answer of GitHub is reused. `selfReviewMarker`: a comment of a PR's
  *   author holding this text counts as the author's self-review, as a review would, for
- *   tools that post their review as a comment ("Claude PR Review" by default)
+ *   tools that post their review as a comment ("Claude PR Review" by default).
+ *   `reviewedLabel`: how the developer says they reviewed a leaf's PR. null (the
+ *   default): by marking it "ready for review". A label's name ("reviewed"): by putting
+ *   that label on it, for a developer who keeps PRs as drafts until just before merging
  * @property {{ port: number }} server
  */
 
@@ -157,6 +160,7 @@ const SETTINGS_SHAPE = objectOf({
     objectOf({
       pollSeconds: optional(wholeNumber),
       selfReviewMarker: optional(filledText),
+      reviewedLabel: optional(filledText),
     }),
   ),
   server: optional(objectOf({ port: optional(wholeNumber) })),
@@ -209,6 +213,7 @@ function applyDefaults(fileContent) {
     github: {
       pollSeconds: DEFAULT_GITHUB_POLL_SECONDS,
       selfReviewMarker: "Claude PR Review",
+      reviewedLabel: null,
       ...fileContent.github,
     },
     server: { port: DEFAULT_SERVER_PORT, ...fileContent.server },

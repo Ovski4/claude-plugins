@@ -87,17 +87,27 @@ function describePr(facts, state) {
  * @param {import("./computeState.mjs").StepStateName} state
  */
 function describeDeveloperReview(facts, state) {
-  if (facts.wasPushedAfterReady)
-    return "a push reached the PR after it was marked ready: make it a draft and mark it ready again once reviewed"
+  const label = facts.reviewedLabel ?? null
+  const giveSign =
+    label === null ? "mark it ready" : `put the label "${label}" on it`
+  if (facts.wasPushedAfterReview)
+    return `a push reached the PR after your review: ${label === null ? "make it a draft and mark it ready again" : `take the label "${label}" off and put it on again`} once reviewed`
   if (state === "done")
-    return `${facts.markedReadyAt ? `marked ready ${facts.markedReadyAt}` : "merged without having been marked ready"}${
-      facts.isLastPushKnown ? "" : "; pushes after that could not be read"
-    }`
-  const whereItStands = facts.isDraft
-    ? "the PR is a draft"
-    : "the PR was opened ready, which is no review: make it a draft"
+    return `${
+      facts.reviewedAt
+        ? `${label === null ? "marked ready" : `labelled "${label}"`} ${facts.reviewedAt}`
+        : label === null
+          ? "merged without having been marked ready"
+          : `merged without the label "${label}"`
+    }${facts.isLastPushKnown ? "" : "; pushes after that could not be read"}`
+  const whereItStands =
+    label !== null
+      ? `the PR has no label "${label}"`
+      : facts.isDraft
+        ? "the PR is a draft"
+        : "the PR was opened ready, which is no review: make it a draft"
   return state === "yours"
-    ? `${whereItStands}; the agent reported: review it on GitHub and mark it ready`
+    ? `${whereItStands}; the agent reported: review it on GitHub and ${giveSign}`
     : whereItStands
 }
 

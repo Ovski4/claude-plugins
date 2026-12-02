@@ -46,8 +46,7 @@ const TEXT_OF_KIND = {
           ]
         : []),
     ].join("; "),
-  "changed-after-ready": () =>
-    "a push reached its PR after it was marked ready",
+  "changed-after-ready": () => "a push reached its PR after your review",
   "plan-changed": ({ changedFields, isNewLeaf }) =>
     isNewLeaf
       ? "the plan did not have this leaf when it was approved"
