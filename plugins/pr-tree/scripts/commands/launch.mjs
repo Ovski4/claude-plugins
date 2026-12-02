@@ -9,10 +9,8 @@
 // With --follow-up "<what to do>" it takes up a leaf whose agent finished
 // (launchFollowUp.mjs).
 import fs from "node:fs"
-import path from "node:path"
-import { hashJsonValue } from "../lib/approval.mjs"
 import { buildBrief, locateLeafWork } from "../lib/brief.mjs"
-import { locateBriefsFolder } from "../lib/briefFiles.mjs"
+import { locateBriefFile } from "../lib/briefFiles.mjs"
 import { readBriefFixed } from "../lib/briefFixed.mjs"
 import {
   CommandFailure,
@@ -23,16 +21,16 @@ import {
 import { readStateOfPlan } from "../lib/factsOfPlan.mjs"
 import {
   addWorktree,
-  fetchRemoteBranch,
+  findRemoteBranch,
   hasLocalBranch,
 } from "../lib/gitFacts.mjs"
-import { listLeavesOfState } from "../lib/computeState.mjs"
-import { findFreeSlot, listLaunchProblems } from "../lib/launching.mjs"
+import { findLeafState } from "../lib/computeState.mjs"
 import {
-  appendLaunch,
-  appendLaunchNote,
-  readLaunches,
-} from "../lib/launches.mjs"
+  findFreeSlot,
+  listLaunchProblems,
+  recordLaunch,
+} from "../lib/launching.mjs"
+import { appendLaunchNote, readLaunches } from "../lib/launches.mjs"
 import { findMainCheckout, openStoryPlan } from "../lib/mainCheckout.mjs"
 import { launchFollowUp } from "./launchFollowUp.mjs"
 import {
@@ -81,16 +79,18 @@ function noteLastLaunch({ story, leafId, planFolder, readState, noted }) {
   const lastLaunch = readLaunches(planFolder).findLast(
     (launch) => launch.leaf === leafId,
   )
-  const isAgentAtWork = () =>
-    listLeavesOfState(readState()).some(
-      (leaf) => leaf.id === leafId && leaf.launch.live,
-    )
+  const isAgentAtWork = () => findLeafState(readState(), leafId).launch.live
+  /** @param {string | undefined} words */
+  const isBlank = (words) => words !== undefined && words.trim() === ""
   failOnProblems(
     `Nothing is noted of the leaf ${leafId} of ${story}`,
     keepProblems([
       !lastLaunch && "it was never launched",
+      isBlank(noted.end) && "the reason its launch is ended for is empty",
+      isBlank(noted.agent) && "the reference of its agent is empty",
       lastLaunch !== undefined &&
         noted.end !== undefined &&
+        !isBlank(noted.end) &&
         !isAgentAtWork() &&
         "its launch cannot be ended: no agent is at work on it",
       noted.usage !== undefined &&
@@ -151,7 +151,15 @@ export const launchCommand = {
     const readState = () =>
       readStateOfPlan({ mainCheckout, planFolder, plan, settings })
     const { end, agent, usage } = options
-    if (end !== undefined || agent !== undefined || usage !== undefined)
+    const whatFollowUpDoes = options["follow-up"]
+    const isNoting =
+      end !== undefined || agent !== undefined || usage !== undefined
+    if (isNoting && whatFollowUpDoes !== undefined)
+      throw new CommandFailure(
+        "A follow-up is launched by a command of its own: --follow-up goes without --end, --agent and --usage.",
+        EXIT_CODE_NOT_USABLE,
+      )
+    if (isNoting)
       return print(
         noteLastLaunch({
           story,
@@ -162,7 +170,7 @@ export const launchCommand = {
         }).join("\n"),
       )
     const state = readState()
-    if (options["follow-up"] !== undefined)
+    if (whatFollowUpDoes !== undefined)
       return print(
         launchFollowUp({
           story,
@@ -170,29 +178,47 @@ export const launchCommand = {
           planFolder,
           plan,
           leaf,
+          settings,
           state,
-          whatToDo: options["follow-up"],
+          whatToDo: whatFollowUpDoes,
         }).join("\n"),
       )
-    const work = locateLeafWork({ plan, leaf, settings, mainCheckout })
-    const cannotLaunch = `The leaf ${leafId} of ${story} cannot be launched now`
+
+    const cannotLaunchHeading = `The leaf ${leafId} of ${story} cannot be launched now`
     failOnProblems(
-      cannotLaunch,
+      cannotLaunchHeading,
       listLaunchProblems({ plan, leaf, state, kind: "first-run" }),
       EXIT_CODE_NOT_USABLE,
     )
-    // What the leaf starts from: the branch of the leaf it is stacked on, which this
-    // clone has since that leaf was launched here, or its target branch on the remote.
-    const isBaseThere = work.parentLeaf
-      ? hasLocalBranch(mainCheckout, work.base)
-      : fetchRemoteBranch(mainCheckout, work.targetBranch)
+    // A leaf planned as stacked whose parent's pull request is merged meanwhile starts
+    // from its target branch, as any other leaf.
+    const stackedOnAtLaunch =
+      leaf.stackedOn === undefined
+        ? undefined
+        : {
+            isMerged: findLeafState(state, leaf.stackedOn).status === "merged",
+            branch: findLeafState(state, leaf.stackedOn).launch.branch,
+          }
+    const work = locateLeafWork({
+      plan,
+      leaf,
+      settings,
+      mainCheckout,
+      stackedOnAtLaunch,
+    })
+    const targetOnRemote = work.parentLeaf
+      ? null
+      : findRemoteBranch(mainCheckout, work.targetBranch)
     failOnProblems(
-      cannotLaunch,
+      cannotLaunchHeading,
       keepProblems([
-        !isBaseThere &&
-          (work.parentLeaf
-            ? `this clone has no branch ${work.base}, the one of the leaf ${work.parentLeaf.id} it is stacked on`
-            : `the remote has no branch ${work.targetBranch}: run pr-tree branch ${story} first`),
+        work.parentLeaf !== undefined &&
+          !hasLocalBranch(mainCheckout, work.base) &&
+          `this clone has no branch ${work.base}, the one of the leaf ${work.parentLeaf.id} it is stacked on`,
+        targetOnRemote === "missing" &&
+          `the remote has no branch ${work.targetBranch}: run pr-tree branch ${story} first`,
+        targetOnRemote === "unreachable" &&
+          `the remote did not answer, so its branch ${work.targetBranch} could not be read`,
         fs.existsSync(work.worktree) &&
           `the folder of its worktree exists already: ${work.worktree}`,
         hasLocalBranch(mainCheckout, work.branch) &&
@@ -202,7 +228,8 @@ export const launchCommand = {
     )
 
     const slot = findFreeSlot(state)
-    addWorktree(mainCheckout, work.worktree, work.branch, work.base)
+    // The brief is built before anything is created: a fixed text that is refused must
+    // not leave a worktree behind, which would keep the leaf from being launched.
     const brief = buildBrief({
       plan,
       leaf,
@@ -210,19 +237,22 @@ export const launchCommand = {
       mainCheckout,
       briefFixed: readBriefFixed(mainCheckout),
       slot,
+      stackedOnAtLaunch,
     })
-    const briefFile = path.join(locateBriefsFolder(planFolder), `${leafId}.md`)
-    fs.mkdirSync(path.dirname(briefFile), { recursive: true })
-    fs.writeFileSync(briefFile, brief)
-    appendLaunch(planFolder, {
-      leaf: leafId,
-      at: new Date().toISOString(),
-      slot,
-      briefHash: hashJsonValue(brief),
-      kind: "first-run",
-      branch: work.branch,
-      worktree: work.worktree,
-      base: work.base,
+    const briefFile = locateBriefFile(planFolder, leafId)
+    addWorktree(mainCheckout, work.worktree, work.branch, work.base)
+    recordLaunch({
+      planFolder,
+      briefFile,
+      brief,
+      launch: {
+        leaf: leafId,
+        slot,
+        kind: "first-run",
+        branch: work.branch,
+        worktree: work.worktree,
+        base: work.base,
+      },
     })
     print(
       [

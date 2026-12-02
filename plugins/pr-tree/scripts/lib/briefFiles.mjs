@@ -43,10 +43,18 @@ export const locateBriefsFolder = (planFolder) =>
 /**
  * @param {string} planFolder
  * @param {string} leafId
+ * @returns {string} the file of the brief the leaf's first agent receives
+ */
+export const locateBriefFile = (planFolder, leafId) =>
+  path.join(locateBriefsFolder(planFolder), `${leafId}.md`)
+
+/**
+ * @param {string} planFolder
+ * @param {string} leafId
  * @returns {string} the brief of a leaf as written; "" when it was never written
  */
 export function readBrief(planFolder, leafId) {
-  const briefFile = path.join(locateBriefsFolder(planFolder), `${leafId}.md`)
+  const briefFile = locateBriefFile(planFolder, leafId)
   return fs.existsSync(briefFile) ? fs.readFileSync(briefFile, "utf8") : ""
 }
 

@@ -2,10 +2,9 @@
 // The launch register of a plan, launches.jsonl: one line each time an agent is started
 // on a leaf. It is what tells which leaf a branch belongs to: a branch name is never
 // parsed.
-import fs from "node:fs"
 import path from "node:path"
 import { EXIT_CODE_NOT_USABLE, failOnProblems } from "./commandFailure.mjs"
-import { readJsonLines } from "./jsonFiles.mjs"
+import { appendJsonLine, readJsonLines } from "./jsonFiles.mjs"
 import { LEAF_ID } from "./plan.mjs"
 import {
   checkJsonText,
@@ -57,10 +56,7 @@ const LAUNCHES_FILE = "launches.jsonl"
  * @param {Launch} launch
  */
 export const appendLaunch = (planFolder, launch) =>
-  fs.appendFileSync(
-    path.join(planFolder, LAUNCHES_FILE),
-    `${JSON.stringify(launch)}\n`,
-  )
+  appendJsonLine(path.join(planFolder, LAUNCHES_FILE), launch)
 
 /**
  * @typedef {object} LaunchNote what is learnt of a launch after it was recorded. The
@@ -88,10 +84,7 @@ const LAUNCH_NOTE_SHAPE = objectOf({
  * @param {LaunchNote} note
  */
 export const appendLaunchNote = (planFolder, note) =>
-  fs.appendFileSync(
-    path.join(planFolder, LAUNCH_NOTES_FILE),
-    `${JSON.stringify(note)}\n`,
-  )
+  appendJsonLine(path.join(planFolder, LAUNCH_NOTES_FILE), note)
 
 /**
  * @param {string} planFolder
@@ -155,3 +148,30 @@ export function readLaunches(planFolder) {
  */
 export const findBranchOfLaunchedLeaf = (launches, leafId) =>
   launches.findLast((launch) => launch.leaf === leafId)?.branch
+
+/**
+ * Whether an agent is at work for a launch. A launch holds its slot while it is live.
+ * @param {Launch | undefined} launch the last launch of a leaf; undefined for a leaf
+ *   never launched
+ * @param {object} facts
+ * @param {string | null} facts.reportAcceptedAt when the leaf's report was last
+ *   accepted; null when it has none
+ * @param {boolean} facts.hasReportStep whether the repo keeps the step `report`
+ * @param {boolean} facts.isPrStepDone whether the leaf's pull request is opened and
+ *   reviewed by its author
+ * @param {boolean} facts.isPrMerged whether the leaf's pull request is merged
+ * @returns {boolean} false once the orchestrator ended the launch, the leaf's pull
+ *   request is merged (nothing is left to work on), or its agent finished. With the report step: a report accepted after the launch, an earlier one
+ *   being of an earlier launch. Without it: a first run finishes when its pull request
+ *   is opened and reviewed by its author; a follow-up, whose pull request is there
+ *   from the start, only ends when the orchestrator ends it.
+ */
+export function isLaunchLive(
+  launch,
+  { reportAcceptedAt, hasReportStep, isPrStepDone, isPrMerged },
+) {
+  if (!launch || launch.ended || isPrMerged) return false
+  if (hasReportStep)
+    return reportAcceptedAt === null || reportAcceptedAt < launch.at
+  return launch.kind === "follow-up" || !isPrStepDone
+}

@@ -5,7 +5,7 @@ import assert from "node:assert/strict"
 import fs from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
-import { readLaunches } from "../scripts/lib/launches.mjs"
+import { isLaunchLive, readLaunches } from "../scripts/lib/launches.mjs"
 import { findFreeSlot, listLaunchProblems } from "../scripts/lib/launching.mjs"
 import {
   buildPullRequestNode,
@@ -57,13 +57,22 @@ test("branch creates on the remote the feature branches of an approved plan, onc
     `kept: feature/NC-1520 is on the remote\n${nextStep}`,
   )
 
-  // A remote that refuses says why.
-  fs.rmSync(remote, { recursive: true })
+  // A remote that refuses the new branch says why; one that does not answer too.
+  repo.git(remote, "branch", "-D", "feature/NC-1520")
+  const hook = path.join(remote, "hooks/pre-receive")
+  fs.writeFileSync(hook, "#!/bin/sh\necho no new branch today >&2\nexit 1\n", {
+    mode: 0o755,
+  })
   const refused = repo.runPrTree("", "branch", "NC-1499")
   assert.equal(refused.exitCode, 2)
   assert.match(
     refused.errorOutput,
     /^The branch feature\/NC-1520 could not be created on the remote from main: /,
+  )
+  fs.rmSync(remote, { recursive: true })
+  assert.equal(
+    repo.runPrTree("", "branch", "NC-1499").errorOutput,
+    "The remote did not answer, or has no branch main: no branch was created.\n",
   )
 })
 
@@ -111,7 +120,7 @@ test("branch leaves for later the branches no leaf can start on yet, and has non
 })
 
 test("launch gives a launchable leaf its worktree, its branch, a slot and its brief, and records it", (testContext) => {
-  const { repo, runPlan, planFolder, readText } =
+  const { repo, runPlan, planFolder, readText, remote } =
     createRepoWithRemote(testContext)
   const settingsFile = path.join(repo.root, ".pr-tree/settings.json")
   repo.write(settingsFile, {
@@ -133,6 +142,12 @@ test("launch gives a launchable leaf its worktree, its branch, a slot and its br
     "2 The leaf 4.1 of NC-1499 cannot be launched now:\n- the remote has no branch feature/NC-1520: run pr-tree branch NC-1499 first\n",
   )
   repo.runPrTree("", "branch", "NC-1499")
+  repo.git("", "remote", "set-url", "origin", `${remote}-elsewhere`)
+  assert.equal(
+    refuse("4.1"),
+    "2 The leaf 4.1 of NC-1499 cannot be launched now:\n- the remote did not answer, so its branch feature/NC-1520 could not be read\n",
+  )
+  repo.git("", "remote", "set-url", "origin", remote)
   assert.equal(
     refuse("4.2", "--story", "NC-1499"),
     "2 The leaf 4.2 of NC-1499 cannot be launched now:\n- it needs leaves that are not merged yet: 4.1\n",
@@ -148,6 +163,13 @@ test("launch gives a launchable leaf its worktree, its branch, a slot and its br
     ".pr-tree/local/worktrees/NC-1499-planning-types",
   )
   const briefFile = path.join(planFolder, "briefs/4.1.md")
+  // A fixed text of the briefs that is refused leaves nothing behind: once it is
+  // corrected, the leaf is launched.
+  const briefFixedFile = path.join(repo.root, ".pr-tree/brief-fixed.md")
+  fs.writeFileSync(briefFixedFile, "Our rules.\n")
+  assert.match(refuse("4.1"), /^2 \.pr-tree\/brief-fixed\.md is refused:\n/)
+  assert.equal(fs.existsSync(worktree), false)
+  fs.rmSync(briefFixedFile)
   // What is in the way of the worktree or of the branch is never overwritten.
   fs.mkdirSync(worktree, { recursive: true })
   repo.git("", "branch", "NC-1520-planning-types")
@@ -213,6 +235,15 @@ test("launch gives a launchable leaf its worktree, its branch, a slot and its br
     '2 The leaf 4.1 of NC-1499 cannot be launched now:\n- it was launched already (its status is "running"): a leaf is launched once\n',
   )
 
+  // An empty note would make the notes unreadable: it is refused.
+  assert.equal(
+    refuse("4.1", "--end", " ", "--agent", ""),
+    "2 Nothing is noted of the leaf 4.1 of NC-1499:\n- the reason its launch is ended for is empty\n- the reference of its agent is empty\n",
+  )
+  assert.equal(
+    refuse("4.1", "--follow-up", "Fix it.", "--end", "its agent died"),
+    "2 A follow-up is launched by a command of its own: --follow-up goes without --end, --agent and --usage.\n",
+  )
   // What is learnt of the launch afterwards is noted beside the register.
   assert.equal(
     refuse("4.2", "--agent", "agent-7"),
@@ -265,9 +296,15 @@ test("launch gives a launchable leaf its worktree, its branch, a slot and its br
   )
 })
 
-test("a stacked leaf starts from the branch of the leaf it is stacked on, in the next slot", (testContext) => {
-  const { repo, runPlan, writePlan, plan, planFolder } =
-    createRepoWithRemote(testContext)
+/**
+ * A plan whose leaf 4.2 is stacked on the leaf 4.1, approved; 4.1 is launched, and its
+ * agent opened its pull request, in the state given.
+ * @param {import("node:test").TestContext} testContext
+ * @param {Parameters<typeof buildPullRequestNode>[0]} pullRequestOfParent
+ */
+function createRepoWithStackedLeafToLaunch(testContext, pullRequestOfParent) {
+  const repoWithRemote = createRepoWithRemote(testContext)
+  const { repo, runPlan, writePlan, plan } = repoWithRemote
   writePlan({
     ...plan,
     leaves: [plan.leaves[0], { ...plan.leaves[1], stackedOn: "4.1" }],
@@ -276,21 +313,35 @@ test("a stacked leaf starts from the branch of the leaf it is stacked on, in the
   runPlan("approve", "NC-1499", "--authorization", "Go ahead.")
   repo.runPrTree("", "branch", "NC-1499")
   repo.runPrTree("", "launch", "4.1")
-  // The agent of 4.1 opened its PR: 4.2, stacked on it, no longer waits for its merge.
   writeGithubAnswers(repo, {
     pullRequests: {
       "NC-1520-planning-types": [
-        buildPullRequestNode({ number: 2201, base: "feature/NC-1520" }),
+        buildPullRequestNode({
+          number: 2201,
+          base: "feature/NC-1520",
+          ...pullRequestOfParent,
+        }),
       ],
     },
   })
-  const worktreeOfParent = path.join(
-    repo.root,
-    ".pr-tree/local/worktrees/NC-1499-planning-types",
+  // This clone lost the parent's worktree and branch.
+  repo.git(
+    "",
+    "worktree",
+    "remove",
+    "--force",
+    path.join(repo.root, ".pr-tree/local/worktrees/NC-1499-planning-types"),
   )
-  // A clone that lost the parent's branch cannot start from it.
-  repo.git("", "worktree", "remove", "--force", worktreeOfParent)
   repo.git("", "branch", "-D", "NC-1520-planning-types")
+  return repoWithRemote
+}
+
+test("a stacked leaf starts from the branch of the leaf it is stacked on, in the next slot", (testContext) => {
+  // The agent of 4.1 opened its PR: 4.2, stacked on it, no longer waits for its merge.
+  const { repo, planFolder, readText } = createRepoWithStackedLeafToLaunch(
+    testContext,
+    {},
+  )
   assert.equal(
     repo.runPrTree("", "launch", "4.2").errorOutput,
     "The leaf 4.2 of NC-1499 cannot be launched now:\n- this clone has no branch NC-1520-planning-types, the one of the leaf 4.1 it is stacked on\n",
@@ -300,6 +351,23 @@ test("a stacked leaf starts from the branch of the leaf it is stacked on, in the
   assert.match(
     repo.runPrTree("", "launch", "4.2").output,
     /^The leaf 4\.2 is launched in slot 1: worktree .*\/NC-1499-day-timeline, branch NC-1520-day-timeline created from NC-1520-planning-types\.\n/,
+  )
+  assert.match(readText("briefs/4.2.md"), /^- Your PR is STACKED: /m)
+})
+
+test("a leaf planned as stacked whose parent is merged meanwhile starts from its target branch", (testContext) => {
+  const { repo, readText } = createRepoWithStackedLeafToLaunch(testContext, {
+    isDraft: false,
+    state: "MERGED",
+    mergedAt: "2026-11-27T11:00:00Z",
+  })
+  assert.match(
+    repo.runPrTree("", "launch", "4.2").output,
+    /^The leaf 4\.2 is launched in slot 0: worktree .*\/NC-1499-day-timeline, branch NC-1520-day-timeline created from origin\/feature\/NC-1520\.\n/,
+  )
+  assert.match(
+    readText("briefs/4.2.md"),
+    /^- The PR targets `feature\/NC-1520`\.$/m,
   )
 })
 
@@ -375,5 +443,49 @@ test("a leaf waits for a free slot and for the exclusive resources agents at wor
       "every slot is taken: 2 agent(s) at work (1, 2) for 2 agent(s) per wave",
       'it uses "e2e-stack", which the leaf 1 holds while its agent works',
     ],
+  )
+})
+
+test("a launch is live until it is ended, its PR is merged or its agent finished; without the report step a follow-up only ends when it is ended", () => {
+  const firstRun =
+    /** @type {import("../scripts/lib/launches.mjs").Launch} */ ({
+      kind: "first-run",
+      at: "2026-11-27T08:00:00.000Z",
+    })
+  const followUp = { ...firstRun, kind: /** @type {const} */ ("follow-up") }
+  const working = {
+    reportAcceptedAt: null,
+    hasReportStep: true,
+    isPrStepDone: false,
+    isPrMerged: false,
+  }
+  const reportedBefore = {
+    ...working,
+    reportAcceptedAt: "2026-11-27T07:00:00.000Z",
+  }
+  const withoutReportStep = {
+    ...working,
+    hasReportStep: false,
+    isPrStepDone: true,
+  }
+  assert.deepEqual(
+    [
+      isLaunchLive(undefined, working),
+      isLaunchLive(firstRun, working),
+      isLaunchLive(firstRun, reportedBefore),
+      isLaunchLive(firstRun, {
+        ...working,
+        reportAcceptedAt: "2026-11-27T08:00:00.000Z",
+      }),
+      isLaunchLive(firstRun, { ...working, isPrMerged: true }),
+      isLaunchLive(
+        { ...firstRun, ended: { at: "2026-11-27T08:30:00.000Z", reason: "x" } },
+        working,
+      ),
+      isLaunchLive(firstRun, { ...withoutReportStep, isPrStepDone: false }),
+      isLaunchLive(firstRun, withoutReportStep),
+      isLaunchLive(followUp, withoutReportStep),
+    ],
+    [false, true, true, false, false, false, true, false, true],
   )
 })

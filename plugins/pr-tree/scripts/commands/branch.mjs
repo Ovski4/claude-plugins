@@ -8,7 +8,7 @@ import { findApprovalState } from "../lib/approval.mjs"
 import { CommandFailure, EXIT_CODE_NOT_USABLE } from "../lib/commandFailure.mjs"
 import { listLeavesOfState } from "../lib/computeState.mjs"
 import { readStateOfPlan } from "../lib/factsOfPlan.mjs"
-import { createRemoteBranch, fetchRemoteBranch } from "../lib/gitFacts.mjs"
+import { createRemoteBranch, findRemoteBranch } from "../lib/gitFacts.mjs"
 import { openStoryPlan } from "../lib/mainCheckout.mjs"
 import { findTargetBranches } from "../lib/targetBranches.mjs"
 
@@ -40,8 +40,17 @@ export const branchCommand = {
           ),
       )
       .map((targetBranch) => targetBranch.branch)
+    // The branches start where the remote's main branch is now.
+    if (
+      featureBranches.length &&
+      findRemoteBranch(mainCheckout, settings.mainBranch) !== "there"
+    )
+      throw new CommandFailure(
+        `The remote did not answer, or has no branch ${settings.mainBranch}: no branch was created.`,
+        EXIT_CODE_NOT_USABLE,
+      )
     const outcomes = featureBranches.map((branch) => {
-      if (fetchRemoteBranch(mainCheckout, branch))
+      if (findRemoteBranch(mainCheckout, branch) === "there")
         return `kept: ${branch} is on the remote`
       try {
         createRemoteBranch(mainCheckout, branch, settings.mainBranch)

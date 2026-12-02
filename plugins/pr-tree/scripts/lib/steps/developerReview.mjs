@@ -36,9 +36,13 @@ import { UNDECIDED } from "./stepOutcome.mjs"
  */
 export function evaluateDeveloperReview(
   { pr },
-  { stateOfEarlierSteps, reviewedLabel, stepIds, isLaunchLive },
+  { stateOfEarlierSteps, reviewedLabel, stepIds, isLaunchLive, isFollowUpLive },
 ) {
-  if (!pr || pr.state === "closed") return UNDECIDED
+  // While a follow-up works, what the developer reviewed is being changed: a sign of
+  // review still on the pull request (a label stays when it is made a draft again)
+  // stands for nothing, and nothing is the developer's move.
+  if (!pr || pr.state === "closed" || (isFollowUpLive && pr.state !== "merged"))
+    return UNDECIDED
   const label = pr.labels.find((each) => each.name === reviewedLabel)
   // Opened ready and never marked ready is no review; a label counts even when GitHub no
   // longer says when it was put on.

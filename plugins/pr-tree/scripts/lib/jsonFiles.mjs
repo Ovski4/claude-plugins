@@ -92,3 +92,13 @@ export function writeJsonFile(file, content) {
   fs.writeFileSync(fileBeingWritten, `${JSON.stringify(content, null, 2)}\n`)
   fs.renameSync(fileBeingWritten, file)
 }
+
+/**
+ * Adds one line to a JSON-lines file, created with its folder when it is not there.
+ * @param {string} file
+ * @param {unknown} value what the line holds
+ */
+export function appendJsonLine(file, value) {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.appendFileSync(file, `${JSON.stringify(value)}\n`)
+}

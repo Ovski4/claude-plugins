@@ -522,3 +522,31 @@ test("in a repo without the report step, the review is the developer's move once
     ],
   )
 })
+
+test("while a follow-up works, the review waits, whatever sign of review the pull request still carries", () => {
+  const settings = buildSettings({ github: { reviewedLabel: "reviewed" } })
+  const labelled = buildPrFacts(
+    {
+      ...DRAFT,
+      labels: [{ name: "reviewed", addedAt: "2026-11-27T08:40:00Z" }],
+    },
+    "2026-11-27T08:35:00Z",
+  )
+  const launches = [
+    NC_1435_LAUNCH,
+    {
+      ...NC_1435_LAUNCH,
+      kind: /** @type {const} */ ("follow-up"),
+      at: "2026-11-27T09:00:00.000Z",
+    },
+  ]
+  assert.deepEqual(
+    [{ pr: labelled }, { pr: labelled, launches }].map((facts) =>
+      describeStepOfNc1435("developer-review", facts, { settings }),
+    ),
+    [
+      '[x] 13. Reviewed by you (developer-review): done, observed by github; labelled "reviewed" 2026-11-27T08:40:00Z',
+      "[ ] 13. Reviewed by you (developer-review): waiting, observed by github",
+    ],
+  )
+})

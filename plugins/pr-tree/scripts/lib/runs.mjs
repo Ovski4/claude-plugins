@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import { fillPlaceholders } from "./commandPlaceholders.mjs"
-import { readJsonLines } from "./jsonFiles.mjs"
+import { appendJsonLine, readJsonLines } from "./jsonFiles.mjs"
 
 /** The steps whose commands the settings give, per package. */
 export const PACKAGE_COMMAND_STEPS = /** @type {const} */ (["setup", "checks"])
@@ -56,13 +56,8 @@ const RUNS_FILE = "runs.jsonl"
  * @param {string} leafFolder
  * @param {Run} run
  */
-export function appendRun(leafFolder, run) {
-  fs.mkdirSync(leafFolder, { recursive: true })
-  fs.appendFileSync(
-    path.join(leafFolder, RUNS_FILE),
-    `${JSON.stringify(run)}\n`,
-  )
-}
+export const appendRun = (leafFolder, run) =>
+  appendJsonLine(path.join(leafFolder, RUNS_FILE), run)
 
 /**
  * Records that an agent starts a step.

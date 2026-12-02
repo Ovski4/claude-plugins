@@ -11,7 +11,7 @@ import { measureLeaf } from "./countLeafLines.mjs"
 import { buildDeveloperQueue } from "./developerQueue.mjs"
 import { findDriftOfLeaf } from "./drift.mjs"
 import { computeIntegrationSteps } from "./integrationSteps.mjs"
-import { findBranchOfLaunchedLeaf } from "./launches.mjs"
+import { findBranchOfLaunchedLeaf, isLaunchLive } from "./launches.mjs"
 import { findLeafPlace } from "./leafPlace.mjs"
 import { findLeafStatus } from "./leafStatus.mjs"
 import {
@@ -153,7 +153,7 @@ export function computeLeafChecklist(
   const excludedGlobs = settings.lineCap.excluded
   const size = measureLeaf(leafFacts, excludedGlobs, planSettings)
   const applicableSteps = listStepsOfLeaf(leaf, settings.steps)
-  const contextBeforeLaunchIsKnown = {
+  const contextWithoutLaunchLiveness = {
     leaf,
     planSettings,
     excludedGlobs,
@@ -164,22 +164,24 @@ export function computeLeafChecklist(
     size,
     stepIds: applicableSteps.map((step) => step.id),
   }
-  // A launch is live until the orchestrator ends it, or its agent finishes: a report
-  // accepted after the launch (an earlier one is of an earlier launch) or, in a repo
-  // that turned the report off, its pull request opened and reviewed by its author.
-  const hasAgentFinished = contextBeforeLaunchIsKnown.stepIds.includes("report")
-    ? leafFacts.report !== null &&
-      leafFacts.report.acceptedAt >= /** @type {string} */ (lastLaunch?.at)
-    : evaluatePr(leafFacts, {
-        ...contextBeforeLaunchIsKnown,
+  const isLive = isLaunchLive(lastLaunch, {
+    reportAcceptedAt: leafFacts.report?.acceptedAt ?? null,
+    hasReportStep: contextWithoutLaunchLiveness.stepIds.includes("report"),
+    isPrMerged: leafFacts.pr?.state === "merged",
+    // The rule of the step `pr` reads neither the launch nor the earlier steps.
+    isPrStepDone:
+      evaluatePr(leafFacts, {
+        ...contextWithoutLaunchLiveness,
         isLaunchLive: false,
+        isFollowUpLive: false,
         stateOfEarlierSteps: {},
-      }).state === "done"
-  const isLaunchLive =
-    lastLaunch !== undefined &&
-    lastLaunch.ended === undefined &&
-    !hasAgentFinished
-  const context = { ...contextBeforeLaunchIsKnown, isLaunchLive }
+      }).state === "done",
+  })
+  const context = {
+    ...contextWithoutLaunchLiveness,
+    isLaunchLive: isLive,
+    isFollowUpLive: isLive && lastLaunch?.kind === "follow-up",
+  }
   // The rules run in checklist order: each is told what the earlier ones decided.
   /** @type {Record<string, import("./steps/stepOutcome.mjs").StepOutcome>} */
   const outcomeOfStep = {}
@@ -211,7 +213,7 @@ export function computeLeafChecklist(
     // A step its own rule leaves undecided is running when an agent is at work and the
     // step is the first one of the agent that is not done, or the agent marked its start.
     const isRunningByDefault =
-      isLaunchLive &&
+      isLive &&
       (id === firstAgentStepNotDone?.id || hasStartMarker(leafFacts.runs, id))
     return {
       id,
@@ -241,7 +243,7 @@ export function computeLeafChecklist(
     },
     steps,
     launch: {
-      live: isLaunchLive,
+      live: isLive,
       slot: lastLaunch?.slot ?? null,
       since: lastLaunch?.at ?? null,
       branch: lastLaunch?.branch ?? null,
@@ -257,6 +259,16 @@ export function computeLeafChecklist(
  */
 export const listLeavesOfState = (state) =>
   state.groups.flatMap((group) => group.leaves)
+
+/**
+ * @param {State} state
+ * @param {string} leafId a leaf of the state's plan
+ * @returns {LeafState}
+ */
+export const findLeafState = (state, leafId) =>
+  /** @type {LeafState} */ (
+    listLeavesOfState(state).find((leaf) => leaf.id === leafId)
+  )
 
 /**
  * @param {object} facts

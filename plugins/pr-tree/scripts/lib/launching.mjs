@@ -1,8 +1,12 @@
 // @ts-check
 // Whether a leaf may be launched now, and in which slot: decided from the state of its
-// plan. Pure.
+// plan, without reading anything. And the record of a launch, once it is decided.
 import { keepProblems } from "./commandFailure.mjs"
-import { listLeavesOfState } from "./computeState.mjs"
+import fs from "node:fs"
+import path from "node:path"
+import { hashJsonValue } from "./approval.mjs"
+import { findLeafState, listLeavesOfState } from "./computeState.mjs"
+import { appendLaunch } from "./launches.mjs"
 
 /**
  * @param {import("./computeState.mjs").State} state
@@ -63,9 +67,7 @@ const listProblemsOfLeaf = (leafState, kind) =>
  *   none when it can
  */
 export function listLaunchProblems({ plan, leaf, state, kind }) {
-  const leafState = /** @type {import("./computeState.mjs").LeafState} */ (
-    listLeavesOfState(state).find((each) => each.id === leaf.id)
-  )
+  const leafState = findLeafState(state, leaf.id)
   const liveLeafIds = listLeavesWithLiveLaunch(state).map((each) => each.id)
   const resourcesHeld = plan.leaves
     .filter((each) => liveLeafIds.includes(each.id))
@@ -81,4 +83,23 @@ export function listLaunchProblems({ plan, leaf, state, kind }) {
           `it uses "${resource}", which the leaf ${by} holds while its agent works`,
       ),
   ])
+}
+
+/**
+ * Writes the brief of a launch, then records the launch: from then on an agent is at
+ * work on the leaf, in its slot.
+ * @param {object} input
+ * @param {string} input.planFolder
+ * @param {string} input.briefFile where the brief goes
+ * @param {string} input.brief
+ * @param {Omit<import("./launches.mjs").Launch, "at" | "briefHash">} input.launch
+ */
+export function recordLaunch({ planFolder, briefFile, brief, launch }) {
+  fs.mkdirSync(path.dirname(briefFile), { recursive: true })
+  fs.writeFileSync(briefFile, brief)
+  appendLaunch(planFolder, {
+    ...launch,
+    at: new Date().toISOString(),
+    briefHash: hashJsonValue(brief),
+  })
 }

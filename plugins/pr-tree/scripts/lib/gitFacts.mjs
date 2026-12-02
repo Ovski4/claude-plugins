@@ -247,32 +247,50 @@ export const listPathsAtCommit = (repoFolder, commit) =>
   )
 
 /**
- * Creates a branch on the remote from the remote's own state of another, then reads it
- * back: nothing of this clone's local branches is pushed.
+ * Asks the remote whether it has a branch, and reads the branch when it does.
+ * @param {string} repoFolder
+ * @param {string} branch "feature/NC-1520"
+ * @returns {"there" | "missing" | "unreachable"} `unreachable`: the remote did not
+ *   answer, so nothing is known of the branch
+ */
+export function findRemoteBranch(repoFolder, branch) {
+  try {
+    execFileSync(
+      "git",
+      ["ls-remote", "--exit-code", "--heads", "origin", `refs/heads/${branch}`],
+      { cwd: repoFolder, stdio: "ignore" },
+    )
+  } catch (error) {
+    // Git ends with 2 when the remote answered and has no such branch.
+    return /** @type {{ status?: number }} */ (error).status === 2
+      ? "missing"
+      : "unreachable"
+  }
+  runGit(repoFolder, "fetch", "--quiet", "origin", branch)
+  return "there"
+}
+
+/**
+ * Creates a branch on the remote where the remote's main branch was when this clone
+ * last fetched it, then reads it back: nothing of this clone's local branches is pushed.
+ * A branch the remote has already is never moved: the push is refused.
  * @param {string} repoFolder
  * @param {string} branch the branch to create: "feature/NC-1520"
- * @param {string} fromBranch the remote branch it starts from: "main"
+ * @param {string} fromBranch a branch of the remote, fetched: "main"
  * @throws {Error} when the remote refuses
  */
 export function createRemoteBranch(repoFolder, branch, fromBranch) {
-  runGit(repoFolder, "fetch", "--quiet", "origin", fromBranch)
   runGit(
     repoFolder,
     "push",
     "--quiet",
+    // An empty expected value: the push passes only when the remote has no such branch.
+    `--force-with-lease=refs/heads/${branch}:`,
     "origin",
     `refs/remotes/origin/${fromBranch}:refs/heads/${branch}`,
   )
   runGit(repoFolder, "fetch", "--quiet", "origin", branch)
 }
-
-/**
- * @param {string} repoFolder
- * @param {string} branch a branch of the remote
- * @returns {boolean} false when the remote does not have it, or cannot be reached
- */
-export const fetchRemoteBranch = (repoFolder, branch) =>
-  tryGit(repoFolder, "fetch", "--quiet", "origin", branch) !== null
 
 /**
  * @param {string} repoFolder

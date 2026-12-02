@@ -25,20 +25,52 @@ import {
  * @property {string} briefFixed the fixed text, with its slots
  * @property {number} [slot] the slot of the agent, known once the leaf is launched:
  *   which of the agents running together it is, from 0
+ * @property {{ isMerged: boolean, branch: string | null }} [stackedOnAtLaunch] for a
+ *   stacked leaf, where the leaf it is stacked on stands when it is launched: `isMerged`,
+ *   its pull request is merged, so the leaf is no longer stacked and starts from its
+ *   target branch; `branch`, the branch it was launched on, null when it never was
  */
 
 /** @param {string[]} items */
 const listInMarkdown = (items) => items.map((item) => `- ${item}`).join("\n")
 
 /**
- * Where the leaf is written and what its PR targets.
- * @param {Pick<BriefFacts, "plan" | "leaf" | "settings" | "mainCheckout">} facts
+ * @param {number | undefined} slot
+ * @param {import("./settings.mjs").Settings} settings
+ * @returns {string[]} the sentence that gives an agent its slot and ports; none before
+ *   the launch
  */
-export function locateLeafWork({ plan, leaf, settings, mainCheckout }) {
+function describeSlot(slot, settings) {
+  if (slot === undefined) return []
+  const portsOfSlot = Object.entries(settings.agentSlots.ports).map(
+    ([name, firstPort]) => `${name} ${firstPort + slot}`,
+  )
+  return [
+    `You are the agent of slot ${slot}${portsOfSlot.length ? `: your ports are ${portsOfSlot.join(", ")}, and no other` : ""}.`,
+  ]
+}
+
+/**
+ * Where the leaf is written and what its PR targets.
+ * @param {Pick<BriefFacts, "plan" | "leaf" | "settings" | "mainCheckout" | "stackedOnAtLaunch">} facts
+ */
+export function locateLeafWork({
+  plan,
+  leaf,
+  settings,
+  mainCheckout,
+  stackedOnAtLaunch,
+}) {
   const targetBranch = findTargetBranchOfEachLeaf(
     findTargetBranches(plan, settings),
   )[leaf.id].branch
-  const parentLeaf = plan.leaves.find((each) => each.id === leaf.stackedOn)
+  const parentLeaf = stackedOnAtLaunch?.isMerged
+    ? undefined
+    : plan.leaves.find((each) => each.id === leaf.stackedOn)
+  const parentBranch =
+    parentLeaf &&
+    (stackedOnAtLaunch?.branch ??
+      buildLeafBranchName(parentLeaf, plan.story, settings))
   return {
     worktree: path.join(
       mainCheckout,
@@ -50,12 +82,8 @@ export function locateLeafWork({ plan, leaf, settings, mainCheckout }) {
     parentLeaf,
     // A stacked leaf starts from the branch of the leaf it is stacked on, and its PR
     // targets that branch until the parent's PR is merged.
-    base: parentLeaf
-      ? buildLeafBranchName(parentLeaf, plan.story, settings)
-      : `origin/${targetBranch}`,
-    prBase: parentLeaf
-      ? buildLeafBranchName(parentLeaf, plan.story, settings)
-      : targetBranch,
+    base: parentBranch ?? `origin/${targetBranch}`,
+    prBase: parentBranch ?? targetBranch,
   }
 }
 
@@ -133,9 +161,6 @@ const INSTRUCTION_OF_STEP = {
 export function buildBrief(facts) {
   const { plan, leaf, settings, mainCheckout, briefFixed, slot } = facts
   const work = locateLeafWork(facts)
-  const portsOfSlot = Object.entries(settings.agentSlots.ports).map(
-    ([name, firstPort]) => `${name} ${firstPort + (slot ?? 0)}`,
-  )
   const describeLeaf = (/** @type {import("./plan.mjs").Leaf} */ each) =>
     `${each.id} « ${each.title} »`
   const leavesOfSameWave = plan.leaves.filter(
@@ -173,11 +198,7 @@ export function buildBrief(facts) {
       work.parentLeaf
         ? `Your PR is STACKED: its base is \`${work.prBase}\`, the branch of the leaf ${describeLeaf(work.parentLeaf)}, whose PR is not merged yet, so that your PR's diff shows only your work. The orchestrator retargets it to \`${work.targetBranch}\` once that PR is merged.`
         : `The PR targets \`${work.targetBranch}\`.`,
-      ...(slot === undefined
-        ? []
-        : [
-            `You are the agent of slot ${slot}${portsOfSlot.length ? `: your ports are ${portsOfSlot.join(", ")}, and no other` : ""}.`,
-          ]),
+      ...describeSlot(slot, settings),
     ]),
     context: [
       leaf.context,
@@ -275,3 +296,52 @@ export function buildBrief(facts) {
       "The fields of the report file: the PR's URL; the size; the files touched; the exported names with their signatures; the test names; the result of each check; the findings of the simplify step and of the review, applied and skipped; every lockfile change to a package this leaf does not own; the existing files touched outside what the leaf owns; the choices this brief did not settle and what you chose; the open questions with their options; what slowed you down or what this brief got wrong, one line each.",
   })
 }
+
+/**
+ * The brief of a follow-up: an agent takes up a leaf whose first agent finished.
+ * @param {object} facts
+ * @param {{ key: string }} facts.story
+ * @param {import("./plan.mjs").Leaf} facts.leaf
+ * @param {import("./settings.mjs").Settings} facts.settings
+ * @param {string} facts.whatToDo what the follow-up is for, in the orchestrator's words
+ * @param {string | null} facts.pullRequestUrl the leaf's pull request; null without one
+ * @param {string} facts.worktree the leaf's worktree
+ * @param {string} facts.branch the leaf's branch
+ * @param {number} facts.slot the slot of the follow-up's agent
+ * @param {string} facts.firstBriefFile the brief the leaf's first agent received
+ * @returns {string} in Markdown
+ */
+export const buildFollowUpBrief = ({
+  story,
+  leaf,
+  settings,
+  whatToDo,
+  pullRequestUrl,
+  worktree,
+  branch,
+  slot,
+  firstBriefFile,
+}) =>
+  [
+    `You take up the leaf ${leaf.id} « ${leaf.title} » of the story ${story.key}, whose agent finished. Its pull request: ${pullRequestUrl ?? "none yet"}.`,
+    "",
+    "## What to do",
+    "",
+    whatToDo,
+    "",
+    "## Where",
+    "",
+    listInMarkdown([
+      `Worktree: \`${worktree}\`, branch \`${branch}\`. Work ONLY there.`,
+      ...describeSlot(slot, settings),
+      `The brief the leaf's first agent received holds the rules, which hold for you too. Read it first: \`${firstBriefFile}\`.`,
+    ]),
+    "",
+    "## Steps",
+    "",
+    "1. One commit per change, then push.",
+    "2. `pr-tree run checks`, then `pr-tree gate`.",
+    "3. Reply in the PR threads you settle, and resolve them.",
+    "4. Write your report and register it with `pr-tree report <file>`: it is your last act.",
+    "",
+  ].join("\n")

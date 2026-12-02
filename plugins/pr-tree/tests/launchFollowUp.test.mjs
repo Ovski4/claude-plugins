@@ -36,6 +36,10 @@ test("a follow-up takes up a reported leaf in its worktree, with a short brief, 
   )
 
   openPullRequestAndReport()
+  assert.equal(
+    repo.runPrTree("", "launch", "4.2", "--follow-up", " ").errorOutput,
+    `${cannot}- what the follow-up is for is empty\n`,
+  )
   fs.renameSync(worktree, `${worktree}-moved`)
   assert.equal(
     takeUp("4.2").errorOutput,
@@ -72,6 +76,10 @@ test("a follow-up takes up a reported leaf in its worktree, with a short brief, 
   assert.match(
     fs.readFileSync(briefFile, "utf8"),
     /^You take up the leaf 4\.2 « Compact day timeline » of the story NC-1499, whose agent finished\. Its pull request: https:\/\/github\.com\/example-org\/navixis\/pull\/2105\.\n\n## What to do\n\nRename the prop\.\n/,
+  )
+  assert.match(
+    fs.readFileSync(briefFile, "utf8"),
+    /^- You are the agent of slot 0\.$/m,
   )
   const [firstRun, followUp] = readLaunches(planFolder)
   assert.deepEqual(

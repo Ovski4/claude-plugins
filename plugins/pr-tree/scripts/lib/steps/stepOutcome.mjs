@@ -23,6 +23,8 @@
  * @property {import("../countLeafLines.mjs").LeafSize | null} size the leaf's size; null
  *   before the leaf has a branch
  * @property {boolean} isLaunchLive whether an agent is at work on the leaf
+ * @property {boolean} isFollowUpLive whether that agent takes up a leaf whose first
+ *   agent finished
  * @property {import("../leafPlace.mjs").LeafPlace} place where the leaf stands among
  *   the leaves of its plan
  * @property {boolean} isSelfReviewRequired whether the repo asks the author of a pull
