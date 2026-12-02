@@ -28,6 +28,8 @@ import { execFileSync } from "node:child_process"
  * @property {string | null} lastMarkedReadyAt when it was last marked "ready for
  *   review"; null for one that never was
  * @property {number} selfReviewCount the reviews its own author submitted
+ * @property {string[]} authorComments the texts of the comments its own author wrote on
+ *   its conversation, the last 50
  * @property {number} resolvedThreadCount
  * @property {{ url: string, isByAuthor: boolean }[]} openThreads the review threads not
  *   resolved; `isByAuthor`: the pull request's author started it
@@ -45,6 +47,7 @@ const PULL_REQUEST_FIELDS = `
   number url baseRefName headRefOid isDraft state mergedAt body additions
   author { login }
   reviews(first: 50) { nodes { author { login } } }
+  comments(last: 50) { nodes { author { login } body } }
   reviewThreads(first: 50) {
     nodes { isResolved comments(first: 1) { nodes { url author { login } } } }
   }
@@ -156,6 +159,9 @@ function readPullRequest(pullRequest) {
       : pullRequest.isDraft,
     lastMarkedReadyAt: pullRequest.lastReadyEvent.nodes[0]?.createdAt ?? null,
     selfReviewCount: pullRequest.reviews.nodes.filter(isByAuthor).length,
+    authorComments: pullRequest.comments.nodes
+      .filter(isByAuthor)
+      .map((/** @type {{ body: string }} */ comment) => comment.body),
     resolvedThreadCount: threads.filter(
       (/** @type {any} */ thread) => thread.isResolved,
     ).length,

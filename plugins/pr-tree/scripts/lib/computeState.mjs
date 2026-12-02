@@ -161,6 +161,7 @@ export function computeLeafChecklist(
     isLaunchLive,
     place,
     isSelfReviewRequired: isSelfReviewRequired(settings.steps),
+    selfReviewMarker: settings.github.selfReviewMarker,
     size,
     stepIds: applicableSteps.map((step) => step.id),
   }

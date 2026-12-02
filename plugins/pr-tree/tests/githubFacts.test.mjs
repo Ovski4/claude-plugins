@@ -50,6 +50,7 @@ test("a draft an agent opened gives its number, its base, its self-reviews and i
     wasOpenedAsDraft: true,
     lastMarkedReadyAt: null,
     selfReviewCount: 1,
+    authorComments: [],
     resolvedThreadCount: 0,
     openThreads: [],
     imageCount: 0,

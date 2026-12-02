@@ -91,7 +91,10 @@ const PAGE_LANGUAGES = /** @type {const} */ (["fr", "en"])
  * @property {import("./stepCatalog.mjs").StepOverrides} steps
  * @property {{ baseUrl: string, statuses: Record<string, Record<string, string>> } | null} jira
  *   null: the repo does not use Jira
- * @property {{ pollSeconds: number }} github
+ * @property {{ pollSeconds: number, selfReviewMarker: string }} github `pollSeconds`:
+ *   how long an answer of GitHub is reused. `selfReviewMarker`: a comment of a PR's
+ *   author holding this text counts as the author's self-review, as a review would, for
+ *   tools that post their review as a comment ("Claude PR Review" by default)
  * @property {{ port: number }} server
  */
 
@@ -150,7 +153,12 @@ const SETTINGS_SHAPE = objectOf({
       statuses: optional(tableOf(tableOf(filledText))),
     }),
   ),
-  github: optional(objectOf({ pollSeconds: optional(wholeNumber) })),
+  github: optional(
+    objectOf({
+      pollSeconds: optional(wholeNumber),
+      selfReviewMarker: optional(filledText),
+    }),
+  ),
   server: optional(objectOf({ port: optional(wholeNumber) })),
 })
 
@@ -198,7 +206,11 @@ function applyDefaults(fileContent) {
     defaultTool: fileContent.defaultTool ?? null,
     steps: fileContent.steps ?? {},
     jira: fileContent.jira ? { statuses: {}, ...fileContent.jira } : null,
-    github: { pollSeconds: DEFAULT_GITHUB_POLL_SECONDS, ...fileContent.github },
+    github: {
+      pollSeconds: DEFAULT_GITHUB_POLL_SECONDS,
+      selfReviewMarker: "Claude PR Review",
+      ...fileContent.github,
+    },
     server: { port: DEFAULT_SERVER_PORT, ...fileContent.server },
   }
 }

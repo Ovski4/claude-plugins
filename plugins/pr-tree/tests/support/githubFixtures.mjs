@@ -57,6 +57,8 @@ export const buildReviewThread = (isResolved, authorLogin, position = 1) => ({
  *   account was deleted since
  * @param {ReturnType<typeof buildReviewThread>[]} [changes.threads]
  * @param {number} [changes.additions] the lines its diff adds
+ * @param {{ login: string, body: string }[]} [changes.comments] the comments of its
+ *   conversation
  * @param {object[] | null} [changes.checks] null for a commit no check ran on
  * @param {object[]} [changes.events] its "ready" and "draft" events, oldest first; a
  *   "ready" event is told by its `createdAt`
@@ -70,6 +72,7 @@ export const buildPullRequestNode = ({
   body = "## What\n\nThe compact day timeline.\n",
   headCommit = "10e7f9c91a7209a0f723fccf607189070c7a786a",
   additions = 214,
+  comments = [],
   reviewAuthors = ["dev-account"],
   deletedAccountReviewCount = 0,
   threads = [],
@@ -94,6 +97,9 @@ export const buildPullRequestNode = ({
   body,
   additions,
   author: { login: "dev-account" },
+  comments: {
+    nodes: comments.map(({ login, body }) => ({ author: { login }, body })),
+  },
   reviews: {
     nodes: [
       ...reviewAuthors.map((login) => ({ author: { login } })),

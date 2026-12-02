@@ -97,6 +97,26 @@ test("a pull request into another branch, or closed without being merged, fails;
       "[ ] 8. Draft PR and self-review (pr): waiting, observed by github; #2102 draft, into NC-1434-seed-serial-selection; its author has not reviewed it",
     ],
   )
+  // A comment of the author holding the marker counts as a review; another's does not.
+  const commentedDraft = (/** @type {string} */ login) => ({
+    pr: buildPrFacts({
+      ...DRAFT,
+      reviewAuthors: [],
+      comments: [
+        { login, body: "## Claude PR Review\n\nNo finding." },
+        { login: "dev-account", body: "Pushed the fix." },
+      ],
+    }),
+  })
+  assert.deepEqual(
+    [commentedDraft("dev-account"), commentedDraft("another-reviewer")].map(
+      (facts) => describeStepOfNc1435("pr", facts),
+    ),
+    [
+      "[x] 8. Draft PR and self-review (pr): done, observed by github; #2102 draft, into NC-1434-seed-serial-selection; 1 self-review(s), 0 thread(s) resolved, 0 open",
+      "[ ] 8. Draft PR and self-review (pr): waiting, observed by github; #2102 draft, into NC-1434-seed-serial-selection; its author has not reviewed it",
+    ],
+  )
   // A repo that asks for no self-review, and a leaf that is not stacked.
   assert.equal(
     describeStepOfNc1435(

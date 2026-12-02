@@ -27,6 +27,8 @@
  *   the leaves of its plan
  * @property {boolean} isSelfReviewRequired whether the repo asks the author of a pull
  *   request to review it
+ * @property {string} selfReviewMarker the text that makes a comment of a PR's author
+ *   count as its self-review
  * @property {string[]} stepIds the steps the leaf has, in checklist order
  * @property {Record<string, StepOutcome["state"]>} stateOfEarlierSteps per step id, what
  *   the rules of the steps before this one in the checklist decided
