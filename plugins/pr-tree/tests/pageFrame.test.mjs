@@ -27,7 +27,7 @@ test("the copy of the shared stylesheet keeps the look's tokens, so that a drift
   )
   assert.match(
     pageBase,
-    /^\/\* A copy of pageBase\.css of the plugin figma-component-inventory, version 0\.4\.0 /,
+    /^\/\* A copy of pageBase\.css of the plugin figma-component-inventory, version 0\.4\.1 /,
   )
   for (const token of [
     "--page-background: #f8fafc;",

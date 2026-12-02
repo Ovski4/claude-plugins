@@ -326,8 +326,23 @@ h1 {
   background: var(--verdict, var(--text));
   color: var(--surface);
 }
+/* The radio button of a choice is out of sight, not removed: removed, the keyboard could
+   not reach it. Its label is outlined while it holds the focus. */
+.correction-choices label {
+  position: relative;
+}
 .correction-choices input {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.correction-choices label:has(input:focus-visible) {
+  /* Not the label's own colour: a picked choice is filled, its text in the surface's. */
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
 }
 .feedback-summary {
   display: flex;

@@ -247,27 +247,6 @@
   gap: 8px;
   align-items: baseline;
 }
-/* The shared look removes a choice's radio button from the page, which takes it from the
-   keyboard too. Here it stays reachable: out of sight, its label outlined while it holds
-   the focus. */
-.correction-choices label {
-  position: relative;
-}
-.correction-choices input {
-  display: block;
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-.correction-choices label:has(input:focus-visible) {
-  /* Not the label's own colour: a picked choice is filled, its text in the surface's. */
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
-}
-
 /* The Follow view. */
 :root {
   /* The states of a step, of a leaf and of a feature branch. */
