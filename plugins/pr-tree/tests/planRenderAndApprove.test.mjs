@@ -188,7 +188,7 @@ test("plan approve stamps a rendered plan that holds every rule, writes plan.md 
   }
   assert.equal(
     refusalOf("--authorization", "  "),
-    "2 The developer's authorization is missing: give their own words with --authorization. Usage: pr-tree plan approve <story> --authorization \"<the developer's own words>\"\n",
+    "2 The developer's authorization is missing: give their own words with --authorization. Usage: pr-tree plan approve <story> (--authorization \"<the developer's own words>\" | --inbox <the id of their approval in the inbox>)\n",
   )
   assert.equal(
     refusalOf("--authorization", AUTHORIZATION),

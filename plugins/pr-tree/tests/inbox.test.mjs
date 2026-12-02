@@ -288,3 +288,59 @@ test("an item is checked against the plan as it is: its leaves, its questions, i
     ],
   )
 })
+
+test("plan approve takes the developer's approval from the inbox, for the plan they read only, and consumes it", (testContext) => {
+  const { repo, runPlan, writePlan, plan, readJson } =
+    createRepoWithFilledPlan(testContext)
+  runPlan("render", "NC-1499")
+  const add = () =>
+    repo
+      .runPrTree(
+        "",
+        "inbox",
+        "add",
+        "NC-1499",
+        "--type",
+        "plan-approved",
+        "--authorization",
+        "Go ahead, draft PRs only.",
+      )
+      .output.match(/: (\S+) \(plan-approved/)?.[1] ?? ""
+  const approvalOfFirstPlan = add()
+  /** @param {string} id */
+  const approveFromInbox = (id) => runPlan("approve", "NC-1499", "--inbox", id)
+  assert.equal(
+    approveFromInbox("20261202T000000000Z-plan-approved-000000").errorOutput,
+    'The inbox of NC-1499 has no approval "20261202T000000000Z-plan-approved-000000" to act on: see pr-tree inbox list NC-1499.\n',
+  )
+  // The plan changed after the developer approved it: their approval is of another plan.
+  writePlan({ ...plan, developerDecisions: ["Keep the 24 columns."] })
+  runPlan("render", "NC-1499")
+  assert.equal(
+    approveFromInbox(approvalOfFirstPlan).errorOutput,
+    `plan.json changed since the developer approved it: their approval ${approvalOfFirstPlan} is of another plan. Render the plan, and ask them to read and approve it again.\n`,
+  )
+
+  const approvalOfPlanAsItIs = add()
+  assert.match(
+    approveFromInbox(approvalOfPlanAsItIs).output,
+    /^The plan of NC-1499 is approved, with the developer's authorization: « Go ahead, draft PRs only\. »\n/,
+  )
+  assert.deepEqual(
+    [
+      readJson("plan.json").approval.authorization,
+      readJson("plan.json").approval.via,
+    ],
+    ["Go ahead, draft PRs only.", "chat"],
+  )
+  // Consumed: it does not approve a later plan.
+  assert.match(
+    approveFromInbox(approvalOfPlanAsItIs).errorOutput,
+    /^The inbox of NC-1499 has no approval /,
+  )
+  assert.equal(
+    repo.runPrTree("", "inbox", "list", "NC-1499").output.trim().split("\n")
+      .length,
+    1,
+  )
+})

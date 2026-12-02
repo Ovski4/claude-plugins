@@ -1,9 +1,9 @@
 // @ts-check
-// pr-tree plan approve <story> --authorization "<the developer's words>": stamps the
+// pr-tree plan approve <story> --authorization "<the developer's words>", or --inbox
+// <id> for an approval they gave in the page, kept in the inbox: stamps the
 // plan as approved and writes plan.md. The orchestrator runs it only when the developer
 // said, in their own message, that they approve the plan and what they authorize the
 // agents to do.
-// TODO: approving from the page (--inbox <item>) is missing: it comes with the inbox.
 import fs from "node:fs"
 import path from "node:path"
 import { buildApproval, hashPlan } from "../lib/approval.mjs"
@@ -25,6 +25,7 @@ import {
   renderPlan,
 } from "../lib/planRender.mjs"
 import { describePlanProblems } from "../lib/planRules.mjs"
+import { consumeInboxItem, readInboxItems } from "../lib/inbox.mjs"
 import { readSpecsSources } from "../lib/planSources.mjs"
 import { buildPlanSummary, PLAN_SUMMARY_FILE } from "../lib/planSummary.mjs"
 
@@ -41,15 +42,38 @@ const formatLocalDay = (date) =>
 /** @type {import("../cli.mjs").Command} */
 export const planApproveCommand = {
   usage:
-    'pr-tree plan approve <story> --authorization "<the developer\'s own words>"',
+    'pr-tree plan approve <story> (--authorization "<the developer\'s own words>" | --inbox <the id of their approval in the inbox>)',
   argumentCount: 1,
-  options: ["authorization"],
+  options: ["authorization", "inbox"],
   run([story], { currentFolder, print, options }) {
     const { mainCheckout, settings, planFolder, plan } = openStoryPlan(
       currentFolder,
       story,
     )
-    const authorization = options.authorization?.trim()
+    // An approval given in the page waits in the inbox, with the hash of the plan the
+    // page showed: it stands for that plan only.
+    const approvalInInbox =
+      options.inbox === undefined
+        ? undefined
+        : readInboxItems(planFolder).find(
+            (item) =>
+              item.id === options.inbox &&
+              item.type === "plan-approved" &&
+              item.consumedAt === undefined,
+          )
+    if (options.inbox !== undefined && !approvalInInbox)
+      throw new CommandFailure(
+        `The inbox of ${story} has no approval "${options.inbox}" to act on: see pr-tree inbox list ${story}.`,
+        EXIT_CODE_NOT_USABLE,
+      )
+    if (approvalInInbox && approvalInInbox.planHash !== hashPlan(plan))
+      throw new CommandFailure(
+        `plan.json changed since the developer approved it: their approval ${approvalInInbox.id} is of another plan. Render the plan, and ask them to read and approve it again.`,
+        EXIT_CODE_NOT_USABLE,
+      )
+    const authorization = (
+      approvalInInbox?.authorization ?? options.authorization
+    )?.trim()
     if (!authorization)
       throw new CommandFailure(
         `The developer's authorization is missing: give their own words with --authorization. Usage: ${planApproveCommand.usage}`,
@@ -88,7 +112,7 @@ export const planApproveCommand = {
       ...plan,
       approval: buildApproval({
         plan,
-        via: "chat",
+        via: approvalInInbox?.via ?? "chat",
         authorization,
         today: formatLocalDay(new Date()),
         gitCommit: commit,
@@ -110,6 +134,8 @@ export const planApproveCommand = {
       briefFixed,
     })
     writePlanIndex(mainCheckout)
+    if (approvalInInbox)
+      consumeInboxItem(planFolder, approvalInInbox.id, new Date().toISOString())
     print(
       [
         `The plan of ${story} is approved, with the developer's authorization: « ${authorization} »`,
