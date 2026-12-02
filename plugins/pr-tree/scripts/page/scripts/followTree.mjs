@@ -34,6 +34,20 @@ function drawNodePick(view, node, name) {
 }
 
 /**
+ * A click anywhere on the row picks its node, as its name's button does; a link or a
+ * button of the row keeps its own click.
+ * @param {HTMLTableRowElement} row
+ * @returns {HTMLTableRowElement} the same row
+ */
+function makeRowPickable(row) {
+  row.addEventListener("click", (event) => {
+    if (!(/** @type {Element} */ (event.target).closest("a, button")))
+      /** @type {HTMLButtonElement} */ (row.querySelector(".node-pick")).click()
+  })
+  return row
+}
+
+/**
  * @param {FollowView} view
  * @param {{ number: number, url: string } | null} pullRequest
  * @returns {HTMLTableCellElement} the pull request's number as a link, or a dash
@@ -75,61 +89,65 @@ function drawLeafRowOfTree(view, leaf) {
   const sizeZone = /** @type {{ zone?: string }} */ (
     leaf.steps.find((step) => step.id === "code")?.facts
   ).zone
-  return createElement("tr", { "data-followed-leaf": leaf.id }, [
-    createElement("td", {}, [
-      drawNodePick(
-        view,
-        { kind: "leaf", id: leaf.id },
-        `${leaf.id} · ${leaf.title}`,
-      ),
-      leaf.stackedOn === null
-        ? null
-        : createElement("span", {
-            className: "leaf-detail",
-            text: translate("breakdown.stackedOn", { leaf: leaf.stackedOn }),
-          }),
-      driftCount
-        ? createElement("span", {
-            className: "leaf-detail drift-tag",
-            text: translate("tree.drift", { count: driftCount }),
-          })
-        : null,
-    ]),
-    drawPullRequestCell(view, leaf.pr),
-    createElement("td", {
-      className: sizeZone === undefined ? undefined : `size ${sizeZone}`,
-      title:
-        leaf.lines.countedOn === "pr" ? translate("tree.linesOfPr") : undefined,
-      text:
-        leaf.lines.count === null
-          ? translate("tree.estimate", { lines: leaf.lines.estimate })
-          : String(leaf.lines.count),
-    }),
-    createElement("td", { className: "step-marks" }, [
-      createElement(
-        "span",
-        { className: "step-group" },
-        drawMarks(
+  return makeRowPickable(
+    createElement("tr", { "data-followed-leaf": leaf.id }, [
+      createElement("td", {}, [
+        drawNodePick(
           view,
-          leaf.steps.filter((step) => agentStepIds.includes(step.id)),
-          labelOfStep,
+          { kind: "leaf", id: leaf.id },
+          `${leaf.id} · ${leaf.title}`,
         ),
-      ),
-      createElement(
-        "span",
-        { className: "step-group" },
-        drawMarks(
-          view,
-          leaf.steps.filter((step) => !agentStepIds.includes(step.id)),
-          labelOfStep,
+        leaf.stackedOn === null
+          ? null
+          : createElement("span", {
+              className: "leaf-detail",
+              text: translate("breakdown.stackedOn", { leaf: leaf.stackedOn }),
+            }),
+        driftCount
+          ? createElement("span", {
+              className: "leaf-detail drift-tag",
+              text: translate("tree.drift", { count: driftCount }),
+            })
+          : null,
+      ]),
+      drawPullRequestCell(view, leaf.pr),
+      createElement("td", {
+        className: sizeZone === undefined ? undefined : `size ${sizeZone}`,
+        title:
+          leaf.lines.countedOn === "pr"
+            ? translate("tree.linesOfPr")
+            : undefined,
+        text:
+          leaf.lines.count === null
+            ? translate("tree.estimate", { lines: leaf.lines.estimate })
+            : String(leaf.lines.count),
+      }),
+      createElement("td", { className: "step-marks" }, [
+        createElement(
+          "span",
+          { className: "step-group" },
+          drawMarks(
+            view,
+            leaf.steps.filter((step) => agentStepIds.includes(step.id)),
+            labelOfStep,
+          ),
         ),
-      ),
+        createElement(
+          "span",
+          { className: "step-group" },
+          drawMarks(
+            view,
+            leaf.steps.filter((step) => !agentStepIds.includes(step.id)),
+            labelOfStep,
+          ),
+        ),
+      ]),
+      createElement("td", {
+        className: `node-status ${leaf.status}`,
+        text: describeLeafStatus(leaf, labelOfStep, translate),
+      }),
     ]),
-    createElement("td", {
-      className: `node-status ${leaf.status}`,
-      text: describeLeafStatus(leaf, labelOfStep, translate),
-    }),
-  ])
+  )
 }
 
 /**
@@ -142,34 +160,36 @@ function drawLeafRowOfTree(view, leaf) {
 function drawIntegrationRow(view, group, integration) {
   const { translate } = view
   const status = findIntegrationStatus(integration.steps)
-  return createElement(
-    "tr",
-    { className: "integration-row", "data-integration": group.branch },
-    [
-      createElement("td", {}, [
-        drawNodePick(
-          view,
-          { kind: "integration", branch: group.branch },
-          translate("tree.integration", {
-            branch: group.branch,
-            mainBranch: view.mainBranch,
-          }),
-        ),
-      ]),
-      drawPullRequestCell(view, integration.pr),
-      createElement("td", { text: translate("tree.none") }),
-      createElement("td", { className: "step-marks" }, [
-        createElement(
-          "span",
-          { className: "step-group" },
-          drawMarks(view, integration.steps, view.labelOfIntegrationStep),
-        ),
-      ]),
-      createElement("td", {
-        className: `node-status ${status}`,
-        text: translate(`integrationStatus.${status}`),
-      }),
-    ],
+  return makeRowPickable(
+    createElement(
+      "tr",
+      { className: "integration-row", "data-integration": group.branch },
+      [
+        createElement("td", {}, [
+          drawNodePick(
+            view,
+            { kind: "integration", branch: group.branch },
+            translate("tree.integration", {
+              branch: group.branch,
+              mainBranch: view.mainBranch,
+            }),
+          ),
+        ]),
+        drawPullRequestCell(view, integration.pr),
+        createElement("td", { text: translate("tree.none") }),
+        createElement("td", { className: "step-marks" }, [
+          createElement(
+            "span",
+            { className: "step-group" },
+            drawMarks(view, integration.steps, view.labelOfIntegrationStep),
+          ),
+        ]),
+        createElement("td", {
+          className: `node-status ${status}`,
+          text: translate(`integrationStatus.${status}`),
+        }),
+      ],
+    ),
   )
 }
 

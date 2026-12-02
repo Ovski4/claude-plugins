@@ -306,6 +306,19 @@ test("a row is picked by a click and let go by a second one or by Escape; the ar
   findPickButtons()[1].click()
   page.press("Escape")
   assert.equal(findPickButtons()[1].getAttribute("aria-pressed"), "false")
+  // A click elsewhere on the row picks it too; a click on its PR link does not.
+  const findSecondRow = () => {
+    const row = /** @type {HTMLElement} */ (findPickButtons()[1].closest("tr"))
+    return {
+      marks: /** @type {HTMLElement} */ (row.querySelector(".step-marks")),
+      link: /** @type {HTMLElement} */ (row.querySelector("a")),
+    }
+  }
+  findSecondRow().marks.click()
+  assert.equal(findPickButtons()[1].getAttribute("aria-pressed"), "true")
+  page.press("Escape")
+  findSecondRow().link.click()
+  assert.equal(findPickButtons()[1].getAttribute("aria-pressed"), "false")
 
   /** @param {string} key */
   const pressInTree = (key) =>

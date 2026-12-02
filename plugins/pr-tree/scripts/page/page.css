@@ -375,6 +375,22 @@
   font-family: ui-monospace, monospace;
   font-size: 12px;
 }
+/* A row of the Follow tree opens its panel: the name reads as a link, with an arrow
+   towards the panel, and the whole row lights up under the pointer. */
+.node-pick {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.node-pick::after {
+  content: " ›" / "";
+  color: var(--text-muted);
+}
+.follow-tree tbody tr:has(.node-pick) {
+  cursor: pointer;
+}
+.follow-tree tbody tr:has(.node-pick):hover td {
+  background: var(--page-background);
+}
 .node-pick[aria-pressed="true"] {
   background: var(--page-background);
   box-shadow: 0 0 0 2px var(--text);
