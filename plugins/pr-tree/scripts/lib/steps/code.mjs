@@ -27,7 +27,9 @@ export function evaluateCode(leafFacts, context) {
     limit: context.planSettings.lineLimit,
     excluded: context.excludedGlobs,
   }
-  if (size.zone === "over-limit") return { state: "failed", at: null, facts }
+  // A size GitHub gave counts the excluded files: it never fails the step.
+  if (size.zone === "over-limit" && size.countedOn === "branch")
+    return { state: "failed", at: null, facts }
   const checksRun = findLastCommandRun(runs, "checks")
   const wereChecksRunOnTheLeaf =
     !context.stepIds.includes("checks") ||

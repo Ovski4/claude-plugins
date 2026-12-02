@@ -158,6 +158,7 @@ export const FOLLOW_TEXTS = {
       "un push est arrivé après la pose de l'étiquette « {label} » : retire-la, puis remets-la une fois relue",
     "seen.review.reviewed": "marquée prête le {time}",
     "seen.review.reviewed.label": "étiquette « {label} » posée le {time}",
+    "seen.review.labelled": "étiquette « {label} » posée",
     "seen.review.mergedWithoutReview": "mergée sans avoir été marquée prête",
     "seen.review.mergedWithoutReview.label":
       "mergée sans l'étiquette « {label} »",
@@ -358,6 +359,7 @@ export const FOLLOW_TEXTS = {
       "a push came after the label “{label}” was put on: take it off, then put it on again once reviewed",
     "seen.review.reviewed": "marked ready {time}",
     "seen.review.reviewed.label": "labelled “{label}” {time}",
+    "seen.review.labelled": "labelled “{label}”",
     "seen.review.mergedWithoutReview":
       "merged without having been marked ready",
     "seen.review.mergedWithoutReview.label":

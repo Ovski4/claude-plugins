@@ -26,7 +26,10 @@ import {
   NC_1435_LEAF,
 } from "./support/leafFactsFixtures.mjs"
 import { buildLeaf, buildPlan } from "./support/planFixtures.mjs"
-import { buildReportOfNc1435 } from "./support/sessionFixtures.mjs"
+import {
+  buildReportOfNc1435,
+  NC_1435_GIT_FACTS,
+} from "./support/sessionFixtures.mjs"
 
 /** The draft the agent of NC-1435 opened: stacked, it targets the branch of the leaf 2. */
 const DRAFT = { number: 2102, base: "NC-1434-seed-serial-selection" }
@@ -476,5 +479,30 @@ test("with a label as the sign of review, the label counts, on a draft too, unti
       '[x] 13. Reviewed by you (developer-review): done, observed by github; merged without the label "reviewed"',
       '[x] 13. Reviewed by you (developer-review): done, observed by github; labelled "reviewed" 2026-11-27T10:12:29Z',
     ],
+  )
+})
+
+test("a size GitHub gave, excluded files included, never fails the code step", () => {
+  const line = describeStepOfNc1435("code", {
+    git: { ...NC_1435_GIT_FACTS, commits: [] },
+    pr: buildPrFacts({ ...DRAFT, additions: 900 }),
+  })
+  assert.match(line, /^\[ \] 3\. /)
+  assert.match(line, /900/)
+})
+
+test("a reviewed label whose time GitHub no longer gives counts, and says the pushes could not be compared", () => {
+  assert.equal(
+    describeStepOfNc1435(
+      "developer-review",
+      {
+        pr: buildPrFacts(
+          { ...DRAFT, labels: [{ name: "reviewed", addedAt: null }] },
+          "2026-11-27T10:30:00Z",
+        ),
+      },
+      { settings: buildSettings({ github: { reviewedLabel: "reviewed" } }) },
+    ),
+    '[x] 13. Reviewed by you (developer-review): done, observed by github; labelled "reviewed"; pushes after that could not be read',
   )
 })

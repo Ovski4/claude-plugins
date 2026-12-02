@@ -27,13 +27,13 @@ Two rules run through everything:
 
 ## What it needs
 
-| Needed                           | Why                                                                                                    |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Node 20 or later                 | To run the command. It uses Node's standard library only.                                              |
-| Git                              | Every state of a leaf's code is read from its branch.                                                  |
-| `.pr-tree/settings.json`         | The repo's packages and their setup and check commands.                                                |
-| `.pr-tree/local/` ignored by Git | The plans and the proofs live there, in the main checkout only; `init` adds it to `.git/info/exclude`. |
-| `gh`, signed in                  | To read the pull requests. Without it, everything else works.                                          |
+| Needed                           | Why                                                                                                                                |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Node 20 or later                 | To run the command. It uses Node's standard library only.                                                                          |
+| Git                              | Every state of a leaf's code is read from its branch.                                                                              |
+| `.pr-tree/settings.json`         | The repo's packages and their setup and check commands.                                                                            |
+| `.pr-tree/local/` ignored by Git | The plans and the proofs live there, in the main checkout only; `init` adds it to `.git/info/exclude`, which each clone runs once. |
+| `gh`, signed in                  | To read the pull requests. Without it, everything else works.                                                                      |
 
 The command is `bin/pr-tree.mjs`. It runs from anywhere inside the clone or one of its
 worktrees, and always reads and writes the plans in the **main checkout**.

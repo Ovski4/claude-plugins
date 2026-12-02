@@ -273,6 +273,7 @@ test("with a label as the sign of review, the review step names the label", () =
   const review = {
     isDraft: true,
     reviewedLabel: "reviewed",
+    isReviewed: false,
     isLastPushKnown: true,
     wasPushedAfterReview: false,
   }
@@ -284,6 +285,7 @@ test("with a label as the sign of review, the review step names the label", () =
         reviewedAt: "2026-11-26T14:28:02Z",
       }),
       describeSeen("developer-review", "done", review),
+      describeSeen("developer-review", "done", { ...review, isReviewed: true }),
       describeSeen("developer-review", "yours", {
         ...review,
         wasPushedAfterReview: true,
@@ -293,6 +295,7 @@ test("with a label as the sign of review, the review step names the label", () =
       "la PR n'a pas l'étiquette « reviewed » · l'agent a rendu son rapport : relis-la sur GitHub, puis pose l'étiquette « reviewed »",
       "étiquette « reviewed » posée le 26/11/2026 14:28:02",
       "mergée sans l'étiquette « reviewed »",
+      "étiquette « reviewed » posée",
       "un push est arrivé après la pose de l'étiquette « reviewed » : retire-la, puis remets-la une fois relue",
     ],
   )

@@ -146,7 +146,9 @@ function describeDeveloperReviewSeen(facts, state, { translate, formatTime }) {
             label,
             time: formatTime(facts.reviewedAt),
           })
-        : translate(`seen.review.mergedWithoutReview${signKey}`, { label }),
+        : facts.isReviewed
+          ? translate("seen.review.labelled", { label })
+          : translate(`seen.review.mergedWithoutReview${signKey}`, { label }),
       ...(facts.isLastPushKnown
         ? []
         : [translate("seen.review.pushesUnknown")]),

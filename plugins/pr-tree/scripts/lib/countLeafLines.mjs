@@ -83,13 +83,12 @@ export function measureLeaf(
   planSettings,
 ) {
   const isPrCounted = pr !== null && !git?.commits.length
-  if (!git && !isPrCounted) return null
   const lines = isPrCounted
     ? pr.addedLines
-    : countLeafLines(
-        /** @type {import("./gitFacts.mjs").LeafGitFacts} */ (git).changedFiles,
-        excludedGlobs,
-      ).count
+    : git
+      ? countLeafLines(git.changedFiles, excludedGlobs).count
+      : null
+  if (lines === null) return null
   return {
     lines,
     movedLines: declaredMovedLines,

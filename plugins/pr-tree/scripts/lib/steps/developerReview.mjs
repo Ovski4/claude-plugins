@@ -17,6 +17,7 @@ import { UNDECIDED } from "./stepOutcome.mjs"
  * @property {string} [reviewedAt] when the sign was last given: the pull request last
  *   marked ready, or the label last put on. Absent while the sign is not there, and when
  *   GitHub does not say when it was given
+ * @property {boolean} isReviewed whether the sign of review is there now
  * @property {boolean} isLastPushKnown false when a commit pushed after the review could
  *   not be seen: GitHub did not say when the branch of an open pull request last
  *   received a push. True for a merged pull request, which receives none
@@ -58,8 +59,12 @@ export function evaluateDeveloperReview(
   const facts = {
     isDraft: pr.isDraft,
     ...(reviewedLabel !== null && { reviewedLabel }),
+    isReviewed,
     ...(reviewedAt !== null && { reviewedAt }),
-    isLastPushKnown: pr.state === "merged" || pr.lastPushedAt !== null,
+    // A label older than the label events read has no time to compare a push with.
+    isLastPushKnown:
+      pr.state === "merged" ||
+      (pr.lastPushedAt !== null && !(isReviewed && reviewedAt === null)),
     wasPushedAfterReview,
   }
   if (pr.state === "merged") return { state: "done", at: reviewedAt, facts }

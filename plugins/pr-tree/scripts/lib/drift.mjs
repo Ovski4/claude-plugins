@@ -182,7 +182,8 @@ export function findDriftOfLeaf({
 
   /** @type {import("./steps/code.mjs").CodeFacts | { zone?: undefined }} */
   const size = factsOfStep("code")
-  if (size.zone !== undefined) {
+  // A size GitHub gave counts the excluded files: it is shown, not held against the plan.
+  if (size.zone !== undefined && size.countedOn === "branch") {
     const lines = size.lines - size.movedLines
     const { lineTarget: target, lineLimit: limit } = plan.settings
     const reason = leafFacts.report?.report.overTarget

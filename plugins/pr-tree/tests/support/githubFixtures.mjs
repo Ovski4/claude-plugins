@@ -57,7 +57,7 @@ export const buildReviewThread = (isResolved, authorLogin, position = 1) => ({
  *   account was deleted since
  * @param {ReturnType<typeof buildReviewThread>[]} [changes.threads]
  * @param {number} [changes.additions] the lines its diff adds
- * @param {{ name: string, addedAt: string }[]} [changes.labels] the labels on it, with
+ * @param {{ name: string, addedAt: string | null }[]} [changes.labels] the labels on it, with
  *   when each was put on
  * @param {{ login: string, body: string }[]} [changes.comments] the comments of its
  *   conversation

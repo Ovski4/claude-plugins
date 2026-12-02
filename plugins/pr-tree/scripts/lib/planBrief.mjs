@@ -31,6 +31,7 @@ export function buildPlanBrief({
   otherStories,
 }) {
   const packageNames = Object.keys(settings.packages)
+  const targetsChoice = readTargetsChoice(planSettings)
   return [
     `# Plan brief — ${story.key}: ${story.title}`,
     "",
@@ -72,7 +73,7 @@ export function buildPlanBrief({
     `- line target: ${planSettings.lineTarget}; line limit: ${planSettings.lineLimit}`,
     `- agents per wave: ${planSettings.agentsPerWave}`,
     `- a leaf estimated under ${planSettings.orchestratorLeafUnder} lines may be written by the orchestrator (\`writtenBy: "orchestrator"\`)`,
-    `- targets: ${readTargetsChoice(planSettings)}, ${TARGETS_TEXT[readTargetsChoice(planSettings)]}; pr-tree computes the branches from it and from the leaves' tickets`,
+    `- targets: ${targetsChoice}, ${TARGETS_TEXT[targetsChoice]}; pr-tree computes the branches from it and from the leaves' tickets`,
     "",
     "## The rules `pr-tree plan render` checks",
     "",

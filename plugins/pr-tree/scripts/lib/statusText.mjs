@@ -98,7 +98,9 @@ function describeDeveloperReview(facts, state) {
         ? `${label === null ? "marked ready" : `labelled "${label}"`} ${facts.reviewedAt}`
         : label === null
           ? "merged without having been marked ready"
-          : `merged without the label "${label}"`
+          : facts.isReviewed
+            ? `labelled "${label}"`
+            : `merged without the label "${label}"`
     }${facts.isLastPushKnown ? "" : "; pushes after that could not be read"}`
   const whereItStands =
     label !== null

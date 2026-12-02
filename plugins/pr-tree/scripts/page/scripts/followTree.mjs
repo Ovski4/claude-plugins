@@ -86,9 +86,13 @@ function drawLeafRowOfTree(view, leaf) {
   const driftCount = /** @type {import("../../lib/computeState.mjs").State} */ (
     view.state
   ).drift.filter((driftItem) => driftItem.leaf === leaf.id).length
-  const sizeZone = /** @type {{ zone?: string }} */ (
-    leaf.steps.find((step) => step.id === "code")?.facts
-  ).zone
+  // A size GitHub gave counts the excluded files: it gets no colour of a zone.
+  const sizeZone =
+    leaf.lines.countedOn === "branch"
+      ? /** @type {{ zone?: string }} */ (
+          leaf.steps.find((step) => step.id === "code")?.facts
+        ).zone
+      : undefined
   return makeRowPickable(
     createElement("tr", { "data-followed-leaf": leaf.id }, [
       createElement("td", {}, [
