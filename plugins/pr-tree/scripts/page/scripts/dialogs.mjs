@@ -68,6 +68,29 @@ export function wireDialogs(onApprovalConfirmed) {
   })
   getElement("approval-cancel").addEventListener("click", closeDialogs)
   getElement("brief-close").addEventListener("click", closeDialogs)
+  // Tab stays in the dialog shown: past its last control it comes back to the first, and
+  // the other way round, so that the keyboard never reaches the page behind the veil.
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab" || !isDialogOpen()) return
+    const dialogShown = /** @type {HTMLElement} */ (
+      DIALOG_IDS.map(getElement).find((dialog) => !dialog.hidden)
+    )
+    const controls = /** @type {HTMLElement[]} */ ([
+      ...dialogShown.querySelectorAll(
+        "button:not([disabled]), input, textarea, [tabindex]",
+      ),
+    ])
+    const position = controls.indexOf(
+      /** @type {HTMLElement} */ (document.activeElement),
+    )
+    const lastPosition = controls.length - 1
+    const isLeaving = event.shiftKey
+      ? position <= 0
+      : position === -1 || position === lastPosition
+    if (!isLeaving) return
+    event.preventDefault()
+    controls[event.shiftKey ? lastPosition : 0].focus()
+  })
   // A click on the veil, outside the dialog, closes it.
   const veil = getElement("dialog-veil")
   veil.addEventListener("click", (event) => {

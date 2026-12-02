@@ -176,6 +176,24 @@ test("the whole brief of a leaf opens in a dialog, closed by its button, a click
       "brief-text",
     ],
   )
+  // Tab stays in the dialog: it goes round from its last control to its first, and
+  // comes back in when the keyboard is elsewhere. Between two controls it is left alone.
+  /** @param {boolean} [shiftKey] @returns {[boolean, string | undefined]} */
+  const pressTab = (shiftKey = false) => {
+    const tab = new page.window.KeyboardEvent("keydown", {
+      key: "Tab",
+      shiftKey,
+      cancelable: true,
+    })
+    page.document.dispatchEvent(tab)
+    return [tab.defaultPrevented, page.document.activeElement?.id]
+  }
+  assert.deepEqual(pressTab(), [false, "brief-text"])
+  assert.deepEqual(pressTab(true), [true, "brief-close"])
+  assert.deepEqual(pressTab(true), [false, "brief-close"])
+  assert.deepEqual(pressTab(), [true, "brief-text"])
+  page.get("brief-read").focus()
+  assert.deepEqual(pressTab(), [true, "brief-text"])
   // A click inside the dialog leaves it open.
   page.get("brief-text").click()
   assert.equal(page.get("dialog-veil").hidden, false)
@@ -183,6 +201,8 @@ test("the whole brief of a leaf opens in a dialog, closed by its button, a click
   assert.equal(page.get("dialog-veil").hidden, true)
   // The keyboard goes back to the button that opened the dialog.
   assert.equal(page.document.activeElement, page.get("brief-read"))
+  // Without a dialog, Tab is the browser's own.
+  assert.deepEqual(pressTab(), [false, "brief-read"])
 
   page.get("brief-read").click()
   page.get("dialog-veil").click()
