@@ -615,6 +615,13 @@ test("the display choices fade what does not wait for the developer or has no dr
   assert.deepEqual(readRows(), ["2", "(3)", "4", "(feature/NC-1499)"])
   clickFilter("unmerged")
   assert.deepEqual(readRows(), ["(3)", "4", "(feature/NC-1499)"])
+  // A merged leaf that is picked keeps its row, which the panel is about.
+  clickFilter("unmerged")
+  page.find('tr[data-followed-leaf="2"] .node-pick').click()
+  clickFilter("unmerged")
+  assert.deepEqual(readRows(), ["2", "(3)", "4", "(feature/NC-1499)"])
+  page.find('tr[data-followed-leaf="2"] .node-pick').click()
+  assert.deepEqual(readRows(), ["(3)", "4", "(feature/NC-1499)"])
 
   // The choices are found again at the next visit, and one the page does not know is left out.
   const keptFilters = page.window.localStorage.getItem(

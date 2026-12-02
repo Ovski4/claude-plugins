@@ -16,8 +16,9 @@ import { listStepsForPage } from "./stepCatalog.mjs"
  *   when the page was written; null in a page a server gives, which receives it live
  * @property {string | null} token what the page's requests to its server carry; null in
  *   a page written as a file, which is not live
- * @property {boolean} hasOtherPlans whether the server that gives the page lists other
- *   plans at its home address; false in a page written as a file
+ * @property {string | null} plansIndexHref the address of the list of the clone's plans,
+ *   when the server that gives the page has one; null otherwise, and in a page written
+ *   as a file
  * @property {string} mainBranch the repo's main branch
  * @property {import("./stepCatalog.mjs").PageStep[]} steps the steps of a leaf, in order
  * @property {{ id: string, label: { en: string, fr: string } }[]} integrationSteps the
@@ -46,17 +47,15 @@ export function readPlanPageData({ story, planFolder, plan, settings }) {
       `plan.json ${render ? "changed since it was last rendered" : "was never rendered"}: run pr-tree plan render ${story} first, so that the page shows the plan as it is.`,
       EXIT_CODE_NOT_USABLE,
     )
+  const briefOfLeaf = Object.fromEntries(
+    plan.leaves.map((leaf) => [leaf.id, readBrief(planFolder, leaf.id)]),
+  )
   return buildPlanPageData({
     plan,
     settings,
     render,
-    briefOfLeaf: Object.fromEntries(
-      plan.leaves.map((leaf) => [leaf.id, readBrief(planFolder, leaf.id)]),
-    ),
-    leafIdsWithEditedBrief: listLeavesWithEditedBrief(
-      planFolder,
-      plan.leaves.map((leaf) => leaf.id),
-    ),
+    briefOfLeaf,
+    leafIdsWithEditedBrief: listLeavesWithEditedBrief(planFolder, briefOfLeaf),
     specsSources: readSpecsSources(planFolder),
   })
 }
@@ -67,7 +66,7 @@ export function readPlanPageData({ story, planFolder, plan, settings }) {
  * @param {import("./settings.mjs").Settings} input.settings
  * @param {import("./computeState.mjs").State | null} input.state
  * @param {string | null} input.token
- * @param {boolean} [input.hasOtherPlans]
+ * @param {string | null} [input.plansIndexHref]
  * @returns {PageData}
  */
 export const addFollowToPageData = ({
@@ -75,13 +74,13 @@ export const addFollowToPageData = ({
   settings,
   state,
   token,
-  hasOtherPlans = false,
+  plansIndexHref = null,
 }) => ({
   ...planPageData,
   follow: {
     state,
     token,
-    hasOtherPlans,
+    plansIndexHref,
     mainBranch: settings.mainBranch,
     steps: listStepsForPage(settings.steps),
     integrationSteps: INTEGRATION_STEPS.map(({ id, label }) => ({ id, label })),

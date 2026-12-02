@@ -63,13 +63,12 @@ function decodeIfWellFormed(word) {
  */
 function answerPage(mainCheckout, storyAsked, token) {
   const stories = listStoriesWithPlan(mainCheckout)
-  const settings = readSettings(mainCheckout)
   if (storyAsked === null && stories.length > 1)
     return {
       status: 200,
       contentType: "text/html; charset=utf-8",
       body: buildPlansIndexPage({
-        language: settings.language,
+        language: readSettings(mainCheckout).language,
         plans: listPlans({ mainCheckout }),
         token,
       }),
@@ -83,6 +82,7 @@ function answerPage(mainCheckout, storyAsked, token) {
         : `No plan for the story "${storyAsked}".`,
     )
   const planFolder = locatePlanFolder(mainCheckout, story)
+  const settings = readSettings(mainCheckout)
   return {
     status: 200,
     contentType: "text/html; charset=utf-8",
@@ -99,7 +99,8 @@ function answerPage(mainCheckout, storyAsked, token) {
         // The page receives the state from the server once it listens.
         state: null,
         token,
-        hasOtherPlans: stories.length > 1,
+        plansIndexHref:
+          stories.length > 1 ? `/?t=${encodeURIComponent(token)}` : null,
       }),
     }),
   }

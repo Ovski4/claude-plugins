@@ -110,6 +110,25 @@ test("snapshot writes the plan as it was last rendered in one page, with each le
     readPageData().leaves.map((leaf) => leaf.planState.state),
     ["ready", "brief-edited"],
   )
+  // The brief of a launched leaf is what its agent received: no render writes it again,
+  // so it is not held against the plan.
+  const launchesFile = path.join(planFolder, "launches.jsonl")
+  fs.writeFileSync(
+    launchesFile,
+    `${JSON.stringify({
+      leaf: "4.2",
+      at: "2026-11-26T09:12:00.000Z",
+      slot: 1,
+      briefHash: "9c1e",
+      kind: "first-run",
+      branch: "NC-1520-day-timeline",
+      worktree: path.join(repo.root, "worktree-never-made"),
+      base: "main",
+    })}\n`,
+  )
+  repo.runPrTree("", "snapshot", "NC-1499")
+  assert.equal(readPageData().leaves[1].planState.state, "ready")
+  fs.rmSync(launchesFile)
   runPlan("render", "NC-1499")
   repo.runPrTree("", "snapshot", "NC-1499")
   assert.deepEqual(

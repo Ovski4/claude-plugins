@@ -236,24 +236,25 @@ test("a live page says so while the server is heard, that GitHub is not read, an
 test("a page given by a server that lists several plans links back to them", async () => {
   /** @type {typeof fetch} */
   const neverAnswers = () => new Promise(() => {})
-  const openServedPage = (/** @type {boolean} */ hasOtherPlans) =>
-    openPage({
-      pageData: buildPageData({ token: "the token", hasOtherPlans }),
+  /** @param {string | null} plansIndexHref */
+  const readPlansLinkOfPage = async (plansIndexHref) => {
+    const page = await openPage({
+      pageData: buildPageData({ token: "the-token", plansIndexHref }),
       fetch: neverAnswers,
     })
-  const readPlansLink = (
-    /** @type {Awaited<ReturnType<typeof openPage>>} */ page,
-  ) => [
-    page.get("plans-link").hidden,
-    page.get("plans-link").getAttribute("href"),
-    page.get("plans-link").textContent,
-  ]
-  assert.deepEqual(readPlansLink(await openServedPage(true)), [
+    const plansLink = page.get("plans-link")
+    return [
+      plansLink.hidden,
+      plansLink.getAttribute("href"),
+      plansLink.textContent,
+    ]
+  }
+  assert.deepEqual(await readPlansLinkOfPage("/?t=the-token"), [
     false,
-    "/?t=the%20token",
+    "/?t=the-token",
     "← Tous les plans",
   ])
-  assert.deepEqual(readPlansLink(await openServedPage(false)), [
+  assert.deepEqual(await readPlansLinkOfPage(null), [
     true,
     null,
     "← Tous les plans",

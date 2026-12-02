@@ -111,7 +111,7 @@ test("the page of a story is served with what it draws; a plan that is not rende
   // The page carries the server's token, and receives the state once it listens.
   assert.ok(
     page.body.includes(
-      `"follow":{"state":null,"token":"${server.token}","hasOtherPlans":false`,
+      `"follow":{"state":null,"token":"${server.token}","plansIndexHref":null`,
     ),
   )
   assert.equal(
@@ -178,7 +178,9 @@ test("the page of a story is served with what it draws; a plan that is not rende
   assert.ok(
     (
       await server.ask(`${pageAddress}&story=NC-1499`, { token: null })
-    ).body.includes(`"token":"${server.token}","hasOtherPlans":true`),
+    ).body.includes(
+      `"token":"${server.token}","plansIndexHref":"/?t=${server.token}"`,
+    ),
   )
 
   // A settings file that is refused: the server says why, and goes on answering.

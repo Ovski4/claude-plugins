@@ -158,8 +158,8 @@ export function showFollowView(pageData, language, translate) {
       TREE_FILTERS.includes(kept),
     ),
     setFilter(filter, isOn) {
-      view.filters = TREE_FILTERS.filter((each) =>
-        each === filter ? isOn : view.filters.includes(each),
+      view.filters = TREE_FILTERS.filter((knownFilter) =>
+        knownFilter === filter ? isOn : view.filters.includes(knownFilter),
       )
       keep(filtersKey, JSON.stringify(view.filters))
       draw()
@@ -194,11 +194,11 @@ export function showFollowView(pageData, language, translate) {
     },
   }
 
-  if (follow.hasOtherPlans) {
+  if (follow.plansIndexHref !== null) {
     const plansLink = /** @type {HTMLAnchorElement} */ (
       getElement("plans-link")
     )
-    plansLink.href = `/?t=${encodeURIComponent(/** @type {string} */ (follow.token))}`
+    plansLink.href = follow.plansIndexHref
     plansLink.hidden = false
   }
   drawLegend(translate)

@@ -3,28 +3,25 @@
 // where its plan stands and a link to its page. Plain HTML, without a script: it is read
 // in the repo's language, and drawn again at each visit.
 import { readPageFile } from "../lib/standalonePage.mjs"
+import { PAGE_TEXTS } from "../page/pageTexts.mjs"
 
 const TEXTS = {
   en: {
-    title: "PR tree",
     subject: "The plans of this clone",
     story: "Story",
     plan: "Plan",
     leaves: "Leaves",
     changed: "Last change",
-    "never-approved": "Draft",
     approved: "Approved",
     "changed-since-approval": "Changed since its approval",
     unusable: "plan.json cannot be read",
   },
   fr: {
-    title: "Arbre des PRs",
     subject: "Les plans de ce clone",
     story: "Story",
     plan: "Plan",
     leaves: "Feuilles",
     changed: "Dernier changement",
-    "never-approved": "Brouillon",
     approved: "Approuvé",
     "changed-since-approval": "Modifié depuis son approbation",
     unusable: "plan.json est illisible",
@@ -53,7 +50,12 @@ const escapeHtml = (text) =>
  * @returns {string} the page, as the text of one HTML file
  */
 export function buildPlansIndexPage({ language, plans, token }) {
-  const texts = TEXTS[language]
+  // The page's name and the word for a draft are those of a story's page.
+  const texts = {
+    ...TEXTS[language],
+    title: PAGE_TEXTS[language]["page.title"],
+    "never-approved": PAGE_TEXTS[language]["approval.never-approved"],
+  }
   const rows = plans.map((plan) => {
     const link = `<a href="/?t=${encodeURIComponent(token)}&amp;story=${encodeURIComponent(plan.story)}">${escapeHtml(plan.story)}</a>`
     return plan.isUsable

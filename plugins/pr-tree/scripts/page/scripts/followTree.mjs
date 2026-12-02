@@ -66,22 +66,25 @@ export function drawTreeFilters(view) {
 }
 
 /**
+ * Finishes a row of the tree: faded when a display choice says so, and picked by a click
+ * anywhere on it, as by its name's button; a link or a button of the row keeps its own
+ * click.
  * @param {FollowView} view
- * @param {FollowNode} node
- * @returns {boolean} whether the node waits for the developer: a review or a merge
- */
-const isInDeveloperQueue = (view, node) =>
-  /** @type {import("../../lib/computeState.mjs").State} */ (
-    view.state
-  ).developerQueue.some((item) => isSameNode(item.node, node))
-
-/**
- * A click anywhere on the row picks its node, as its name's button does; a link or a
- * button of the row keeps its own click.
+ * @param {FollowNode} node what the row shows
+ * @param {number} driftCount how many drifts from the plan the node has
  * @param {HTMLTableRowElement} row
  * @returns {HTMLTableRowElement} the same row
  */
-function makeRowPickable(row) {
+function makeRowOfTree(view, node, driftCount, row) {
+  const waitsForDeveloper =
+    /** @type {import("../../lib/computeState.mjs").State} */ (
+      view.state
+    ).developerQueue.some((item) => isSameNode(item.node, node))
+  row.classList.toggle(
+    "faded",
+    (view.filters.includes("waiting") && !waitsForDeveloper) ||
+      (view.filters.includes("drift") && driftCount === 0),
+  )
   row.addEventListener("click", (event) => {
     if (!(/** @type {Element} */ (event.target).closest("a, button")))
       /** @type {HTMLButtonElement} */ (row.querySelector(".node-pick")).click()
@@ -135,77 +138,66 @@ function drawLeafRowOfTree(view, leaf) {
           leaf.steps.find((step) => step.id === "code")?.facts
         ).zone
       : undefined
-  const isFaded =
-    (view.filters.includes("waiting") &&
-      !isInDeveloperQueue(view, { kind: "leaf", id: leaf.id })) ||
-    (view.filters.includes("drift") && driftCount === 0)
-  return makeRowPickable(
-    createElement(
-      "tr",
-      {
-        "data-followed-leaf": leaf.id,
-        className: isFaded ? "faded" : undefined,
-      },
-      [
-        createElement("td", {}, [
-          drawNodePick(
-            view,
-            { kind: "leaf", id: leaf.id },
-            `${leaf.id} · ${leaf.title}`,
-          ),
-          leaf.stackedOn === null
-            ? null
-            : createElement("span", {
-                className: "leaf-detail",
-                text: translate("breakdown.stackedOn", {
-                  leaf: leaf.stackedOn,
-                }),
+  const node = /** @type {const} */ ({ kind: "leaf", id: leaf.id })
+  return makeRowOfTree(
+    view,
+    node,
+    driftCount,
+    createElement("tr", { "data-followed-leaf": leaf.id }, [
+      createElement("td", {}, [
+        drawNodePick(view, node, `${leaf.id} · ${leaf.title}`),
+        leaf.stackedOn === null
+          ? null
+          : createElement("span", {
+              className: "leaf-detail",
+              text: translate("breakdown.stackedOn", {
+                leaf: leaf.stackedOn,
               }),
-          driftCount
-            ? createElement("span", {
-                className: "leaf-detail drift-tag",
-                text: translate("tree.drift", { count: driftCount }),
-              })
-            : null,
-        ]),
-        drawPullRequestCell(view, leaf.pr),
-        createElement("td", {
-          className: sizeZone === undefined ? undefined : `size ${sizeZone}`,
-          title:
-            leaf.lines.countedOn === "pr"
-              ? translate("tree.linesOfPr")
-              : undefined,
-          text:
-            leaf.lines.count === null
-              ? translate("tree.estimate", { lines: leaf.lines.estimate })
-              : String(leaf.lines.count),
-        }),
-        createElement("td", { className: "step-marks" }, [
-          createElement(
-            "span",
-            { className: "step-group" },
-            drawMarks(
-              view,
-              leaf.steps.filter((step) => agentStepIds.includes(step.id)),
-              labelOfStep,
-            ),
+            }),
+        driftCount
+          ? createElement("span", {
+              className: "leaf-detail drift-tag",
+              text: translate("tree.drift", { count: driftCount }),
+            })
+          : null,
+      ]),
+      drawPullRequestCell(view, leaf.pr),
+      createElement("td", {
+        className: sizeZone === undefined ? undefined : `size ${sizeZone}`,
+        title:
+          leaf.lines.countedOn === "pr"
+            ? translate("tree.linesOfPr")
+            : undefined,
+        text:
+          leaf.lines.count === null
+            ? translate("tree.estimate", { lines: leaf.lines.estimate })
+            : String(leaf.lines.count),
+      }),
+      createElement("td", { className: "step-marks" }, [
+        createElement(
+          "span",
+          { className: "step-group" },
+          drawMarks(
+            view,
+            leaf.steps.filter((step) => agentStepIds.includes(step.id)),
+            labelOfStep,
           ),
-          createElement(
-            "span",
-            { className: "step-group" },
-            drawMarks(
-              view,
-              leaf.steps.filter((step) => !agentStepIds.includes(step.id)),
-              labelOfStep,
-            ),
+        ),
+        createElement(
+          "span",
+          { className: "step-group" },
+          drawMarks(
+            view,
+            leaf.steps.filter((step) => !agentStepIds.includes(step.id)),
+            labelOfStep,
           ),
-        ]),
-        createElement("td", {
-          className: `node-status ${leaf.status}`,
-          text: describeLeafStatus(leaf, labelOfStep, translate),
-        }),
-      ],
-    ),
+        ),
+      ]),
+      createElement("td", {
+        className: `node-status ${leaf.status}`,
+        text: describeLeafStatus(leaf, labelOfStep, translate),
+      }),
+    ]),
   )
 }
 
@@ -224,16 +216,14 @@ function drawIntegrationRow(view, group, integration) {
     branch: group.branch,
   })
   // An integration pull request has no drift of its own.
-  const isFaded =
-    view.filters.includes("drift") ||
-    (view.filters.includes("waiting") && !isInDeveloperQueue(view, node))
-  return makeRowPickable(
+  const driftCount = 0
+  return makeRowOfTree(
+    view,
+    node,
+    driftCount,
     createElement(
       "tr",
-      {
-        className: `integration-row${isFaded ? " faded" : ""}`,
-        "data-integration": group.branch,
-      },
+      { className: "integration-row", "data-integration": group.branch },
       [
         createElement("td", {}, [
           drawNodePick(
@@ -305,10 +295,12 @@ export function drawFollowTree(view) {
                 ),
               ]),
               ...group.leaves
+                // The picked leaf stays, so that the panel always shows a row of the tree.
                 .filter(
                   (leaf) =>
                     !view.filters.includes("unmerged") ||
-                    leaf.status !== "merged",
+                    leaf.status !== "merged" ||
+                    isSameNode(view.pickedNode, { kind: "leaf", id: leaf.id }),
                 )
                 .map((leaf) => drawLeafRowOfTree(view, leaf)),
               group.integration

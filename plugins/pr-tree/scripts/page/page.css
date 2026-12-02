@@ -379,7 +379,7 @@
   cursor: pointer;
 }
 .follow-tree tr.faded td {
-  opacity: 0.4;
+  opacity: var(--unpicked-opacity);
 }
 /* A row of the Follow tree opens its panel: the name reads as a link, with an arrow
    towards the panel, and the whole row lights up under the pointer. */

@@ -37,7 +37,8 @@ export const PROBLEM_OF_DAY_TIMELINE = {
  *   state the page holds; null for a page that holds none
  * @param {string | null} [options.token] the token of the server that gives the page;
  *   null for a page written as a file
- * @param {boolean} [options.hasOtherPlans] whether that server lists other plans
+ * @param {string | null} [options.plansIndexHref] where that server lists its plans,
+ *   when it has several
  * @returns {import("../../scripts/lib/planPage.mjs").PageData}
  */
 export const buildPageData = ({
@@ -48,13 +49,13 @@ export const buildPageData = ({
   leafIdsWithEditedBrief = [],
   state = null,
   token = null,
-  hasOtherPlans = false,
+  plansIndexHref = null,
 } = {}) =>
   addFollowToPageData({
     settings: PAGE_SETTINGS,
     state,
     token,
-    hasOtherPlans,
+    plansIndexHref,
     planPageData: buildPlanPageData({
       plan,
       settings: PAGE_SETTINGS,

@@ -15,18 +15,21 @@ const BRIEF_HASHES_FILE = "brief-hashes.json"
 
 /**
  * @param {string} planFolder
- * @param {string[]} leafIds
- * @returns {string[]} of these leaves, those whose brief file differs from the brief
- *   pr-tree last wrote. A brief written before the hashes were kept is not told apart.
+ * @param {Record<string, string>} briefOfLeaf per leaf id, its brief file as it is
+ * @returns {string[]} of these leaves, those whose brief differs from the one pr-tree
+ *   wrote. A leaf without a kept hash is never listed, nor is a launched leaf: its
+ *   brief is what its agent received, which no render writes again.
  */
-export function listLeavesWithEditedBrief(planFolder, leafIds) {
+export function listLeavesWithEditedBrief(planFolder, briefOfLeaf) {
   /** @type {Record<string, string>} */
   const hashOfLeaf =
     readJsonFileIfThere(path.join(planFolder, BRIEF_HASHES_FILE)) ?? {}
-  return leafIds.filter(
+  const launchedLeafIds = readLaunches(planFolder).map((launch) => launch.leaf)
+  return Object.keys(briefOfLeaf).filter(
     (leafId) =>
       leafId in hashOfLeaf &&
-      hashOfLeaf[leafId] !== hashJsonValue(readBrief(planFolder, leafId)),
+      !launchedLeafIds.includes(leafId) &&
+      hashOfLeaf[leafId] !== hashJsonValue(briefOfLeaf[leafId]),
   )
 }
 
@@ -79,13 +82,6 @@ export function writeBriefs({
   for (const briefFile of fs.readdirSync(briefsFolder))
     if (!briefNamesToKeep.includes(path.basename(briefFile, ".md")))
       fs.rmSync(path.join(briefsFolder, briefFile))
-  const hashesFile = path.join(planFolder, BRIEF_HASHES_FILE)
-  /** @type {Record<string, string>} */
-  const hashOfLaunchedLeaf = Object.fromEntries(
-    Object.entries(readJsonFileIfThere(hashesFile) ?? {}).filter(([leafId]) =>
-      launchedLeafIds.includes(leafId),
-    ),
-  )
   const hashOfBriefedLeaf = Object.fromEntries(
     leavesToBrief.map((leaf) => {
       const brief = buildBrief({
@@ -99,6 +95,6 @@ export function writeBriefs({
       return [leaf.id, hashJsonValue(brief)]
     }),
   )
-  writeJsonFile(hashesFile, { ...hashOfLaunchedLeaf, ...hashOfBriefedLeaf })
+  writeJsonFile(path.join(planFolder, BRIEF_HASHES_FILE), hashOfBriefedLeaf)
   return leavesToBrief.map((leaf) => leaf.id)
 }

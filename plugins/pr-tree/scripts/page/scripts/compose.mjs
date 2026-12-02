@@ -23,8 +23,8 @@ export const describeLeafPlanState = (leafPlanState, translate) =>
  * @typedef {object} LeafCheck the box the developer ticks once they read a leaf
  * @property {string} leafId
  * @property {string} hash what is kept when the box is ticked: the leaf's `readHash`
- * @property {"problem" | "to-decide" | "brief-edited" | "corrected" | null} whyNotYet why the box cannot
- *   be ticked; null when it can
+ * @property {"problem" | "to-decide" | "brief-edited" | "corrected" | null} whyNotYet
+ *   why the box cannot be ticked; null when it can
  */
 
 /**
