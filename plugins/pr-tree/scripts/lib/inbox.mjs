@@ -1,15 +1,23 @@
 // @ts-check
 // The inbox of a plan: what the developer decided, in the page or in the chat, kept one
-// file per item until the orchestrator acted on it. An item is never edited, except to
-// say when it was consumed.
+// file per item until the orchestrator acted on it. An item is checked before it is
+// kept (its shape here, what it says against the plan in inboxRules.mjs), and never
+// edited afterwards, except to say when it was consumed.
 // TODO: the type "answer" (the developer's answer to a leaf's question) is missing: it
 // comes with the questions.
 import crypto from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
-import { readJsonFileIfThere, writeJsonFile } from "./jsonFiles.mjs"
-import { LEAF_ID } from "./plan.mjs"
+import { EXIT_CODE_NOT_USABLE, failOnProblems } from "./commandFailure.mjs"
 import {
+  isCheckedAgainstState,
+  listItemProblemsAgainstPlan,
+} from "./inboxRules.mjs"
+import { writeJsonFile } from "./jsonFiles.mjs"
+import { LEAF_ID } from "./plan.mjs"
+import { readPlanRender } from "./planRender.mjs"
+import {
+  checkJsonText,
   filledText,
   listOf,
   objectOf,
@@ -90,33 +98,47 @@ export function listGivenItemProblems(given) {
   })(given, "")
 }
 
+// The name of an item's file: when it was written, its place among the items written
+// together, its type, then what tells apart two items of one instant. Files sort in
+// the order the developer gave the items.
+const ITEM_ID = /^\d{8}T\d{9}Z-\d{2}-[a-z-]+-[0-9a-f]{6}$/
+
 /**
  * @param {string} planFolder
- * @param {string} id
+ * @param {string} id of the right form
  */
 const locateItem = (planFolder, id) =>
   path.join(planFolder, INBOX_FOLDER, `${id}.json`)
 
 /**
- * Keeps an item the developer gave. Its shape is the caller's to check first.
- * @param {string} planFolder
- * @param {GivenItem} given
- * @param {"page" | "chat"} via
- * @param {string} now ISO 8601 in UTC
+ * @param {string} itemFile
  * @returns {InboxItem}
+ * @throws {import("./commandFailure.mjs").CommandFailure} when the file is not an item:
+ *   it was edited by hand, or cut short
  */
-export function writeInboxItem(planFolder, given, via, now) {
-  // The time comes first in the name: the files sort oldest first.
-  const id = `${now.replaceAll(/[-:.]/g, "")}-${given.type}-${crypto.randomBytes(3).toString("hex")}`
-  /** @type {InboxItem} */
-  const item = { id, at: now, via, ...given }
-  writeJsonFile(locateItem(planFolder, id), item)
-  return item
+function readItemFile(itemFile) {
+  const { problems, content } = checkJsonText(
+    fs.readFileSync(itemFile, "utf8"),
+    (value, where) =>
+      objectOf({
+        id: filledText,
+        at: filledText,
+        via: oneOf(["page", "chat"]),
+        consumedAt: optional(filledText),
+        type: oneOf(INBOX_TYPES),
+        // A type the inbox does not have brings no field: the check of `type` says it.
+        ...FIELDS_OF_TYPE[
+          /** @type {{ type: InboxType }} */ (Object(value)).type
+        ],
+      })(value, where),
+  )
+  failOnProblems(`${itemFile} is refused`, problems, EXIT_CODE_NOT_USABLE)
+  return /** @type {InboxItem} */ (content)
 }
 
 /**
  * @param {string} planFolder
- * @returns {InboxItem[]} every item of the plan, consumed or not, oldest first
+ * @returns {InboxItem[]} every item of the plan, consumed or not, in the order given
  */
 export function readInboxItems(planFolder) {
   const inboxFolder = path.join(planFolder, INBOX_FOLDER)
@@ -125,7 +147,24 @@ export function readInboxItems(planFolder) {
     .readdirSync(inboxFolder)
     .filter((file) => file.endsWith(".json"))
     .sort()
-    .map((file) => readJsonFileIfThere(path.join(inboxFolder, file)))
+    .map((file) => readItemFile(path.join(inboxFolder, file)))
+}
+
+/**
+ * @param {string} planFolder
+ * @param {string} id as a command line gives it
+ * @param {InboxType} [type] the type the item must have
+ * @returns {InboxItem | null} the item the orchestrator has not acted on yet; null when
+ *   the inbox has no such item, of that type, or it was consumed already
+ */
+export function findItemToActOn(planFolder, id, type) {
+  // An id names a file: only one of the form the inbox gives is looked for.
+  const itemFile = locateItem(planFolder, id)
+  if (!ITEM_ID.test(id) || !fs.existsSync(itemFile)) return null
+  const item = readItemFile(itemFile)
+  return item.consumedAt === undefined && (!type || item.type === type)
+    ? item
+    : null
 }
 
 /**
@@ -137,11 +176,86 @@ export function readInboxItems(planFolder) {
  *   no such item, or it was consumed already
  */
 export function consumeInboxItem(planFolder, id, now) {
-  const item = readInboxItems(planFolder).find((each) => each.id === id)
-  if (!item || item.consumedAt !== undefined) return null
+  const item = findItemToActOn(planFolder, id)
+  if (!item) return null
   const consumed = { ...item, consumedAt: now }
   writeJsonFile(locateItem(planFolder, id), consumed)
   return consumed
+}
+
+/**
+ * Takes in what the developer gave, from the page or from the chat: every item is
+ * checked, its shape then what it says against the plan, and they are kept only when
+ * all of them hold. The state of the plan is read only when the cheaper checks pass and
+ * an item needs it.
+ * @param {object} input
+ * @param {unknown[]} input.itemsAsGiven one or several
+ * @param {"page" | "chat"} input.via
+ * @param {import("./settings.mjs").Settings} input.settings
+ * @param {string} input.planFolder
+ * @param {import("./plan.mjs").Plan} input.plan
+ * @param {() => import("./computeState.mjs").State | Promise<import("./computeState.mjs").State>} input.readState
+ * @returns {Promise<InboxItem[]>} the items kept, in the order given
+ * @throws {import("./commandFailure.mjs").CommandFailure} when an item is refused, with
+ *   every reason: nothing is kept then
+ */
+export async function keepGivenItems({
+  itemsAsGiven,
+  via,
+  settings,
+  planFolder,
+  plan,
+  readState,
+}) {
+  const heading =
+    itemsAsGiven.length > 1
+      ? "The items are refused, and none was kept"
+      : "The item is refused"
+  /** @param {(given: any) => string[]} listProblemsOfItem */
+  const failOnProblemsOfItems = (listProblemsOfItem) =>
+    failOnProblems(
+      heading,
+      itemsAsGiven.flatMap((given, position) =>
+        listProblemsOfItem(given).map((problem) =>
+          itemsAsGiven.length > 1
+            ? `item ${position + 1}: ${problem}`
+            : problem,
+        ),
+      ),
+      EXIT_CODE_NOT_USABLE,
+    )
+  failOnProblemsOfItems(listGivenItemProblems)
+  const givenItems = /** @type {GivenItem[]} */ (itemsAsGiven)
+  const planAsItIs = {
+    plan,
+    toolNames: Object.keys(settings.tools),
+    render: readPlanRender(planFolder),
+    state: null,
+  }
+  failOnProblemsOfItems((given) =>
+    listItemProblemsAgainstPlan(given, planAsItIs),
+  )
+  if (givenItems.some(isCheckedAgainstState)) {
+    const state = await readState()
+    failOnProblemsOfItems((given) =>
+      isCheckedAgainstState(given)
+        ? listItemProblemsAgainstPlan(given, { ...planAsItIs, state })
+        : [],
+    )
+  }
+  const now = new Date().toISOString()
+  return givenItems.map((given, position) => {
+    const id = [
+      now.replaceAll(/[-:.]/g, ""),
+      String(position).padStart(2, "0"),
+      given.type,
+      crypto.randomBytes(3).toString("hex"),
+    ].join("-")
+    /** @type {InboxItem} */
+    const item = { id, at: now, via, ...given }
+    writeJsonFile(locateItem(planFolder, id), item)
+    return item
+  })
 }
 
 /**

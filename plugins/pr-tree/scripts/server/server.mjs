@@ -16,7 +16,12 @@ import { addFollowToPageData, readPlanPageData } from "../lib/planPage.mjs"
 import { readSettings } from "../lib/settings.mjs"
 import { buildStandalonePage } from "../lib/standalonePage.mjs"
 import { buildPlansIndexPage } from "./plansIndexPage.mjs"
-import { answerApiRequest, answerError, listPlans } from "./routes.mjs"
+import {
+  answerApiRequest,
+  answerError,
+  isWrittenAddress,
+  listPlans,
+} from "./routes.mjs"
 import { LOCAL_ADDRESS, TOKEN_HEADER } from "./serverFile.mjs"
 import { createStateFeeds } from "./stateFeeds.mjs"
 
@@ -51,8 +56,6 @@ function decodeIfWellFormed(word) {
     return ""
   }
 }
-
-const INBOX_ADDRESS = /^\/api\/plans\/[^/]+\/inbox$/
 
 // What a page sends is a few lines of the developer's words.
 const LARGEST_SENT_BYTES = 64 * 1024
@@ -182,10 +185,12 @@ export async function startServer({
       /** @type {string} */ (request.url),
       `http://${request.headers.host}`,
     )
-    // One address is written to: the inbox of a story.
-    const isInboxWrite =
-      request.method === "POST" && INBOX_ADDRESS.test(address.pathname)
-    if (request.method !== "GET" && !isInboxWrite)
+    const [, api, ...words] = address.pathname
+      .split("/")
+      .map(decodeIfWellFormed)
+    const isWrite =
+      request.method === "POST" && api === "api" && isWrittenAddress(words)
+    if (request.method !== "GET" && !isWrite)
       return answerError(405, "This server answers reads only.")
     const isPage = address.pathname === "/"
     const givenToken = isPage
@@ -198,19 +203,16 @@ export async function startServer({
       )
     if (isPage)
       return answerPage(mainCheckout, address.searchParams.get("story"), token)
-    const [, api, ...words] = address.pathname
-      .split("/")
-      .map(decodeIfWellFormed)
     if (api !== "api") return answerError(404, "Nothing at this address.")
     const context = { mainCheckout, homeFolder, stateFeeds }
-    if (!isInboxWrite) return answerApiRequest(words, context)
+    if (!isWrite) return answerApiRequest(words, context)
     // What is written is JSON, said so: a form of another site cannot send that.
     if (!/^application\/json\b/.test(String(request.headers["content-type"])))
       return answerError(415, "What is sent must be JSON, and say so.")
     const sent = await readSentJson(request)
     return "refusal" in sent
       ? sent.refusal
-      : answerApiRequest(words, context, { given: sent.content })
+      : answerApiRequest(words, context, sent.content)
   }
 
   const server = http.createServer(async (request, response) => {

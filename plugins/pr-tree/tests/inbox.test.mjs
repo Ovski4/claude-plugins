@@ -6,8 +6,9 @@ import path from "node:path"
 import { test } from "node:test"
 import { hashPlan } from "../scripts/lib/approval.mjs"
 import { listItemProblemsAgainstPlan } from "../scripts/lib/inboxRules.mjs"
-import { buildPlan } from "./support/planFixtures.mjs"
+import { buildLeaf, buildPlan } from "./support/planFixtures.mjs"
 import { createRepoWithFilledPlan } from "./support/repoWithPlan.mjs"
+import { ISO_TIME } from "./support/temporaryRepo.mjs"
 
 /** A render that found nothing, of a plan whose hash each test gives. */
 const RENDER = {
@@ -17,7 +18,6 @@ const RENDER = {
   warnings: [],
   leavesDecidedByDeveloper: [],
 }
-import { ISO_TIME } from "./support/temporaryRepo.mjs"
 
 test("an item given in the chat is kept as a file, listed until it is consumed, and consumed once", (testContext) => {
   const { repo, planFolder, runPlan } = createRepoWithFilledPlan(testContext)
@@ -53,7 +53,7 @@ test("an item given in the chat is kept as a file, listed until it is consumed, 
   )
   const files = fs.readdirSync(path.join(planFolder, "inbox")).sort()
   assert.equal(files.length, 5)
-  assert.match(files[0], /^\d{8}T\d{9}Z-plan-correction-[0-9a-f]{6}\.json$/)
+  assert.match(files[0], /^\d{8}T\d{9}Z-00-plan-correction-[0-9a-f]{6}\.json$/)
   const [correction] = files.map((file) =>
     JSON.parse(fs.readFileSync(path.join(planFolder, "inbox", file), "utf8")),
   )
@@ -99,6 +99,19 @@ test("an item given in the chat is kept as a file, listed until it is consumed, 
     errorOutput: `The inbox of NC-1499 has no item "${correction.id}" to act on: see pr-tree inbox list NC-1499.\n`,
   })
   assert.equal(runInbox("list", "NC-1499").output.trim().split("\n").length, 4)
+  // A file of the inbox that is no item stops the commands, naming it.
+  const damagedFile = path.join(planFolder, "inbox", "damaged.json")
+  fs.writeFileSync(damagedFile, '{ "id": "x"')
+  assert.match(
+    runInbox("list", "NC-1499").errorOutput,
+    /inbox\/damaged\.json is refused:\n- the file is not JSON: /,
+  )
+  fs.writeFileSync(damagedFile, '{ "id": "x", "type": "note" }')
+  assert.match(
+    runInbox("list", "NC-1499").errorOutput,
+    /inbox\/damaged\.json is refused:\n- "at" is missing\n- "via" is missing\n- "type" must be one of /,
+  )
+  fs.rmSync(damagedFile)
   // What the plan contradicts is refused, as what has the wrong shape.
   assert.equal(
     runInbox("add", "NC-1499", "--type", "wave-picked", "--leaves", "4.2,9.9")
@@ -191,7 +204,7 @@ test("an item is checked against the plan as it is: its leaves, its questions, i
         plan: draft,
         toolNames: ["claude-code"],
         render: { ...RENDER, planHash: hashPlan(draft) },
-        readState: () => state,
+        state,
         ...planAsItIs,
       },
     )
@@ -260,6 +273,28 @@ test("an item is checked against the plan as it is: its leaves, its questions, i
     ],
   )
 
+  // The leaves 1 and 2 use the same exclusive resource, which the leaf 3, at work, holds.
+  const planOfState = buildPlan({
+    leaves: ["1", "2", "3", "4", "5"].map((id) =>
+      buildLeaf({
+        id,
+        uses: ["1", "2", "3"].includes(id) ? ["e2e-stack"] : [],
+      }),
+    ),
+  })
+  assert.deepEqual(
+    check({ type: "wave-picked", leaves: ["1", "2"] }, { plan: planOfState }),
+    [
+      "2 leaves are picked for 1 free slot(s)",
+      'several picked leaves use "e2e-stack"',
+      'a picked leaf uses "e2e-stack", which an agent at work holds',
+    ],
+  )
+  // Without the state, the rules that need it say nothing.
+  assert.deepEqual(
+    check({ type: "wave-picked", leaves: ["9"] }, { state: null }),
+    [],
+  )
   assert.deepEqual(
     [
       check({ type: "wave-picked", leaves: ["1"] }),
@@ -310,8 +345,24 @@ test("plan approve takes the developer's approval from the inbox, for the plan t
   /** @param {string} id */
   const approveFromInbox = (id) => runPlan("approve", "NC-1499", "--inbox", id)
   assert.equal(
-    approveFromInbox("20261202T000000000Z-plan-approved-000000").errorOutput,
-    'The inbox of NC-1499 has no approval "20261202T000000000Z-plan-approved-000000" to act on: see pr-tree inbox list NC-1499.\n',
+    approveFromInbox("20261202T000000000Z-00-plan-approved-000000").errorOutput,
+    'The inbox of NC-1499 has no approval "20261202T000000000Z-00-plan-approved-000000" to act on: see pr-tree inbox list NC-1499.\n',
+  )
+  // An id that is no item's name, and an approval given twice over.
+  assert.match(
+    approveFromInbox("../plan").errorOutput,
+    /^The inbox of NC-1499 has no approval "\.\.\/plan" to act on: /,
+  )
+  assert.equal(
+    runPlan(
+      "approve",
+      "NC-1499",
+      "--inbox",
+      approvalOfFirstPlan,
+      "--authorization",
+      "Go.",
+    ).errorOutput,
+    "An approval comes from the inbox or from the chat, not both: give --inbox or --authorization.\n",
   )
   // The plan changed after the developer approved it: their approval is of another plan.
   writePlan({ ...plan, developerDecisions: ["Keep the 24 columns."] })

@@ -25,7 +25,7 @@ import {
   renderPlan,
 } from "../lib/planRender.mjs"
 import { describePlanProblems } from "../lib/planRules.mjs"
-import { consumeInboxItem, readInboxItems } from "../lib/inbox.mjs"
+import { consumeInboxItem, findItemToActOn } from "../lib/inbox.mjs"
 import { readSpecsSources } from "../lib/planSources.mjs"
 import { buildPlanSummary, PLAN_SUMMARY_FILE } from "../lib/planSummary.mjs"
 
@@ -52,15 +52,15 @@ export const planApproveCommand = {
     )
     // An approval given in the page waits in the inbox, with the hash of the plan the
     // page showed: it stands for that plan only.
+    if (options.inbox !== undefined && options.authorization !== undefined)
+      throw new CommandFailure(
+        "An approval comes from the inbox or from the chat, not both: give --inbox or --authorization.",
+        EXIT_CODE_NOT_USABLE,
+      )
     const approvalInInbox =
       options.inbox === undefined
         ? undefined
-        : readInboxItems(planFolder).find(
-            (item) =>
-              item.id === options.inbox &&
-              item.type === "plan-approved" &&
-              item.consumedAt === undefined,
-          )
+        : findItemToActOn(planFolder, options.inbox, "plan-approved")
     if (options.inbox !== undefined && !approvalInInbox)
       throw new CommandFailure(
         `The inbox of ${story} has no approval "${options.inbox}" to act on: see pr-tree inbox list ${story}.`,
@@ -120,6 +120,10 @@ export const planApproveCommand = {
       }),
     }
     writePlan(planFolder, approvedPlan)
+    // Consumed as soon as the plan is stamped: whatever fails afterwards, the approval
+    // is no longer something to act on.
+    if (approvalInInbox)
+      consumeInboxItem(planFolder, approvalInInbox.id, new Date().toISOString())
     keepApprovedPlan(planFolder, approvedPlan)
     fs.writeFileSync(
       path.join(planFolder, PLAN_SUMMARY_FILE),
@@ -134,8 +138,6 @@ export const planApproveCommand = {
       briefFixed,
     })
     writePlanIndex(mainCheckout)
-    if (approvalInInbox)
-      consumeInboxItem(planFolder, approvalInInbox.id, new Date().toISOString())
     print(
       [
         `The plan of ${story} is approved, with the developer's authorization: « ${authorization} »`,

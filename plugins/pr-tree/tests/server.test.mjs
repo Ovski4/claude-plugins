@@ -356,6 +356,7 @@ test("the page writes to the inbox of a story, and nowhere else: JSON, of the ri
       await send([correction, { type: "plan-setting", setting: "tool" }]),
       // Not approved: no leaf can be picked. The state is read for it.
       await send({ type: "wave-picked", leaves: ["4.1"] }),
+      await send([correction, { type: "wave-picked", leaves: ["4.1"] }]),
     ],
     [
       [
@@ -395,6 +396,13 @@ test("the page writes to the inbox of a story, and nowhere else: JSON, of the ri
             'The item is refused:\n- the leaf 4.1 cannot be launched now: its status is "planned"',
         },
       ],
+      [
+        409,
+        {
+          error:
+            'The items are refused, and none was kept:\n- item 2: the leaf 4.1 cannot be launched now: its status is "planned"',
+        },
+      ],
     ],
   )
   assert.equal(fs.existsSync(path.join(planFolder, "inbox")), false)
@@ -404,6 +412,12 @@ test("the page writes to the inbox of a story, and nowhere else: JSON, of the ri
     { type: "plan-setting", setting: "agentsPerWave", value: 3 },
   ])
   assert.equal(status, 201)
+  // The items of one request keep the order they were given in.
+  assert.deepEqual(
+    ids.map((/** @type {string} */ id) => id.split("-").slice(1, 3).join("-")),
+    ["00-plan", "01-plan"],
+  )
+  assert.deepEqual([...ids].sort(), ids)
   assert.deepEqual(
     ids.map((/** @type {string} */ id) => {
       const { at, ...item } = JSON.parse(

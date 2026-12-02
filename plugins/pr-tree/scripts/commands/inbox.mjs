@@ -12,12 +12,18 @@ import {
   consumeInboxItem,
   describeInboxItem,
   INBOX_TYPES,
+  keepGivenItems,
   readInboxItems,
 } from "../lib/inbox.mjs"
-import { keepGivenItems } from "../lib/inboxIntake.mjs"
 import { openStoryPlan } from "../lib/mainCheckout.mjs"
 
-const WHOLE_NUMBER = /^\d+$/
+/**
+ * @param {string | undefined} word a value of the command line
+ * @returns {number | string | undefined} the number it writes, when it is made of
+ *   digits only
+ */
+const readWholeNumberOrText = (word) =>
+  word !== undefined && /^\d+$/.test(word) ? Number(word) : word
 
 /**
  * @param {Record<string, string>} options what the command line gives after the story
@@ -30,12 +36,8 @@ function readGivenItem(options, plan) {
   return {
     type,
     ...texts,
-    ...(option !== undefined && {
-      option: WHOLE_NUMBER.test(option) ? Number(option) : option,
-    }),
-    ...(value !== undefined && {
-      value: WHOLE_NUMBER.test(value) ? Number(value) : value,
-    }),
+    ...(option !== undefined && { option: readWholeNumberOrText(option) }),
+    ...(value !== undefined && { value: readWholeNumberOrText(value) }),
     ...(leaves !== undefined && { leaves: leaves.split(",") }),
     ...(type === "plan-approved" && { planHash: hashPlan(plan) }),
   }
@@ -56,13 +58,13 @@ export const inboxAddCommand = {
     "leaves",
     "authorization",
   ],
-  run([story], { currentFolder, print, options }) {
+  async run([story], { currentFolder, print, options }) {
     const { mainCheckout, settings, planFolder, plan } = openStoryPlan(
       currentFolder,
       story,
     )
-    const [item] = keepGivenItems({
-      givens: [readGivenItem(options, plan)],
+    const [item] = await keepGivenItems({
+      itemsAsGiven: [readGivenItem(options, plan)],
       via: "chat",
       settings,
       planFolder,
