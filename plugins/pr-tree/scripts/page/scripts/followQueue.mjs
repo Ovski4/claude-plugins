@@ -38,8 +38,10 @@ function drawQueueItem(view, item) {
       createElement("span", {
         className: "leaf-detail",
         text: [
-          translate("queue.context", { number: item.prNumber }),
-          ...(item.lines === null
+          item.question
+            ? item.question.text
+            : translate("queue.context", { number: String(item.prNumber) }),
+          ...(item.lines === null || item.question
             ? []
             : [translate("queue.lines", { lines: item.lines })]),
           ...(item.isQuick ? [translate("queue.quick")] : []),

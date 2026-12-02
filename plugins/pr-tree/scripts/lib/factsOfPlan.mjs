@@ -5,6 +5,7 @@
 import { computeState } from "./computeState.mjs"
 import { hasRemoteBranch } from "./gitFacts.mjs"
 import { readGithubFacts } from "./githubCache.mjs"
+import { readQuestions } from "./questions.mjs"
 import { findBranchOfLaunchedLeaf, readLaunches } from "./launches.mjs"
 import { readLeafFacts } from "./leafFacts.mjs"
 import { readApprovedPlan } from "./planRender.mjs"
@@ -38,6 +39,7 @@ export function readFactsOfPlan({
   now,
 }) {
   const launches = readLaunches(planFolder)
+  const questions = readQuestions(planFolder)
   /** @param {string} leafId */
   const findBranchOfLeaf = (leafId) =>
     findBranchOfLaunchedLeaf(launches, leafId)
@@ -64,7 +66,14 @@ export function readFactsOfPlan({
     factsOfLeaves: Object.fromEntries(
       plan.leaves.map((leaf) => [
         leaf.id,
-        readLeafFacts(mainCheckout, planFolder, leaf.id, launches, prOfBranch),
+        readLeafFacts(
+          mainCheckout,
+          planFolder,
+          leaf.id,
+          launches,
+          questions,
+          prOfBranch,
+        ),
       ]),
     ),
     factsOfFeatureBranches: Object.fromEntries(

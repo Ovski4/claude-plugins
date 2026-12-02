@@ -139,6 +139,7 @@ export const buildFactsOfNc1435 = (changes = {}) => ({
     report: buildReportOfNc1435(),
     acceptedAt: "2026-11-27T08:30:00.000Z",
   },
+  questions: [],
   declaredMovedLines: 0,
   git: NC_1435_GIT_FACTS,
   pr: null,

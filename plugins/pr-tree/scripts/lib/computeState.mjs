@@ -14,6 +14,7 @@ import { computeIntegrationSteps } from "./integrationSteps.mjs"
 import { findBranchOfLaunchedLeaf, isLaunchLive } from "./launches.mjs"
 import { findLeafPlace } from "./leafPlace.mjs"
 import { findLeafStatus } from "./leafStatus.mjs"
+import { isQuestionWaiting } from "./questions.mjs"
 import {
   isSelfReviewRequired,
   LEAF_STEPS,
@@ -76,6 +77,8 @@ import {
  * @property {{ leaf: string, met: boolean }[]} needs each leaf it needs; `met`: that
  *   leaf is merged, or is the leaf it is stacked on and its pull request is open
  * @property {string | null} stackedOn the leaf whose open pull request it is stacked on
+ * @property {import("./questions.mjs").Question[]} questions what its reports asked
+ *   the developer, oldest first
  */
 /** @typedef {LeafChecklist & LeafInPlan} LeafState */
 /**
@@ -106,7 +109,7 @@ import {
  *   approved plan
  * @property {{ leaves: number, merged: number, running: number, yours: number }} counts
  *   `running`: the leaves whose status is "running". `yours`: those that wait for the
- *   developer's review or merge
+ *   developer's answer, review or merge
  * @property {{ taken: number, total: number }} slots `taken`: the agents at work, each
  *   holding a slot until its launch ends. `total`: the plan's agents per wave
  */
@@ -174,6 +177,7 @@ export function computeLeafChecklist(
         ...contextWithoutLaunchLiveness,
         isLaunchLive: false,
         isFollowUpLive: false,
+        hasQuestionWaiting: false,
         stateOfEarlierSteps: {},
       }).state === "done",
   })
@@ -181,6 +185,7 @@ export function computeLeafChecklist(
     ...contextWithoutLaunchLiveness,
     isLaunchLive: isLive,
     isFollowUpLive: isLive && lastLaunch?.kind === "follow-up",
+    hasQuestionWaiting: leafFacts.questions.some(isQuestionWaiting),
   }
   // The rules run in checklist order: each is told what the earlier ones decided.
   /** @type {Record<string, import("./steps/stepOutcome.mjs").StepOutcome>} */
@@ -346,10 +351,12 @@ export function computeState({
         launch: checklist.launch,
         needs,
         isPlanApproved: approvalState === "approved",
+        hasQuestionWaiting: leafFacts.questions.some(isQuestionWaiting),
       }),
       pr: leafFacts.pr,
       needs,
       stackedOn: leaf.stackedOn ?? null,
+      questions: leafFacts.questions,
     }
   }
 
@@ -415,7 +422,7 @@ export function computeState({
       leaves: leaves.length,
       merged: countLeavesWithStatus("merged"),
       running: countLeavesWithStatus("running"),
-      yours: countLeavesWithStatus("mergeable", "to-review"),
+      yours: countLeavesWithStatus("mergeable", "to-review", "question"),
     },
     slots: {
       taken: leaves.filter((leaf) => leaf.launch.live).length,

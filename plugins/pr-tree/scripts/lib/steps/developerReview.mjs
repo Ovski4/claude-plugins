@@ -4,9 +4,8 @@
 // (`github.reviewedLabel`). Agents open the pull requests with the developer's own
 // account and may do neither: that sign is taken as the developer's review.
 // TODO: the step becomes the developer's move as soon as the agent's report is
-// accepted. It should also wait for the orchestrator's check of the report, and stay
-// behind a question that waits for an answer: both come with the commands of the
-// orchestrator's loop (`check`, the questions).
+// accepted. It should also wait for the orchestrator's check of the report, which comes
+// with the command `check`.
 import { UNDECIDED } from "./stepOutcome.mjs"
 
 /**
@@ -36,7 +35,14 @@ import { UNDECIDED } from "./stepOutcome.mjs"
  */
 export function evaluateDeveloperReview(
   { pr },
-  { stateOfEarlierSteps, reviewedLabel, stepIds, isLaunchLive, isFollowUpLive },
+  {
+    stateOfEarlierSteps,
+    reviewedLabel,
+    stepIds,
+    isLaunchLive,
+    isFollowUpLive,
+    hasQuestionWaiting,
+  },
 ) {
   // While a follow-up works, what the developer reviewed is being changed: a sign of
   // review still on the pull request (a label stays when it is made a draft again)
@@ -79,6 +85,8 @@ export function evaluateDeveloperReview(
   const hasAgentFinished = stepIds.includes("report")
     ? stateOfEarlierSteps.report === "done"
     : !isLaunchLive
-  const isDevelopersMove = wasPushedAfterReview || hasAgentFinished
+  // A question that waits comes first: its answer may change what is to review.
+  const isDevelopersMove =
+    !hasQuestionWaiting && (wasPushedAfterReview || hasAgentFinished)
   return { state: isDevelopersMove ? "yours" : null, at: null, facts }
 }

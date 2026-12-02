@@ -30,7 +30,8 @@ export const gateCommand = {
       openCurrentLeaf(currentFolder)
     // The gate comes before the pull request: GitHub is not asked.
     const leafFacts = {
-      ...readLeafFolderFacts(planFolder, leaf.id, launchesOfPlan),
+      // The questions come with the report, after the gate.
+      ...readLeafFolderFacts(planFolder, leaf.id, launchesOfPlan, []),
       git,
       pr: null,
     }

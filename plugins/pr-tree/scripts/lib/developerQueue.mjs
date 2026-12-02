@@ -1,19 +1,23 @@
 // @ts-check
 // What waits for the developer, in the order to do it: what the page puts first. Pure.
-// TODO: only the merges and the reviews are listed. Missing, with what brings each: the
-// plan questions to decide and the plan to approve (the Plan view's own state), the
-// leaves' questions to answer (the questions), the wave to pick (the command `launch`).
+// TODO: the questions to answer, the merges and the reviews are listed. Missing, with
+// what brings each: the plan questions to decide and the plan to approve (the Plan
+// view's own state), the wave to pick (the page's pick).
 import { findStepOfChecklist } from "./stepCatalog.mjs"
 
 /**
  * @typedef {object} QueueItem
- * @property {"merge" | "review"} type `merge`: a pull request can be merged now.
- *   `review`: a leaf's pull request waits for the developer's review
+ * @property {"answer" | "merge" | "review"} type `answer`: a question of a leaf waits
+ *   for the developer's answer. `merge`: a pull request can be merged now. `review`: a
+ *   leaf's pull request waits for the developer's review
  * @property {{ kind: "leaf", id: string } | { kind: "integration", branch: string }} node
  *   what it is about: a leaf, or the pull request that takes a feature branch to the
  *   main branch
- * @property {number} prNumber
- * @property {string} url the pull request's, where the developer acts
+ * @property {number | null} prNumber the pull request's; null for a question of a leaf
+ *   that has none
+ * @property {string | null} url the pull request's, where the developer acts on a merge
+ *   or a review
+ * @property {import("./questions.mjs").Question} [question] the question to answer
  * @property {string[]} unblocks the leaves that need this one and are not merged
  * @property {number | null} lines the size of the leaf's diff; null for an integration
  *   pull request
@@ -23,8 +27,9 @@ import { findStepOfChecklist } from "./stepCatalog.mjs"
  *   step dates it; null otherwise
  */
 
-// A merge is quick and unblocks other leaves; a review is the long task.
-const TYPES_IN_ORDER = ["merge", "review"]
+// A question that waits holds an agent's work back; a merge is quick and unblocks other
+// leaves; a review is the long task.
+const TYPES_IN_ORDER = ["answer", "merge", "review"]
 
 // What an item no step dates is sorted by: compared character by character, it comes
 // after every date, which starts with a digit.
@@ -48,6 +53,26 @@ export function buildDeveloperQueue(groups, plan) {
   const items = []
   for (const group of groups) {
     for (const leaf of group.leaves) {
+      const unblocksOfLeaf = plan.leaves
+        .filter(
+          (otherLeaf) =>
+            otherLeaf.needs.includes(leaf.id) &&
+            notMergedLeafIds.includes(otherLeaf.id),
+        )
+        .map((otherLeaf) => otherLeaf.id)
+      for (const question of leaf.questions)
+        if (question.status === "open")
+          items.push({
+            type: "answer",
+            node: { kind: "leaf", id: leaf.id },
+            prNumber: leaf.pr?.number ?? null,
+            url: leaf.pr?.url ?? null,
+            question,
+            unblocks: unblocksOfLeaf,
+            lines: leaf.lines.count,
+            isQuick: false,
+            since: question.askedAt,
+          })
       const type =
         leaf.status === "mergeable"
           ? "merge"
@@ -55,13 +80,7 @@ export function buildDeveloperQueue(groups, plan) {
             ? "review"
             : null
       if (type === null || !leaf.pr) continue
-      const unblocks = plan.leaves
-        .filter(
-          (otherLeaf) =>
-            otherLeaf.needs.includes(leaf.id) &&
-            notMergedLeafIds.includes(otherLeaf.id),
-        )
-        .map((otherLeaf) => otherLeaf.id)
+      const unblocks = unblocksOfLeaf
       /** @param {string} stepId */
       const dateOfStep = (stepId) => findStepOfChecklist(leaf.steps, stepId).at
       items.push({

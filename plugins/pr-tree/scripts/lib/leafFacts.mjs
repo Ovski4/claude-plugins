@@ -17,6 +17,8 @@ import { readRuns } from "./runs.mjs"
  * @property {import("./captures.mjs").BeforeCaptures | null} beforeCaptures
  * @property {Record<import("./findings.mjs").FindingsStep, import("./findings.mjs").AcceptedFindings | null>} findings
  * @property {ReturnType<typeof readAcceptedReport>} report
+ * @property {import("./questions.mjs").Question[]} questions what its reports asked the
+ *   developer, oldest first
  * @property {number} declaredMovedLines the lines the agent declared as only moved; 0
  *   when it declared none
  * @property {import("./gitFacts.mjs").LeafGitFacts | null} git null for a leaf that was
@@ -31,9 +33,15 @@ import { readRuns } from "./runs.mjs"
  * @param {string} planFolder
  * @param {string} leafId
  * @param {import("./launches.mjs").Launch[]} launchesOfPlan
+ * @param {import("./questions.mjs").Question[]} questionsOfPlan
  * @returns {Omit<LeafFacts, "git" | "pr">}
  */
-export function readLeafFolderFacts(planFolder, leafId, launchesOfPlan) {
+export function readLeafFolderFacts(
+  planFolder,
+  leafId,
+  launchesOfPlan,
+  questionsOfPlan,
+) {
   const leafFolder = locateLeafFolder(planFolder, leafId)
   return {
     launches: launchesOfPlan.filter((launch) => launch.leaf === leafId),
@@ -44,6 +52,7 @@ export function readLeafFolderFacts(planFolder, leafId, launchesOfPlan) {
       review: readAcceptedFindings(leafFolder, "review"),
     },
     report: readAcceptedReport(leafFolder),
+    questions: questionsOfPlan.filter((question) => question.leaf === leafId),
     declaredMovedLines: readDeclaredMovedLines(leafFolder),
   }
 }
@@ -53,6 +62,7 @@ export function readLeafFolderFacts(planFolder, leafId, launchesOfPlan) {
  * @param {string} planFolder
  * @param {string} leafId
  * @param {import("./launches.mjs").Launch[]} launchesOfPlan
+ * @param {import("./questions.mjs").Question[]} questionsOfPlan
  * @param {Record<string, import("./githubFacts.mjs").PrFacts | null>} prOfBranch the
  *   pull requests GitHub gave, per head branch; a branch missing there has none
  * @returns {LeafFacts} the folder's facts, and what Git and GitHub say of the branch of
@@ -63,9 +73,15 @@ export function readLeafFacts(
   planFolder,
   leafId,
   launchesOfPlan,
+  questionsOfPlan,
   prOfBranch,
 ) {
-  const folderFacts = readLeafFolderFacts(planFolder, leafId, launchesOfPlan)
+  const folderFacts = readLeafFolderFacts(
+    planFolder,
+    leafId,
+    launchesOfPlan,
+    questionsOfPlan,
+  )
   const lastLaunch = folderFacts.launches.at(-1)
   return {
     ...folderFacts,

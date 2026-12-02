@@ -92,6 +92,8 @@ export function createRepoWithLeafReadyForItsPullRequest(testContext) {
       const reportFile = path.join(path.dirname(repo.root), "report.json")
       repo.write(reportFile, {
         ...buildReportOfNc1435(),
+        // The agent settled everything: nothing holds the developer's review back.
+        questions: [],
         diffLines: 3,
         findings: {
           simplify: { kept: 0, skipped: 0 },

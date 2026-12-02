@@ -65,6 +65,13 @@ export function describeLeafStatus(leaf, labelOfStep, translate) {
         .map((need) => need.leaf)
         .join(", "),
     })
+  // Once every question is answered, what waits is the orchestrator's act.
+  if (leaf.status === "question")
+    return translate(
+      leaf.questions.some((question) => question.status === "open")
+        ? "status.question"
+        : "status.question.answered",
+    )
   if (leaf.status !== "failed" && leaf.status !== "running")
     return translate(`status.${leaf.status}`)
   // An agent at work may be between two steps: none is running then.

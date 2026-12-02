@@ -184,14 +184,15 @@ test("an agent records its steps one by one; the gate opens only when all those 
     report: "done",
     ci: "done",
     "orchestrator-check": "waiting",
-    "developer-review": "yours",
+    // The report asked a question: the review waits for its answer.
+    "developer-review": "waiting",
     merged: "waiting",
   })
   const status = repo.runPrTree("", "status", "NC-1499")
   assert.equal(status.exitCode, 0)
   assert.match(
     status.output,
-    /^NC-1499: FLOW regulation editor: planning mode; plan approved on 2026-11-26; tool claude-code\n2 leaves: 0 merged, 0 with an agent at work, 1 waiting for you; 0 of 2 slot\(s\) taken; 1 drift\(s\) from the plan\n\nYour move, in this order:\n {2}1\. review the leaf 4\.2: #2105 https:\/\/github\.com\/example-org\/navixis\/pull\/2105\n\nFeature branch feature\/NC-1520 \(NC-1520\): 2 leaves\n/,
+    /^NC-1499: FLOW regulation editor: planning mode; plan approved on 2026-11-26; tool claude-code\n2 leaves: 0 merged, 0 with an agent at work, 1 waiting for you; 0 of 2 slot\(s\) taken; 1 drift\(s\) from the plan\n\nYour move, in this order:\n {2}1\. answer the question 4\.2\/1 of the leaf 4\.2: Should DeviceLastStatus stay in the list of history tables to erase\? \(0: Keep it as a fallback; 1: Drop it from the list; 2: First check whether rows are really left behind in the local stack\)\n {2}2\. answer the question 4\.2\/2 of the leaf 4\.2: .*\n\nFeature branch feature\/NC-1520 \(NC-1520\): 2 leaves\n/,
   )
   assert.match(
     status.output,
@@ -199,7 +200,7 @@ test("an agent records its steps one by one; the gate opens only when all those 
   )
   assert.match(
     status.output,
-    /\nLeaf 4\.2: Compact day timeline \(ui, NC-1520, lane Week view\); 3 lines, target 300, limit 400; agent started 2026-11-26T09:12:00\.000Z, reported; status to-review\n {2}\[x\] 1\. Worktree setup \(setup\): done, observed by command; 1 command\(s\) passed in \d+ s\n {2}\[x\] 2\. "Before" captures \(captures-before\): done, observed by file; 1 capture\(s\), taken before the first changed file\n {2}\[x\] 3\. Code and tests \(code\): done, observed by git; 2 commit\(s\), 3 added or modified lines \(target 300, limit 400, without \*\*\/\*\.css\)\n {2}\[x\] 4\. Checks \(checks\): done, observed by command; 1 command\(s\) passed in \d+ s\n {2}\[x\] 5\. Smoke run \(smoke\): done, observed by command; 1 command\(s\) passed in \d+ s\n {2}\[x\] 6\. Simplification \(simplify\): done, attested by file; 1 kept, one commit each; 0 skipped; 0 left as a question; commits cross-checked on the branch\n/,
+    /\nLeaf 4\.2: Compact day timeline \(ui, NC-1520, lane Week view\); 3 lines, target 300, limit 400; agent started 2026-11-26T09:12:00\.000Z, reported; status question\n {2}\[x\] 1\. Worktree setup \(setup\): done, observed by command; 1 command\(s\) passed in \d+ s\n {2}\[x\] 2\. "Before" captures \(captures-before\): done, observed by file; 1 capture\(s\), taken before the first changed file\n {2}\[x\] 3\. Code and tests \(code\): done, observed by git; 2 commit\(s\), 3 added or modified lines \(target 300, limit 400, without \*\*\/\*\.css\)\n {2}\[x\] 4\. Checks \(checks\): done, observed by command; 1 command\(s\) passed in \d+ s\n {2}\[x\] 5\. Smoke run \(smoke\): done, observed by command; 1 command\(s\) passed in \d+ s\n {2}\[x\] 6\. Simplification \(simplify\): done, attested by file; 1 kept, one commit each; 0 skipped; 0 left as a question; commits cross-checked on the branch\n/,
   )
 })
 

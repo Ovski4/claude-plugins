@@ -479,6 +479,9 @@
 .node-status.running {
   color: var(--state-running);
 }
+.node-status.question {
+  color: var(--state-to-decide);
+}
 .node-status.failed {
   color: var(--state-problem);
 }

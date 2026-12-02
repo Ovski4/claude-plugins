@@ -300,11 +300,13 @@ const describeGroup = (group) => [
  */
 const describeQueueItem = (item) =>
   [
-    `${item.type} ${
-      item.node.kind === "leaf"
-        ? `the leaf ${item.node.id}`
-        : `the feature branch ${item.node.branch}`
-    }: #${item.prNumber} ${item.url}`,
+    item.question
+      ? `answer the question ${item.question.id} of the leaf ${item.question.leaf}: ${item.question.text} (${item.question.options.map((option, position) => `${position}: ${option}`).join("; ")})`
+      : `${item.type} ${
+          item.node.kind === "leaf"
+            ? `the leaf ${item.node.id}`
+            : `the feature branch ${item.node.branch}`
+        }: #${item.prNumber} ${item.url}`,
     ...(item.isQuick ? [`quick, ${item.lines} lines`] : []),
     ...(item.unblocks.length
       ? [`${item.unblocks.join(", ")} wait(s) for it`]

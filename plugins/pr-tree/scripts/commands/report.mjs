@@ -3,8 +3,7 @@
 // scripts know by themselves, and keeps it as the proof of the step, or lists every rule
 // it breaks. It is the agent's last act: an accepted report is answered with the leaf in
 // five lines, composed by the script.
-// TODO: an accepted report does not create its questions for the developer yet: the
-// register of questions comes with the commands that answer and apply them.
+// An accepted report opens its questions for the developer (questions.mjs).
 import path from "node:path"
 import {
   CommandFailure,
@@ -26,6 +25,7 @@ import {
 import { FINDINGS_STEPS, readAcceptedFindings } from "../lib/findings.mjs"
 import { readFileToRegister } from "../lib/jsonFiles.mjs"
 import { readDeclaredMovedLines } from "../lib/movedLines.mjs"
+import { openQuestionsOfReport, readQuestions } from "../lib/questions.mjs"
 import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
 import { acceptReport, checkReportText } from "../lib/report.mjs"
 import { listStepIdsOfLeaf } from "../lib/stepCatalog.mjs"
@@ -81,8 +81,21 @@ export const reportCommand = {
     })
     failOnProblems(`${file} is refused`, problems, EXIT_CODE_RULE_BROKEN)
     acceptReport(leafFolder, fileText)
+    openQuestionsOfReport(planFolder, {
+      leafId: leaf.id,
+      launchAt: launch.at,
+      reportQuestions: /** @type {import("../lib/report.mjs").Report} */ (
+        report
+      ).questions,
+      now: new Date().toISOString(),
+    })
     const leafFacts = {
-      ...readLeafFolderFacts(planFolder, leaf.id, launchesOfPlan),
+      ...readLeafFolderFacts(
+        planFolder,
+        leaf.id,
+        launchesOfPlan,
+        readQuestions(planFolder),
+      ),
       git,
       pr: pullRequest,
     }

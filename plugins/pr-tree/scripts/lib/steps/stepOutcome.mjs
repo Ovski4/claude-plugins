@@ -25,6 +25,8 @@
  * @property {boolean} isLaunchLive whether an agent is at work on the leaf
  * @property {boolean} isFollowUpLive whether that agent takes up a leaf whose first
  *   agent finished
+ * @property {boolean} hasQuestionWaiting whether a question of the leaf waits for the
+ *   developer's answer, or for the orchestrator to act on it
  * @property {import("../leafPlace.mjs").LeafPlace} place where the leaf stands among
  *   the leaves of its plan
  * @property {boolean} isSelfReviewRequired whether the repo asks the author of a pull
