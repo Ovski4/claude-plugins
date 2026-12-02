@@ -1,7 +1,7 @@
 # What the demos of this folder share. Sourced by each of them, never run by itself.
 # Gives: PLUGIN (the plugin's folder), DEMO (a temporary folder, deleted when the demo
-# ends unless KEEP=1 is set), and the functions say, run, refused and
-# github_has_pull_request. Git ignores the
+# ends unless KEEP=1 is set), and the functions say, run, refused,
+# github_has_pull_request and create_repo_of_week_planning. Git ignores the
 # machine's own configuration, so that a signing key or a commit template changes nothing.
 
 PLUGIN=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -16,16 +16,34 @@ export GIT_COMMITTER_NAME=Demo GIT_COMMITTER_EMAIL=demo@example.com
 # this folder: a demo opens no real pull request and uses no network.
 export PR_TREE_FAKE_GH="$DEMO/github" PATH="$PLUGIN/tests/support/fakeGh:$PATH"
 mkdir -p "$PR_TREE_FAKE_GH"
-# github_has_pull_request <head branch> <number> <base branch>: from now on GitHub has
-# this draft pull request, reviewed by its author, its checks green.
+# github_has_pull_request <head branch> <number> <base branch> [<changes>]: from now on
+# GitHub has this pull request: a draft reviewed by its author, its checks green, unless
+# <changes> says otherwise, as a JavaScript object of what buildPullRequestNode takes
+# (tests/support/githubFixtures.mjs): '{ isDraft: false }'.
 github_has_pull_request() {
   HEAD_BRANCH=$1 NUMBER=$2 BASE_BRANCH=$3 node --input-type=module --eval "
     import fs from 'node:fs'
-    import { buildPullRequestNode } from '$PLUGIN/tests/support/githubFixtures.mjs'
+    import { buildCheckRun, buildPullRequestNode, buildReadyEvent } from '$PLUGIN/tests/support/githubFixtures.mjs'
     const { HEAD_BRANCH, NUMBER, BASE_BRANCH, PR_TREE_FAKE_GH } = process.env
     fs.writeFileSync(PR_TREE_FAKE_GH + '/pullRequests.json', JSON.stringify({
-      [HEAD_BRANCH]: [buildPullRequestNode({ number: Number(NUMBER), base: BASE_BRANCH })],
+      [HEAD_BRANCH]: [buildPullRequestNode({ number: Number(NUMBER), base: BASE_BRANCH, ...(${4:-null}) })],
     }))"
+}
+
+# create_repo_of_week_planning: makes $REPO a Git repo that holds the files the story of
+# tests/fixtures/week-planning modifies without creating them, and moves into it.
+create_repo_of_week_planning() {
+  mkdir -p "$REPO" && cd "$REPO"
+  git init --quiet --initial-branch=main
+  FIXTURE_PLAN="$PLUGIN/tests/fixtures/week-planning/plan.json" node --input-type=module --eval "
+    import fs from 'node:fs'
+    const owned = JSON.parse(fs.readFileSync(process.env.FIXTURE_PLAN, 'utf8')).leaves.flatMap((leaf) => leaf.owns)
+    const created = new Set(owned.filter((each) => each.change === 'create').map((each) => each.path))
+    console.log(owned.map((each) => each.path).filter((path) => !created.has(path)).join('\n'))
+  " | sort -u | while read -r file; do
+    mkdir -p "$(dirname "$file")" && echo 'export {}' > "$file"
+  done
+  git add --all && git commit --quiet --message "chore: the repo before the story"
 }
 
 # say "<title>": the title of the demo's next part.

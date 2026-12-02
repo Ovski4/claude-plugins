@@ -23,18 +23,8 @@ edit_plan() {
 }
 
 REPO="$DEMO/repo"; PLAN="$REPO/.pr-tree/local/plans/NC-1499"
-mkdir -p "$REPO" "$HOME" && cd "$REPO"
-git init --quiet --initial-branch=main
-# The files the story modifies without creating them are in the repo before it.
-FIXTURE_PLAN="$FIXTURE/plan.json" node --input-type=module --eval "
-  import fs from 'node:fs'
-  const owned = JSON.parse(fs.readFileSync(process.env.FIXTURE_PLAN, 'utf8')).leaves.flatMap((leaf) => leaf.owns)
-  const created = new Set(owned.filter((each) => each.change === 'create').map((each) => each.path))
-  console.log(owned.map((each) => each.path).filter((path) => !created.has(path)).join('\n'))
-" | sort -u | while read -r file; do
-  mkdir -p "$(dirname "$file")" && echo 'export {}' > "$file"
-done
-git add --all && git commit --quiet --message "chore: the repo before the story"
+mkdir -p "$HOME"
+create_repo_of_week_planning
 
 say "A repo starts with pr-tree init, then declares its packages and its tools"
 run init

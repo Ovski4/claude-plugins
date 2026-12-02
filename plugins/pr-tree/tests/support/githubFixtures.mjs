@@ -150,10 +150,12 @@ export function writeGithubAnswers(
 ) {
   /** @param {string} file */
   const locate = (file) => `${githubAnswersFolder}/${file}`
+  // A server may ask while this runs: a failure is in place before the answers it
+  // hides change, and is lifted only once the new answers are there.
+  if (failure !== null) fs.writeFileSync(locate("failure.txt"), failure)
   fs.writeFileSync(locate("pullRequests.json"), JSON.stringify(pullRequests))
   fs.writeFileSync(locate("activity.json"), JSON.stringify(activity))
   if (failure === null) fs.rmSync(locate("failure.txt"), { force: true })
-  else fs.writeFileSync(locate("failure.txt"), failure)
 }
 
 /**

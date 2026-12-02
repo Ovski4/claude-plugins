@@ -26,6 +26,42 @@ export const openPullRequestOfLaunchedLeaf = (repo, changes = {}) =>
   })
 
 /**
+ * Does by hand what launching the leaf 4.2 does: its target branch, its own branch in a
+ * worktree beside the repo, and its line in the register of launches.
+ * @param {import("./temporaryRepo.mjs").TemporaryRepo} repo
+ * @param {string} planFolder
+ * @returns {string} the leaf's worktree
+ */
+export function launchLeafInItsWorktree(repo, planFolder) {
+  repo.git("", "branch", LEAF_BASE)
+  const worktree = path.join(path.dirname(repo.root), "NC-1499-day-timeline")
+  repo.git(
+    "",
+    "worktree",
+    "add",
+    "--quiet",
+    worktree,
+    "-b",
+    LEAF_BRANCH,
+    LEAF_BASE,
+  )
+  repo.write(
+    path.join(planFolder, "launches.jsonl"),
+    `${JSON.stringify({
+      leaf: "4.2",
+      at: "2026-11-26T09:12:00.000Z",
+      slot: 1,
+      briefHash: "9c1e",
+      kind: "first-run",
+      branch: LEAF_BRANCH,
+      worktree,
+      base: LEAF_BASE,
+    })}\n`,
+  )
+  return worktree
+}
+
+/**
  * @param {import("node:test").TestContext} testContext
  * @param {object} [options]
  * @param {object} [options.settings] fields that replace those of the default settings
@@ -53,36 +89,11 @@ export function createRepoWithLaunchedLeaf(
     ...settings,
   })
   repo.commitAll("", "chore: the repo before the story")
-  repo.git("", "branch", LEAF_BASE)
-  const worktree = path.join(path.dirname(repo.root), "NC-1499-day-timeline")
-  repo.git(
-    "",
-    "worktree",
-    "add",
-    "--quiet",
-    worktree,
-    "-b",
-    LEAF_BRANCH,
-    LEAF_BASE,
-  )
   const planFolder = locatePlanFolder(repo.root, plan.story.key)
   repo.write(path.join(planFolder, "plan.json"), plan)
-  repo.write(
-    path.join(planFolder, "launches.jsonl"),
-    `${JSON.stringify({
-      leaf: "4.2",
-      at: "2026-11-26T09:12:00.000Z",
-      slot: 1,
-      briefHash: "9c1e",
-      kind: "first-run",
-      branch: LEAF_BRANCH,
-      worktree,
-      base: LEAF_BASE,
-    })}\n`,
-  )
   return {
     repo,
-    worktree,
+    worktree: launchLeafInItsWorktree(repo, planFolder),
     planFolder,
     leafFolder: locateLeafFolder(planFolder, "4.2"),
   }

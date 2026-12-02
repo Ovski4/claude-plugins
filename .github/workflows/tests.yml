@@ -69,9 +69,11 @@ jobs:
       - run: npm run typecheck
       # Runs every test and fails under 100 % coverage of scripts/.
       - run: npm run coverage
-      # The page of a plan, opened in a real browser.
+      # The page of a plan, opened in a real browser: read as a file, then served by the
+      # real server while GitHub, played by a stand-in, changes.
       - run: npx playwright install --with-deps firefox
       - run: npm run e2e
       # The demos play the real commands on a throwaway repo: each must run to its end.
       - run: tests/demo/core-demo.sh
       - run: tests/demo/plan-demo.sh
+      - run: tests/demo/follow-demo.sh
