@@ -139,8 +139,13 @@ pr-tree snapshot NC-1499     the same page as one file, not live
 - **When GitHub cannot be read**, what was read before stays shown, with when it was
   read and when the next try comes: each failed try doubles the wait, up to 5 minutes.
 - **A leaf's status** is one of: planned, blocked (it needs leaves that are not merged),
-  launchable, running, reported, to review, reviewed, mergeable, merged, failed.
-- **What waits for the developer** is the pull requests to merge, then those to review
+  launchable, running, reported, question, to review, reviewed, mergeable, merged, failed.
+- **A question** an agent could not settle comes with its report. While it waits (for the
+  developer's answer, then for the orchestrator to say how it applied it), the leaf's
+  status is "question" and its review is not the developer's move. An answer that
+  concerns a leaf not launched yet is carried by that leaf's brief at its launch; a
+  follow-up launched with `--question` carries the question and its answer.
+- **What waits for the developer** is the questions to answer, then the pull requests to merge, then those to review
   once their agent reported; a review is tagged quick when other leaves wait for it and
   it is under `quickReviewUnder` lines.
 - **Drift** is what departs from the plan, named and never blocking: a file outside the
@@ -170,6 +175,8 @@ every reason.
 | `inbox add <story> --type <type> …`                                              | orchestrator | keeps in the plan's inbox what the developer decided in the chat, once its shape and what it says against the plan are checked                                                                                         |
 | `inbox list <story> [--all]`                                                     | orchestrator | prints the inbox items not acted on yet, or all of them                                                                                                                                                                |
 | `inbox done <story> <id>`                                                        | orchestrator | marks an inbox item as acted on                                                                                                                                                                                        |
+| `question answer <story> <question> (--option <n> \| --words "<words>")`         | orchestrator | records the developer's answer to a leaf's question, given in the chat; the page does the same when they answer there                                                                                                  |
+| `question apply <story> <question> --how <how> [--ref <commit>] [--leaf <leaf>]` | orchestrator | says how the answer was applied (`commit`, `no-change`, `new-leaf`, `designer-asked`, `brief-note`) and takes it out of the inbox                                                                                      |
 | `run <setup\|checks\|smoke>`                                                     | agent        | runs the commands the settings give for the leaf's package, or the smoke command the plan gives for the leaf, and records the run with its commit                                                                      |
 | `capture before <folder or image>…`                                              | agent        | copies the "before" captures of a `ui` leaf; refused once the leaf changed a file                                                                                                                                      |
 | `lines [--moved <n>]`                                                            | agent        | prints the leaf's size against the plan's target and limit; `--moved` declares the lines the agent only moved, which are taken off the size                                                                            |
@@ -251,27 +258,28 @@ seed new plans.
 
 Under `.pr-tree/local/plans/<story>/` of the main checkout:
 
-| File                                 | Written by                                                   | Content                                                                                                         |
-| ------------------------------------ | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `sources/specs/<name>.md`            | `plan init`                                                  | the approved specs the plan is built on, copied                                                                 |
-| `plan-brief.md`                      | `plan init`                                                  | what the orchestrator reads before it fills the plan                                                            |
-| `plan.json`                          | `plan init`, then the orchestrator; `plan approve` stamps it | the plan (type `Plan` of `scripts/lib/plan.mjs`)                                                                |
-| `render.json`                        | `plan render`                                                | the broken rules and warnings of the last render, the plan's hash, the leaves the developer decided             |
-| `briefs/<leaf>.md`                   | `plan init`, `plan render`, `plan approve`                   | the brief an agent receives for the leaf                                                                        |
-| `brief-hashes.json`                  | `plan init`, `plan render`, `plan approve`                   | the hash of each brief as written: what tells a brief edited by hand since                                      |
-| `snapshot.html`                      | `snapshot`                                                   | the page of the plan, in one file                                                                               |
-| `plan.md`                            | `plan approve`                                               | the approved plan as a text to read                                                                             |
-| `plan-approved.json`                 | `plan approve`                                               | the plan as it was approved: what a launched leaf promised                                                      |
-| `github.json`                        | `status`, `snapshot`, `report`, the server                   | what GitHub last said of the plan's pull requests, and when: reused during `github.pollSeconds`                 |
-| `inbox/<time>-<type>-<random>.json`  | the server (from the page), `inbox add`                      | one decision of the developer, until the orchestrator acted on it (type `InboxItem` of `scripts/lib/inbox.mjs`) |
-| `launches.jsonl`                     | `launch`                                                     | one line per launch (type `Launch` of `scripts/lib/launches.mjs`); never rewritten                              |
-| `launch-notes.jsonl`                 | `launch --end`, `--agent`, `--usage`                         | what is learnt of a launch afterwards: its end, its agent, its cost                                             |
-| `leaves/<leaf>/follow-up-<n>.md`     | `launch --follow-up`                                         | the brief of a follow-up                                                                                        |
-| `leaves/<leaf>/runs.jsonl`           | `run`, `step`                                                | one line per command run or start marker                                                                        |
-| `leaves/<leaf>/captures/before/`     | `capture before`                                             | the images, and `captures.json` with their hash and commit                                                      |
-| `leaves/<leaf>/findings-<step>.json` | `findings`, from the agent's file                            | the accepted findings (type `FindingsFile`)                                                                     |
-| `leaves/<leaf>/report.json`          | `report`, from the agent's file                              | the accepted report (type `Report`)                                                                             |
-| `leaves/<leaf>/moved-lines.json`     | `lines --moved`                                              | the lines the agent declared as only moved (attested)                                                           |
+| File                                 | Written by                                                   | Content                                                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `sources/specs/<name>.md`            | `plan init`                                                  | the approved specs the plan is built on, copied                                                                         |
+| `plan-brief.md`                      | `plan init`                                                  | what the orchestrator reads before it fills the plan                                                                    |
+| `plan.json`                          | `plan init`, then the orchestrator; `plan approve` stamps it | the plan (type `Plan` of `scripts/lib/plan.mjs`)                                                                        |
+| `render.json`                        | `plan render`                                                | the broken rules and warnings of the last render, the plan's hash, the leaves the developer decided                     |
+| `briefs/<leaf>.md`                   | `plan init`, `plan render`, `plan approve`                   | the brief an agent receives for the leaf                                                                                |
+| `brief-hashes.json`                  | `plan init`, `plan render`, `plan approve`                   | the hash of each brief as written: what tells a brief edited by hand since                                              |
+| `snapshot.html`                      | `snapshot`                                                   | the page of the plan, in one file                                                                                       |
+| `plan.md`                            | `plan approve`                                               | the approved plan as a text to read                                                                                     |
+| `plan-approved.json`                 | `plan approve`                                               | the plan as it was approved: what a launched leaf promised                                                              |
+| `github.json`                        | `status`, `snapshot`, `report`, the server                   | what GitHub last said of the plan's pull requests, and when: reused during `github.pollSeconds`                         |
+| `inbox/<time>-<type>-<random>.json`  | the server (from the page), `inbox add`                      | one decision of the developer, until the orchestrator acted on it (type `InboxItem` of `scripts/lib/inbox.mjs`)         |
+| `questions.json`                     | `report`, the inbox (an answer), `question apply`            | the questions the leaves' agents asked, each open, answered or applied (type `Question` of `scripts/lib/questions.mjs`) |
+| `launches.jsonl`                     | `launch`                                                     | one line per launch (type `Launch` of `scripts/lib/launches.mjs`); never rewritten                                      |
+| `launch-notes.jsonl`                 | `launch --end`, `--agent`, `--usage`                         | what is learnt of a launch afterwards: its end, its agent, its cost                                                     |
+| `leaves/<leaf>/follow-up-<n>.md`     | `launch --follow-up`                                         | the brief of a follow-up                                                                                                |
+| `leaves/<leaf>/runs.jsonl`           | `run`, `step`                                                | one line per command run or start marker                                                                                |
+| `leaves/<leaf>/captures/before/`     | `capture before`                                             | the images, and `captures.json` with their hash and commit                                                              |
+| `leaves/<leaf>/findings-<step>.json` | `findings`, from the agent's file                            | the accepted findings (type `FindingsFile`)                                                                             |
+| `leaves/<leaf>/report.json`          | `report`, from the agent's file                              | the accepted report (type `Report`)                                                                                     |
+| `leaves/<leaf>/moved-lines.json`     | `lines --moved`                                              | the lines the agent declared as only moved (attested)                                                                   |
 
 `.pr-tree/local/server.json` names the running server of the clone (port, process,
 token); only its owner can read it, and it is removed when the server stops.
