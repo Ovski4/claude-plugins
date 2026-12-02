@@ -1,9 +1,13 @@
 // @ts-check
-// pr-tree branch <story>: creates on the remote each feature branch the leaves of the
-// story's plan target and the remote lacks, from the main branch as the remote has it.
-// Nothing of this clone's own branches is pushed.
+// pr-tree branch <story>: creates on the remote the feature branches that the leaves
+// which can start now target and the remote lacks, from the main branch as the remote
+// has it. A branch whose leaves all wait is created when one of them can start, so that
+// it starts from the main branch of that day. Nothing of this clone's own branches is
+// pushed.
 import { findApprovalState } from "../lib/approval.mjs"
 import { CommandFailure, EXIT_CODE_NOT_USABLE } from "../lib/commandFailure.mjs"
+import { listLeavesOfState } from "../lib/computeState.mjs"
+import { readStateOfPlan } from "../lib/factsOfPlan.mjs"
 import { createRemoteBranch, fetchRemoteBranch } from "../lib/gitFacts.mjs"
 import { openStoryPlan } from "../lib/mainCheckout.mjs"
 import { findTargetBranches } from "../lib/targetBranches.mjs"
@@ -13,14 +17,28 @@ export const branchCommand = {
   usage: "pr-tree branch <story>",
   argumentCount: 1,
   run([story], { currentFolder, print }) {
-    const { mainCheckout, settings, plan } = openStoryPlan(currentFolder, story)
+    const { mainCheckout, settings, planFolder, plan } = openStoryPlan(
+      currentFolder,
+      story,
+    )
     if (findApprovalState(plan) !== "approved")
       throw new CommandFailure(
         `The plan of ${story} is not approved, or changed since its approval: no branch is created for it.`,
         EXIT_CODE_NOT_USABLE,
       )
+    const launchableLeafIds = listLeavesOfState(
+      readStateOfPlan({ mainCheckout, planFolder, plan, settings }),
+    )
+      .filter((leaf) => leaf.status === "launchable")
+      .map((leaf) => leaf.id)
     const featureBranches = findTargetBranches(plan, settings)
-      .filter((targetBranch) => targetBranch.reason !== "main")
+      .filter(
+        (targetBranch) =>
+          targetBranch.reason !== "main" &&
+          targetBranch.leafIds.some((leafId) =>
+            launchableLeafIds.includes(leafId),
+          ),
+      )
       .map((targetBranch) => targetBranch.branch)
     const outcomes = featureBranches.map((branch) => {
       if (fetchRemoteBranch(mainCheckout, branch))
@@ -40,7 +58,7 @@ export const branchCommand = {
         ...(outcomes.length
           ? outcomes
           : [
-              `The leaves of ${story} target ${settings.mainBranch}: there is no feature branch to create.`,
+              `No leaf of ${story} that can start now targets a feature branch: there is none to create.`,
             ]),
         `Next: pr-tree launch <leaf> --story ${story}, for each leaf of the wave.`,
       ].join("\n"),

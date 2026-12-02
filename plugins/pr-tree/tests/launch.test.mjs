@@ -67,14 +67,46 @@ test("branch creates on the remote the feature branches of an approved plan, onc
   )
 })
 
-test("a plan whose leaves go to the main branch has no branch to create", (testContext) => {
-  const { repo, runPlan, writePlan, plan } = createRepoWithRemote(testContext)
+test("branch leaves for later the branches no leaf can start on yet, and has none to create for leaves that go to main", (testContext) => {
+  const { repo, runPlan, writePlan, plan, remote } =
+    createRepoWithRemote(testContext)
+  const nextStep =
+    "Next: pr-tree launch <leaf> --story NC-1499, for each leaf of the wave.\n"
+  // A second sub-task, whose two leaves wait for the contract leaf 4.1.
+  const [leaf51, leaf52] = ["5.1", "5.2"].map((id, position) =>
+    buildLeaf({
+      id,
+      slug: `week-totals-${position}`,
+      ticket: "NC-1521",
+      lane: "Week totals",
+      owns: [
+        {
+          path: `services/frontend/src/weekTotals${position}.tsx`,
+          change: "create",
+        },
+      ],
+      needs: ["4.1"],
+      wave: 4,
+    }),
+  )
+  writePlan({ ...plan, leaves: [...plan.leaves, leaf51, leaf52] })
+  assert.equal(runPlan("render", "NC-1499").errorOutput, "")
+  runPlan("approve", "NC-1499", "--authorization", "Go ahead.")
+  assert.equal(
+    repo.runPrTree("", "branch", "NC-1499").output,
+    `created: feature/NC-1520, from origin/main\n${nextStep}`,
+  )
+  assert.equal(
+    repo.git(remote, "branch", "--list", "feature/*").trim(),
+    "feature/NC-1520",
+  )
+
   writePlan({ ...plan, leaves: [plan.leaves[0]] })
   runPlan("render", "NC-1499")
   runPlan("approve", "NC-1499", "--authorization", "Go ahead.")
   assert.equal(
     repo.runPrTree("", "branch", "NC-1499").output,
-    "The leaves of NC-1499 target main: there is no feature branch to create.\nNext: pr-tree launch <leaf> --story NC-1499, for each leaf of the wave.\n",
+    `No leaf of NC-1499 that can start now targets a feature branch: there is none to create.\n${nextStep}`,
   )
 })
 
