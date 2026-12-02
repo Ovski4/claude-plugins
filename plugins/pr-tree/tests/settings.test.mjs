@@ -188,10 +188,11 @@ test("a preference comes from this clone, then the developer, then the repo, the
     language: "fr",
     quickReviewUnder: 100,
     orchestratorLeafUnder: 80,
+    targets: "story",
   })
   assert.deepEqual(
     resolvePreferences(
-      { agentsPerWave: 1, orchestratorLeafUnder: 60 },
+      { agentsPerWave: 1, orchestratorLeafUnder: 60, targets: "sub-task" },
       {
         agentsPerWave: 3,
         lineTarget: 200,
@@ -208,6 +209,7 @@ test("a preference comes from this clone, then the developer, then the repo, the
       language: "en",
       quickReviewUnder: 120,
       orchestratorLeafUnder: 60,
+      targets: "sub-task",
     },
   )
 })

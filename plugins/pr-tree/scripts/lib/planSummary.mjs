@@ -10,6 +10,7 @@ export const PLAN_SUMMARY_FILE = "plan.md"
 
 /** @type {Record<import("./targetBranches.mjs").TargetReason, string>} */
 const WHY_THIS_TARGET = {
+  story: "the branch of the story, where the plan sends every leaf",
   "sub-task-with-several-leaves":
     "the branch of a sub-task that has several leaves",
   "story-branch": "the branch of the story: every sub-task has a single leaf",

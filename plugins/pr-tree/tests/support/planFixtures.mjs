@@ -54,6 +54,7 @@ export function buildPlan(changes = {}) {
       handover: "draft-pr",
       quickReviewUnder: 100,
       orchestratorLeafUnder: 80,
+      targets: "sub-task",
     },
     leaves: [
       buildLeaf({

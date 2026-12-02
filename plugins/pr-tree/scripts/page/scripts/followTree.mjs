@@ -198,17 +198,18 @@ export function drawFollowTree(view) {
                 createElement(
                   "th",
                   { scope: "rowgroup", colspan: String(TREE_COLUMNS.length) },
-                  group.kind === "main"
-                    ? [document.createTextNode(translate("target.main"))]
-                    : [
-                        createElement("code", { text: group.branch }),
-                        createElement("span", {
-                          className: "leaf-detail",
-                          text: translate("tree.featureBranch", {
-                            ticket: /** @type {string} */ (group.ticket),
-                          }),
-                        }),
-                      ],
+                  [
+                    createElement("code", { text: group.branch }),
+                    createElement("span", {
+                      className: "leaf-detail",
+                      text:
+                        group.kind === "main"
+                          ? translate("tree.mainBranch")
+                          : translate("tree.featureBranch", {
+                              ticket: /** @type {string} */ (group.ticket),
+                            }),
+                    }),
+                  ],
                 ),
               ]),
               ...group.leaves.map((leaf) => drawLeafRowOfTree(view, leaf)),

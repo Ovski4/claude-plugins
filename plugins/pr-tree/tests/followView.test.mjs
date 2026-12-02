@@ -237,7 +237,7 @@ test("the tree lists the leaves under their branch, each with its pull request, 
   })
   assert.deepEqual(
     readTexts(notLaunched.findAll("#follow-tree tbody tr > *")).slice(0, 4),
-    ["To the main branch", "4.1 · Planning types", "—", "≈ 60"],
+    ["mainmain branch", "4.1 · Planning types", "—", "≈ 60"],
   )
   assert.equal(notLaunched.find(".node-status").textContent, "Ready to launch")
   // Its panel has neither a branch nor a worktree to name, and no drift.

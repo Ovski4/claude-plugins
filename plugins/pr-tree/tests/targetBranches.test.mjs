@@ -10,15 +10,47 @@ import { buildSettings } from "./support/leafFactsFixtures.mjs"
 
 const settings = buildSettings()
 const STORY = { key: "NC-1499" }
+const BY_SUB_TASK = { targets: /** @type {const} */ ("sub-task") }
 
-/** @param {[id: string, ticket: string][]} leaves */
-const findTargets = (leaves) =>
+/**
+ * @param {[id: string, ticket: string][]} leaves
+ * @param {{ targets?: "story" | "sub-task" }} [planSettings]
+ */
+const findTargets = (leaves, planSettings = BY_SUB_TASK) =>
   findTargetBranches(
-    { story: STORY, leaves: leaves.map(([id, ticket]) => ({ id, ticket })) },
+    {
+      story: STORY,
+      settings: planSettings,
+      leaves: leaves.map(([id, ticket]) => ({ id, ticket })),
+    },
     settings,
   )
 
-test("a sub-task with several leaves gets its feature branch; a leaf alone on its ticket goes to main", () => {
+test("by default, every leaf goes to the story's branch, whatever its ticket; a leaf alone goes to main", () => {
+  assert.deepEqual(
+    findTargets(
+      [
+        ["1", "NC-1499"],
+        ["4.1", "NC-1520"],
+        ["4.2", "NC-1520"],
+      ],
+      {},
+    ),
+    [
+      {
+        branch: "feature/NC-1499",
+        reason: "story",
+        ticket: "NC-1499",
+        leafIds: ["1", "4.1", "4.2"],
+      },
+    ],
+  )
+  assert.deepEqual(findTargets([["1", "NC-1520"]], { targets: "story" }), [
+    { branch: "main", reason: "main", ticket: null, leafIds: ["1"] },
+  ])
+})
+
+test("by sub-task, a sub-task with several leaves gets its feature branch; a leaf alone on its ticket goes to main", () => {
   const targetBranches = findTargets([
     ["1", "NC-1499"],
     ["4.1", "NC-1520"],
@@ -101,6 +133,7 @@ test("branch names follow the repo's patterns", () => {
     findTargetBranches(
       {
         story: STORY,
+        settings: BY_SUB_TASK,
         leaves: [
           { id: "1", ticket: "NC-1520" },
           { id: "2", ticket: "NC-1520" },

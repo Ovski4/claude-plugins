@@ -20,6 +20,7 @@ import {
   wholeNumber,
 } from "./shape.mjs"
 import { LEAF_KINDS } from "./stepCatalog.mjs"
+import { TARGETS_CHOICES } from "./targetBranches.mjs"
 
 /**
  * @typedef {object} Leaf the unit of work: one purpose, one agent, one branch, one draft PR
@@ -69,6 +70,8 @@ import { LEAF_KINDS } from "./stepCatalog.mjs"
  *   leaves wait for its merge and its diff is under this number of lines
  * @property {number} orchestratorLeafUnder only a leaf estimated under this number of
  *   lines may be written by the orchestrator
+ * @property {import("./targetBranches.mjs").TargetsChoice} [targets] where the leaves'
+ *   PRs go; "story" when absent
  */
 
 /**
@@ -113,6 +116,7 @@ const PLAN_SHAPE = objectOf({
     handover: oneOf(["draft-pr"]),
     quickReviewUnder: wholeNumber,
     orchestratorLeafUnder: wholeNumber,
+    targets: optional(oneOf(TARGETS_CHOICES)),
   }),
   leaves: listOf(
     objectOf({
@@ -290,6 +294,7 @@ export const buildEmptyPlan = (story, preferences) => ({
     handover: "draft-pr",
     quickReviewUnder: preferences.quickReviewUnder,
     orchestratorLeafUnder: preferences.orchestratorLeafUnder,
+    targets: preferences.targets,
   },
   leaves: [],
   questions: [],

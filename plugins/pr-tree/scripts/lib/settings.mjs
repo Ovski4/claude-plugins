@@ -25,6 +25,7 @@ import {
   wholeNumber,
 } from "./shape.mjs"
 import { STEP_OVERRIDES_SHAPE } from "./stepCatalog.mjs"
+import { DEFAULT_TARGETS, TARGETS_CHOICES } from "./targetBranches.mjs"
 
 export const SETTINGS_PATH = ".pr-tree/settings.json"
 /** Git-ignored: the plans, their leaves' proofs, this clone's preferences. */
@@ -289,6 +290,8 @@ export function readSettings(mainCheckout) {
  *   leaves wait for its merge and its diff is under this number of lines
  * @property {number} orchestratorLeafUnder a leaf estimated under this number of lines
  *   may be written by the orchestrator itself, with no agent
+ * @property {import("./targetBranches.mjs").TargetsChoice} targets where a new plan sends
+ *   its leaves' PRs: "story" (the default) or "sub-task"
  */
 
 const PREFERENCES_SHAPE = objectOf({
@@ -299,6 +302,7 @@ const PREFERENCES_SHAPE = objectOf({
   language: optional(oneOf(PAGE_LANGUAGES)),
   quickReviewUnder: optional(wholeNumber),
   orchestratorLeafUnder: optional(wholeNumber),
+  targets: optional(oneOf(TARGETS_CHOICES)),
 })
 
 /**
@@ -322,6 +326,7 @@ export function resolvePreferences(
     language: settings.language,
     quickReviewUnder: DEFAULT_QUICK_REVIEW_UNDER,
     orchestratorLeafUnder: DEFAULT_ORCHESTRATOR_LEAF_UNDER,
+    targets: DEFAULT_TARGETS,
     ...developerPreferences,
     ...clonePreferences,
   }

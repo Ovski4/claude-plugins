@@ -48,6 +48,7 @@ test("plan init copies the approved specs, writes the brief and a plan with no l
       handover: "draft-pr",
       quickReviewUnder: 100,
       orchestratorLeafUnder: 80,
+      targets: "story",
     },
     leaves: [],
     questions: [],
@@ -84,6 +85,7 @@ They come from the developer's preferences and are already in \`plan.json\`. The
 - line target: 300; line limit: 400
 - agents per wave: 2
 - a leaf estimated under 80 lines may be written by the orchestrator (\`writtenBy: "orchestrator"\`)
+- targets: story, every leaf's PR targets the story's branch; pr-tree computes the branches from it and from the leaves' tickets
 
 `,
   )

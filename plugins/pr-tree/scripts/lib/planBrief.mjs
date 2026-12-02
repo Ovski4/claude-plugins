@@ -4,6 +4,14 @@
 // starts from what was read and not from what it remembers.
 import { PLAN_RULES } from "./planRules/ruleCatalog.mjs"
 import { joinOrNone } from "./shape.mjs"
+import { readTargetsChoice } from "./targetBranches.mjs"
+
+/** @type {Record<import("./targetBranches.mjs").TargetsChoice, string>} */
+const TARGETS_TEXT = {
+  story: "every leaf's PR targets the story's branch",
+  "sub-task":
+    "a sub-task with several leaves gets its own branch, the other leaves go to the story's branch or the main branch",
+}
 
 /**
  * @param {object} facts
@@ -64,6 +72,7 @@ export function buildPlanBrief({
     `- line target: ${planSettings.lineTarget}; line limit: ${planSettings.lineLimit}`,
     `- agents per wave: ${planSettings.agentsPerWave}`,
     `- a leaf estimated under ${planSettings.orchestratorLeafUnder} lines may be written by the orchestrator (\`writtenBy: "orchestrator"\`)`,
+    `- targets: ${readTargetsChoice(planSettings)}, ${TARGETS_TEXT[readTargetsChoice(planSettings)]}; pr-tree computes the branches from it and from the leaves' tickets`,
     "",
     "## The rules `pr-tree plan render` checks",
     "",

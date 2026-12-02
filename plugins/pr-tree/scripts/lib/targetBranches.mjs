@@ -4,8 +4,26 @@
 // main branch, or the main branch itself.
 
 /**
- * @typedef {"sub-task-with-several-leaves" | "story-branch" | "main"} TargetReason
+ * @typedef {"story" | "sub-task"} TargetsChoice
+ * Where a plan sends its leaves' PRs, chosen in the plan's settings.
+ * `story`: every leaf's PR targets the story's feature branch, and one PR takes the story
+ * to the main branch. `sub-task`: a sub-task with several leaves gets its own feature
+ * branch, the other leaves target the story's branch or the main branch; more PRs to
+ * merge, but a sub-task reaches the main branch without waiting for the rest of the story.
+ */
+/** @type {TargetsChoice[]} */
+export const TARGETS_CHOICES = ["story", "sub-task"]
+/** @type {TargetsChoice} the choice of a plan whose settings name none */
+export const DEFAULT_TARGETS = "story"
+
+/** @param {{ targets?: TargetsChoice }} planSettings */
+export const readTargetsChoice = (planSettings) =>
+  planSettings.targets ?? DEFAULT_TARGETS
+
+/**
+ * @typedef {"story" | "sub-task-with-several-leaves" | "story-branch" | "main"} TargetReason
  * Why the leaves of a group target their branch.
+ * `story`: the feature branch of the story, the plan sending every leaf there.
  * `sub-task-with-several-leaves`: the feature branch of a sub-task that has two leaves or
  * more. `story-branch`: the feature branch of the story, when every sub-task has a single
  * leaf. `main`: the main branch, for a leaf that would otherwise be alone on a feature
@@ -38,11 +56,28 @@ export const buildLeafBranchName = (leaf, settings) =>
 /**
  * The target branches of a plan, feature branches first in the order their first leaf
  * comes in the plan, the main branch last.
- * @param {{ story: { key: string }, leaves: { id: string, ticket: string }[] }} plan
+ * @param {{ story: { key: string }, settings: { targets?: TargetsChoice }, leaves: { id: string, ticket: string }[] }} plan
  * @param {{ mainBranch: string, branchPatterns: { feature: string } }} settings
  * @returns {TargetBranch[]}
  */
 export function findTargetBranches(plan, settings) {
+  const allLeafIds = plan.leaves.map((leaf) => leaf.id)
+  /** @param {string} ticket */
+  const buildFeatureBranch = (ticket) =>
+    fillBranchPattern(settings.branchPatterns.feature, { ticket })
+  if (readTargetsChoice(plan.settings) === "story")
+    // A single leaf goes to the main branch: a story branch would add a PR and gather nothing.
+    return allLeafIds.length > 1
+      ? [
+          {
+            branch: buildFeatureBranch(plan.story.key),
+            reason: "story",
+            ticket: plan.story.key,
+            leafIds: allLeafIds,
+          },
+        ]
+      : findTargetsOfLeavesToMain(allLeafIds, settings)
+
   /** @type {Map<string, string[]>} */
   const leafIdsBySubTask = new Map()
   for (const leaf of plan.leaves)
@@ -58,10 +93,6 @@ export function findTargetBranches(plan, settings) {
   // one sub-task leaf alone, the branch would add a PR and gather nothing.
   const hasStoryBranch =
     subTasksWithSeveralLeaves.length === 0 && leafIdsBySubTask.size > 1
-
-  /** @param {string} ticket */
-  const buildFeatureBranch = (ticket) =>
-    fillBranchPattern(settings.branchPatterns.feature, { ticket })
   /** @type {TargetBranch[]} */
   const featureBranches = hasStoryBranch
     ? [
@@ -69,7 +100,7 @@ export function findTargetBranches(plan, settings) {
           branch: buildFeatureBranch(plan.story.key),
           reason: "story-branch",
           ticket: plan.story.key,
-          leafIds: plan.leaves.map((leaf) => leaf.id),
+          leafIds: allLeafIds,
         },
       ]
     : subTasksWithSeveralLeaves.map((subTask) => ({
@@ -81,23 +112,31 @@ export function findTargetBranches(plan, settings) {
   const leafIdsOnFeatureBranch = featureBranches.flatMap(
     (targetBranch) => targetBranch.leafIds,
   )
-  const leafIdsToMain = plan.leaves
-    .map((leaf) => leaf.id)
-    .filter((leafId) => !leafIdsOnFeatureBranch.includes(leafId))
   return [
     ...featureBranches,
-    ...(leafIdsToMain.length
-      ? [
-          {
-            branch: settings.mainBranch,
-            reason: /** @type {const} */ ("main"),
-            ticket: null,
-            leafIds: leafIdsToMain,
-          },
-        ]
-      : []),
+    ...findTargetsOfLeavesToMain(
+      allLeafIds.filter((leafId) => !leafIdsOnFeatureBranch.includes(leafId)),
+      settings,
+    ),
   ]
 }
+
+/**
+ * @param {string[]} leafIdsToMain
+ * @param {{ mainBranch: string }} settings
+ * @returns {TargetBranch[]} the main branch's group, or none when no leaf goes there
+ */
+const findTargetsOfLeavesToMain = (leafIdsToMain, settings) =>
+  leafIdsToMain.length
+    ? [
+        {
+          branch: settings.mainBranch,
+          reason: "main",
+          ticket: null,
+          leafIds: leafIdsToMain,
+        },
+      ]
+    : []
 
 /**
  * @param {TargetBranch[]} targetBranches

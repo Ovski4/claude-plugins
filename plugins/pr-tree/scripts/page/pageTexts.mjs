@@ -46,6 +46,7 @@ export const PAGE_TEXTS = {
     "breakdown.stackedOn": "empilée sur {leaf}",
     "breakdown.writtenByOrchestrator": "écrite par l'orchestrateur",
     "breakdown.noNeed": "—",
+    "target.story": "Branche de la story : le plan y envoie chaque feuille",
     "target.sub-task-with-several-leaves":
       "Branche de la sous-tâche {ticket}, qui a plusieurs feuilles",
     "target.story-branch":
@@ -249,6 +250,7 @@ export const PAGE_TEXTS = {
     "breakdown.stackedOn": "stacked on {leaf}",
     "breakdown.writtenByOrchestrator": "written by the orchestrator",
     "breakdown.noNeed": "—",
+    "target.story": "Story branch: the plan sends every leaf to it",
     "target.sub-task-with-several-leaves":
       "Branch of the sub-task {ticket}, which has several leaves",
     "target.story-branch": "Story branch: every sub-task has a single leaf",
