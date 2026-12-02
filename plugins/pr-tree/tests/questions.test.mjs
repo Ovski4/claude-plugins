@@ -23,76 +23,85 @@ import {
 import { openPage } from "./support/pageDom.mjs"
 import { buildPlan } from "./support/planFixtures.mjs"
 import { createRepoWithLeafReadyForItsPullRequest } from "./support/reportedLeaf.mjs"
+import { ASKED_QUESTION, buildQuestion } from "./support/questionFixtures.mjs"
 import {
   buildFactsOfReportedLeaf,
   buildStackedPlan,
   MARKED_READY,
 } from "./support/stackedStory.mjs"
 
-const ASKED = {
-  id: "q1",
-  text: "Keep the 24 columns on a phone?",
-  options: ["Yes", "No, 12"],
-  recommended: 1,
-}
-
-/**
- * @param {string} id
- * @param {"open" | "answered" | "applied"} status
- * @returns {import("../scripts/lib/questions.mjs").Question}
- */
-const buildQuestion = (id, status) => ({
-  id,
-  leaf: id.split("/")[0],
-  launchAt: "2026-11-27T08:02:11.000Z",
-  askedAt: "2026-11-27T08:30:00.000Z",
-  text: ASKED.text,
-  options: ASKED.options,
-  recommended: 1,
-  status,
-})
-
-test("an accepted report opens its questions, numbered per leaf; registered again, it replaces those nobody answered", (testContext) => {
+test("an accepted report opens its questions, numbered per leaf; registered again, it keeps those it still asks and withdraws the others nobody answered", (testContext) => {
   const planFolder = fs.mkdtempSync(path.join(os.tmpdir(), "pr-tree-test-"))
   testContext.after(() => fs.rmSync(planFolder, { recursive: true }))
-  const first = { leafId: "4.2", launchAt: "2026-11-27T08:02:11.000Z" }
   /**
-   * @param {object} report
-   * @param {import("../scripts/lib/report.mjs").ReportQuestion[]} reportQuestions
+   * @param {string[]} texts the questions the report asks
+   * @param {{ leafId?: string, launchAt?: string }} [report]
+   * @returns {string[]} every question kept: "4.2/1 open: <text>"
    */
-  const open = (report, reportQuestions) =>
+  const register = (texts, report) => {
     openQuestionsOfReport(planFolder, {
-      ...first,
+      leafId: "4.2",
+      launchAt: "2026-11-27T08:02:11.000Z",
       ...report,
-      reportQuestions,
+      reportQuestions: texts.map((text, position) => ({
+        ...ASKED_QUESTION,
+        id: `q${position + 1}`,
+        text,
+      })),
       now: "2026-11-27T08:30:00.000Z",
-    }).map((question) => question.id)
+    })
+    return readQuestions(planFolder).map(
+      ({ id, status, text }) => `${id} ${status}: ${text}`,
+    )
+  }
+  /** @param {(questions: import("../scripts/lib/questions.mjs").Question[]) => unknown[]} change */
+  const rewrite = (change) =>
+    fs.writeFileSync(
+      path.join(planFolder, "questions.json"),
+      JSON.stringify(change(readQuestions(planFolder))),
+    )
 
   // A report without a question writes nothing.
-  assert.deepEqual(open({}, []), [])
+  assert.deepEqual(register([]), [])
   assert.deepEqual(fs.readdirSync(planFolder), [])
-  assert.deepEqual(readQuestions(planFolder), [])
 
-  assert.deepEqual(open({}, [ASKED, { ...ASKED, id: "q2" }]), [
-    "4.2/1",
-    "4.2/2",
-  ])
-  assert.deepEqual(readQuestions(planFolder)[0], buildQuestion("4.2/1", "open"))
-  assert.deepEqual(open({ leafId: "4.1" }, [ASKED]), ["4.1/1"])
-  // The same report registered again: its open questions are replaced.
-  assert.deepEqual(open({}, [ASKED]), ["4.2/1"])
-  // An answered question stays, and the numbering goes on after it.
-  fs.writeFileSync(
-    path.join(planFolder, "questions.json"),
-    JSON.stringify([buildQuestion("4.2/1", "answered")]),
+  assert.deepEqual(register(["A?", "B?"]), ["4.2/1 open: A?", "4.2/2 open: B?"])
+  assert.deepEqual(readQuestions(planFolder)[0], {
+    ...buildQuestion("4.2/1", "open"),
+    text: "A?",
+  })
+  assert.deepEqual(register(["A?"], { leafId: "4.1" }).at(-1), "4.1/1 open: A?")
+
+  // The developer answered A, and asked the designer about B: the same report,
+  // registered again with A, without B and with C, changes neither.
+  rewrite((questions) =>
+    questions.map((question) =>
+      question.id === "4.2/1"
+        ? { ...question, status: "answered" }
+        : question.id === "4.2/2"
+          ? { ...question, designerAskedAt: "2026-11-27T09:00:00.000Z" }
+          : question,
+    ),
   )
-  assert.deepEqual(open({}, [ASKED]), ["4.2/2"])
-  assert.deepEqual(open({ launchAt: "2026-11-27T09:00:00.000Z" }, [ASKED]), [
-    "4.2/3",
+  assert.deepEqual(register(["A?", "C?"]), [
+    "4.2/1 answered: A?",
+    "4.2/2 open: B?",
+    "4.1/1 open: A?",
+    "4.2/3 open: C?",
   ])
+  // Registered once more without C: C, which nobody answered, is withdrawn, and its id
+  // is not given to another question.
+  assert.deepEqual(register(["A?", "D?"]), [
+    "4.2/1 answered: A?",
+    "4.2/2 open: B?",
+    "4.1/1 open: A?",
+    "4.2/3 withdrawn: C?",
+    "4.2/4 open: D?",
+  ])
+  // A later launch asks its own questions, even with a text asked before.
   assert.deepEqual(
-    readQuestions(planFolder).map(({ id, status }) => `${id} ${status}`),
-    ["4.2/1 answered", "4.2/2 open", "4.2/3 open"],
+    register(["A?"], { launchAt: "2026-11-27T10:00:00.000Z" }).at(-1),
+    "4.2/5 open: A?",
   )
 })
 
@@ -132,9 +141,27 @@ test("a question that waits gives its leaf the status question, holds the review
     [
       ["to-review", "yours", 2, ["merge 2", "review 3"]],
       ["question", "waiting", 2, ["answer 3", "merge 2"]],
-      ["question", "waiting", 2, ["merge 2"]],
+      ["question", "waiting", 1, ["merge 2"]],
       ["to-review", "yours", 2, ["merge 2", "review 3"]],
     ],
+  )
+  // A leaf the developer reviewed is not to merge while a question of it waits.
+  const reviewedWithQuestion = computeStateOfPlan({
+    plan,
+    factsOfLeaves: {
+      2: buildFactsOfReportedLeaf("2", MARKED_READY, {
+        questions: [buildQuestion("2/1", "open")],
+      }),
+      3: buildFactsOfReportedLeaf("3"),
+      4: buildFactsOfReportedLeaf("4"),
+    },
+  })
+  assert.deepEqual(
+    [
+      listLeavesOfState(reviewedWithQuestion)[0].status,
+      reviewedWithQuestion.developerQueue.map((item) => item.type),
+    ],
+    ["question", ["answer", "review", "review"]],
   )
   assert.deepEqual(open.developerQueue[0], {
     type: "answer",
@@ -197,7 +224,7 @@ test("the developer's answer, given in the chat, is kept in the question at once
   const { repo, openPullRequestAndReport } =
     createRepoWithLeafReadyForItsPullRequest(testContext)
   const planFolder = path.join(repo.root, ".pr-tree/local/plans/NC-1499")
-  openPullRequestAndReport({ questions: [ASKED] })
+  openPullRequestAndReport({ questions: [ASKED_QUESTION] })
   /** @param {string[]} words what follows "pr-tree question answer NC-1499" */
   const answer = (...words) =>
     repo.runPrTree("", "question", "answer", "NC-1499", ...words)
@@ -221,8 +248,20 @@ test("the developer's answer, given in the chat, is kept in the question at once
   })
   const [question] = readQuestions(planFolder)
   assert.deepEqual(
-    [question.status, { ...question.answer, at: undefined }],
-    ["answered", { option: 1, words: "Twelve.", at: undefined, via: "chat" }],
+    [
+      question.status,
+      { ...question.answer, at: undefined, inboxItem: undefined },
+    ],
+    [
+      "answered",
+      {
+        option: 1,
+        words: "Twelve.",
+        at: undefined,
+        via: "chat",
+        inboxItem: undefined,
+      },
+    ],
   )
   assert.equal(
     answer("4.2/1", "--option", "0").errorOutput,
@@ -244,7 +283,7 @@ test("the orchestrator says how it applied each answer; an answer for the design
   const planFolder = path.join(repo.root, ".pr-tree/local/plans/NC-1499")
   openPullRequestAndReport({
     questions: ["q1", "q2", "q3", "q4", "q5"].map((id) => ({
-      ...ASKED,
+      ...ASKED_QUESTION,
       id,
       thread: "https://github.com/example-org/navixis/pull/2105#discussion_r1",
     })),
@@ -336,7 +375,7 @@ test("the orchestrator says how it applied each answer; an answer for the design
       "The answer to the question 4.2/2 is applied: it asks for no change.\n",
       "The answer to the question 4.2/3 is applied: its work goes to the leaf 4.1, added to the plan.\n",
       "The answer to the question 4.2/4 is applied: the brief of the leaf 4.1 will carry it at its launch.\n",
-      "The answer to the question 4.2/5 is applied: the designer is asked, and the question is open again for the answer that will come back.\n",
+      "The answer to the question 4.2/5 is applied: the designer is asked, and the question is open for the answer that will come back.\n",
       `${nothing("4.2/1")}- it is applied already\n`,
     ],
   )
@@ -385,7 +424,12 @@ test("an answer is said as the option picked, the developer's words, or both; a 
   /** @param {{ option?: number, words?: string }} answer */
   const withAnswer = (answer) => ({
     ...answered,
-    answer: { ...answer, at, via: /** @type {const} */ ("page") },
+    answer: {
+      ...answer,
+      at,
+      via: /** @type {const} */ ("page"),
+      inboxItem: "20261127T090000000Z-00-answer-0f3a9c",
+    },
   })
   assert.deepEqual(
     [

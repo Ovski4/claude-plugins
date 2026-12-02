@@ -68,7 +68,7 @@ export function describeLeafStatus(leaf, labelOfStep, translate) {
   // Once every question is answered, what waits is the orchestrator's act.
   if (leaf.status === "question")
     return translate(
-      leaf.questions.some((question) => question.status === "open")
+      leaf.questionsWaitFor === "developer"
         ? "status.question"
         : "status.question.answered",
     )

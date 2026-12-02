@@ -7,17 +7,9 @@ import { test } from "node:test"
 import { hashPlan } from "../scripts/lib/approval.mjs"
 import { listItemProblemsAgainstPlan } from "../scripts/lib/inboxRules.mjs"
 import { buildLeaf, buildPlan } from "./support/planFixtures.mjs"
+import { buildQuestion } from "./support/questionFixtures.mjs"
 import { createRepoWithFilledPlan } from "./support/repoWithPlan.mjs"
 import { ISO_TIME } from "./support/temporaryRepo.mjs"
-
-/** A question a leaf's agent asked, without its id nor its status. */
-const QUESTION_OF_LEAF = {
-  leaf: "4.2",
-  launchAt: "2026-11-27T08:02:11.000Z",
-  askedAt: "2026-11-27T08:30:00.000Z",
-  text: "Keep the 24 columns on a phone?",
-  options: ["Yes", "No, 12"],
-}
 
 /** A render that found nothing, of a plan whose hash each test gives. */
 const RENDER = {
@@ -214,8 +206,8 @@ test("an item is checked against the plan as it is: its leaves, its questions, i
         toolNames: ["claude-code"],
         render: { ...RENDER, planHash: hashPlan(draft) },
         questions: [
-          { ...QUESTION_OF_LEAF, id: "4.2/1", status: "open" },
-          { ...QUESTION_OF_LEAF, id: "4.2/2", status: "answered" },
+          buildQuestion("4.2/1", "open"),
+          buildQuestion("4.2/2", "answered"),
         ],
         state,
         ...planAsItIs,

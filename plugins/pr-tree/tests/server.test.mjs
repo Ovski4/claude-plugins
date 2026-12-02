@@ -7,6 +7,7 @@ import path from "node:path"
 import { test } from "node:test"
 import { startServer } from "../scripts/server/server.mjs"
 import { createRepoWithLaunchedLeaf } from "./support/launchedLeaf.mjs"
+import { buildQuestion } from "./support/questionFixtures.mjs"
 import { createRepoWithFilledPlan } from "./support/repoWithPlan.mjs"
 import { startServerOfRepo } from "./support/runningServer.mjs"
 import { createTemporaryRepo } from "./support/temporaryRepo.mjs"
@@ -436,6 +437,36 @@ test("the page writes to the inbox of a story, and nowhere else: JSON, of the ri
       },
     ],
   )
+
+  // Two answers to one question, sent together, are refused: only one could count.
+  repo.write(path.join(planFolder, "questions.json"), [
+    buildQuestion("4.2/1", "open"),
+  ])
+  const answer = { type: "answer", question: "4.2/1" }
+  assert.deepEqual(
+    await send([
+      { ...answer, option: 0 },
+      { ...answer, option: 1 },
+    ]),
+    [
+      409,
+      {
+        error:
+          "The items are refused, and none was kept:\n- item 1: the question 4.2/1 is answered twice in what was sent\n- item 2: the question 4.2/1 is answered twice in what was sent",
+      },
+    ],
+  )
+  // One answer is kept in the question at once, with the item that carries it.
+  const [answerStatus, answered] = await send({ ...answer, option: 1 })
+  assert.equal(answerStatus, 201)
+  const [question] = JSON.parse(
+    fs.readFileSync(path.join(planFolder, "questions.json"), "utf8"),
+  )
+  assert.deepEqual(
+    [question.status, question.answer.option, question.answer.via],
+    ["answered", 1, "page"],
+  )
+  assert.equal(question.answer.inboxItem, answered.ids[0])
 
   // A state that cannot be computed is said, and nothing is kept.
   repo.write(path.join(planFolder, "launches.jsonl"), "not a launch\n")

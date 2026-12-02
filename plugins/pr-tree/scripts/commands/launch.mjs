@@ -38,7 +38,7 @@ import {
   locatePlanFolder,
   readPlanIfUsable,
 } from "../lib/plan.mjs"
-import { readQuestions } from "../lib/questions.mjs"
+import { listAnswersForBriefOf, readQuestions } from "../lib/questions.mjs"
 import { joinOrNone } from "../lib/shape.mjs"
 
 /**
@@ -240,11 +240,7 @@ export const launchCommand = {
       briefFixed: readBriefFixed(mainCheckout),
       slot,
       stackedOnAtLaunch,
-      answersToCarry: readQuestions(planFolder).filter(
-        (question) =>
-          question.applied?.how === "brief-note" &&
-          question.applied.leaf === leafId,
-      ),
+      answersToCarry: listAnswersForBriefOf(readQuestions(planFolder), leafId),
     })
     const briefFile = locateBriefFile(planFolder, leafId)
     addWorktree(mainCheckout, work.worktree, work.branch, work.base)

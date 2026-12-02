@@ -14,7 +14,7 @@ import { computeIntegrationSteps } from "./integrationSteps.mjs"
 import { findBranchOfLaunchedLeaf, isLaunchLive } from "./launches.mjs"
 import { findLeafPlace } from "./leafPlace.mjs"
 import { findLeafStatus } from "./leafStatus.mjs"
-import { isQuestionWaiting } from "./questions.mjs"
+import { findWhoQuestionsWaitFor } from "./questions.mjs"
 import {
   isSelfReviewRequired,
   LEAF_STEPS,
@@ -64,6 +64,11 @@ import {
  * @property {{ count: number | null, countedOn: "branch" | "pr" | null, estimate: number, target: number, limit: number }} lines
  *   `count`: the leaf's size as measured, null before it has a branch
  * @property {StepState[]} steps the whole catalog, in order
+ * @property {import("./questions.mjs").Question[]} questions what its reports asked
+ *   the developer, oldest first
+ * @property {"developer" | "orchestrator" | null} questionsWaitFor whose move its
+ *   questions wait for: the developer's while one is open, else the orchestrator's
+ *   while an answer is not applied; null when none waits
  * @property {{ live: boolean, slot: number | null, since: string | null, branch: string | null, base: string | null, worktree: string | null }} launch
  *   `live`: an agent is at work on the leaf. The rest is of its last launch, null for a
  *   leaf never launched: `since`, when its agent was started; `branch`, the leaf's own;
@@ -77,8 +82,6 @@ import {
  * @property {{ leaf: string, met: boolean }[]} needs each leaf it needs; `met`: that
  *   leaf is merged, or is the leaf it is stacked on and its pull request is open
  * @property {string | null} stackedOn the leaf whose open pull request it is stacked on
- * @property {import("./questions.mjs").Question[]} questions what its reports asked
- *   the developer, oldest first
  */
 /** @typedef {LeafChecklist & LeafInPlan} LeafState */
 /**
@@ -167,6 +170,7 @@ export function computeLeafChecklist(
     size,
     stepIds: applicableSteps.map((step) => step.id),
   }
+  const questionsWaitFor = findWhoQuestionsWaitFor(leafFacts.questions)
   const isLive = isLaunchLive(lastLaunch, {
     reportAcceptedAt: leafFacts.report?.acceptedAt ?? null,
     hasReportStep: contextWithoutLaunchLiveness.stepIds.includes("report"),
@@ -185,7 +189,7 @@ export function computeLeafChecklist(
     ...contextWithoutLaunchLiveness,
     isLaunchLive: isLive,
     isFollowUpLive: isLive && lastLaunch?.kind === "follow-up",
-    hasQuestionWaiting: leafFacts.questions.some(isQuestionWaiting),
+    hasQuestionWaiting: questionsWaitFor !== null,
   }
   // The rules run in checklist order: each is told what the earlier ones decided.
   /** @type {Record<string, import("./steps/stepOutcome.mjs").StepOutcome>} */
@@ -246,6 +250,8 @@ export function computeLeafChecklist(
       target: planSettings.lineTarget,
       limit: planSettings.lineLimit,
     },
+    questions: leafFacts.questions,
+    questionsWaitFor,
     steps,
     launch: {
       live: isLive,
@@ -351,12 +357,11 @@ export function computeState({
         launch: checklist.launch,
         needs,
         isPlanApproved: approvalState === "approved",
-        hasQuestionWaiting: leafFacts.questions.some(isQuestionWaiting),
+        hasQuestionWaiting: checklist.questionsWaitFor !== null,
       }),
       pr: leafFacts.pr,
       needs,
       stackedOn: leaf.stackedOn ?? null,
-      questions: leafFacts.questions,
     }
   }
 
@@ -422,7 +427,12 @@ export function computeState({
       leaves: leaves.length,
       merged: countLeavesWithStatus("merged"),
       running: countLeavesWithStatus("running"),
-      yours: countLeavesWithStatus("mergeable", "to-review", "question"),
+      yours:
+        countLeavesWithStatus("mergeable", "to-review") +
+        leaves.filter(
+          (leaf) =>
+            leaf.status === "question" && leaf.questionsWaitFor === "developer",
+        ).length,
     },
     slots: {
       taken: leaves.filter((leaf) => leaf.launch.live).length,

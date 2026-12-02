@@ -1,8 +1,7 @@
 // @ts-check
 // What waits for the developer, in the order to do it: what the page puts first. Pure.
-// TODO: the questions to answer, the merges and the reviews are listed. Missing, with
-// what brings each: the plan questions to decide and the plan to approve (the Plan
-// view's own state), the wave to pick (the page's pick).
+// TODO: missing, with what brings each: the plan questions to decide and the plan to
+// approve (the Plan view's own state), the wave to pick (the page's pick).
 import { findStepOfChecklist } from "./stepCatalog.mjs"
 
 /**
@@ -80,7 +79,6 @@ export function buildDeveloperQueue(groups, plan) {
             ? "review"
             : null
       if (type === null || !leaf.pr) continue
-      const unblocks = unblocksOfLeaf
       /** @param {string} stepId */
       const dateOfStep = (stepId) => findStepOfChecklist(leaf.steps, stepId).at
       items.push({
@@ -88,11 +86,11 @@ export function buildDeveloperQueue(groups, plan) {
         node: { kind: "leaf", id: leaf.id },
         prNumber: leaf.pr.number,
         url: leaf.pr.url,
-        unblocks,
+        unblocks: unblocksOfLeaf,
         lines: leaf.lines.count,
         isQuick:
           type === "review" &&
-          unblocks.length > 0 &&
+          unblocksOfLeaf.length > 0 &&
           leaf.lines.count !== null &&
           leaf.lines.count < plan.settings.quickReviewUnder,
         since: dateOfStep(type === "merge" ? "developer-review" : "report"),

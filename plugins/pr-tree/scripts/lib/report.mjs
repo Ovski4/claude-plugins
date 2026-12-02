@@ -63,6 +63,16 @@ import {
 const TEXTS = listOf(filledText)
 const FINDINGS_COUNTS = objectOf({ kept: wholeNumber, skipped: wholeNumber })
 
+/** What an agent says of a question it asks, beside the id it gives it in its report. */
+export const ASKED_QUESTION_FIELDS = {
+  text: filledText,
+  options: listOf(filledText, { atLeast: 2, atMost: 4 }),
+  recommended: optional(wholeNumber),
+  context: optional(filledText),
+  thread: optional(filledText),
+  designerDraft: optional(filledText),
+}
+
 const REPORT_SHAPE = objectOf({
   prUrl: filledText,
   diffLines: wholeNumber,
@@ -77,17 +87,7 @@ const REPORT_SHAPE = objectOf({
     }),
   ),
   findings: objectOf({ simplify: FINDINGS_COUNTS, review: FINDINGS_COUNTS }),
-  questions: listOf(
-    objectOf({
-      id: filledText,
-      text: filledText,
-      options: listOf(filledText, { atLeast: 2, atMost: 4 }),
-      recommended: optional(wholeNumber),
-      context: optional(filledText),
-      thread: optional(filledText),
-      designerDraft: optional(filledText),
-    }),
-  ),
+  questions: listOf(objectOf({ id: filledText, ...ASKED_QUESTION_FIELDS })),
   lockfileChanges: listOf(
     objectOf({
       package: filledText,

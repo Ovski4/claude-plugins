@@ -19,6 +19,7 @@ import {
   checkJsonText,
   filledText,
   listOf,
+  listRepeatedValues,
   objectOf,
   oneOf,
   optional,
@@ -239,9 +240,20 @@ export async function keepGivenItems({
     questions: readQuestions(planFolder),
     state: null,
   }
-  failOnProblemsOfItems((given) =>
-    listItemProblemsAgainstPlan(given, planAsItIs),
+  // Two answers to one question, sent together, would each be checked against the
+  // question as it was: only one would count.
+  const questionsAnsweredTwice = listRepeatedValues(
+    givenItems
+      .filter((given) => given.type === "answer")
+      .map((given) => given.question),
   )
+  failOnProblemsOfItems((given) => [
+    ...listItemProblemsAgainstPlan(given, planAsItIs),
+    ...(given.type === "answer" &&
+    questionsAnsweredTwice.includes(given.question)
+      ? [`the question ${given.question} is answered twice in what was sent`]
+      : []),
+  ])
   if (givenItems.some(isCheckedAgainstState)) {
     const state = await readState()
     failOnProblemsOfItems((given) =>
@@ -260,14 +272,17 @@ export async function keepGivenItems({
     ].join("-")
     /** @type {InboxItem} */
     const item = { id, at: now, via, ...given }
-    writeJsonFile(locateItem(planFolder, id), item)
+    // The question is what the state reads: it is marked before the item is written,
+    // so that an item never waits for a question that is still open.
     if (given.type === "answer")
       answerQuestion(planFolder, /** @type {string} */ (given.question), {
         ...(given.option !== undefined && { option: given.option }),
         ...(given.words !== undefined && { words: given.words }),
         at: now,
         via,
+        inboxItem: id,
       })
+    writeJsonFile(locateItem(planFolder, id), item)
     return item
   })
 }

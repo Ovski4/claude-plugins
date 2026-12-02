@@ -197,7 +197,12 @@ test("launch gives a launchable leaf its worktree, its branch, a slot and its br
       text: "Which type names the slot?",
       options: ["Slot", "TimeSlot"],
       status: "applied",
-      answer: { option: 1, at: "2026-11-27T09:00:00.000Z", via: "page" },
+      answer: {
+        option: 1,
+        at: "2026-11-27T09:00:00.000Z",
+        via: "page",
+        inboxItem: "20261127T090000000Z-00-answer-0f3a9c",
+      },
       applied: {
         at: "2026-11-27T09:05:00.000Z",
         how: "brief-note",

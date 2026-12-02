@@ -20,7 +20,10 @@ import { UNDECIDED } from "./stepOutcome.mjs"
  * Facts: MergedFacts.
  * @type {import("./stepOutcome.mjs").StepRule}
  */
-export function evaluateMerged({ pr }, { place, stateOfEarlierSteps }) {
+export function evaluateMerged(
+  { pr },
+  { place, stateOfEarlierSteps, hasQuestionWaiting },
+) {
   if (!pr) return UNDECIDED
   /** @type {MergedFacts} */
   const facts = {
@@ -33,8 +36,10 @@ export function evaluateMerged({ pr }, { place, stateOfEarlierSteps }) {
   const isEveryEarlierStepDone = Object.entries(stateOfEarlierSteps).every(
     ([stepId, state]) => stepId === "orchestrator-check" || state === "done",
   )
+  // A question that waits holds the merge: its answer may still change the leaf.
   const canBeMergedNow =
     pr.state === "open" &&
+    !hasQuestionWaiting &&
     isEveryEarlierStepDone &&
     facts.waitsForLeaves.length === 0 &&
     pr.base === place.targetBranch

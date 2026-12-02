@@ -54,6 +54,8 @@ test("a leaf whose agent did every step shows each proof, and waits for what Git
       target: 300,
       limit: 400,
     },
+    questions: [],
+    questionsWaitFor: null,
     launch: {
       live: false,
       slot: 0,

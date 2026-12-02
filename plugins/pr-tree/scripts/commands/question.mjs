@@ -9,17 +9,17 @@ import {
   CommandFailure,
   EXIT_CODE_NOT_USABLE,
   failOnProblems,
-  keepProblems,
 } from "../lib/commandFailure.mjs"
 import { buildStateReader } from "../lib/factsOfPlan.mjs"
-import {
-  consumeInboxItem,
-  keepGivenItems,
-  readInboxItems,
-} from "../lib/inbox.mjs"
+import { consumeInboxItem, keepGivenItems } from "../lib/inbox.mjs"
 import { readLaunches } from "../lib/launches.mjs"
 import { openStoryPlan } from "../lib/mainCheckout.mjs"
-import { applyAnswer, HOWS_APPLIED, readQuestions } from "../lib/questions.mjs"
+import {
+  applyAnswer,
+  HOWS_APPLIED,
+  listApplyProblems,
+  readQuestions,
+} from "../lib/questions.mjs"
 
 /** @type {import("../cli.mjs").Command} */
 export const questionAnswerCommand = {
@@ -59,15 +59,18 @@ export const questionAnswerCommand = {
   },
 }
 
-/** What each way of applying an answer says was done, after "The answer to … is applied: ". */
+/**
+ * What each way of applying an answer says was done, after "The answer to … is applied: ".
+ * @type {Record<import("../lib/questions.mjs").HowApplied, (done: { ref?: string, leaf?: string }) => string>}
+ */
 const WHAT_WAS_DONE = {
-  commit: (/** @type {string} */ ref) => `by the commit ${ref}`,
+  commit: ({ ref }) => `by the commit ${ref}`,
   "no-change": () => "it asks for no change",
-  "new-leaf": (/** @type {string} */ leaf) =>
+  "new-leaf": ({ leaf }) =>
     `its work goes to the leaf ${leaf}, added to the plan`,
   "designer-asked": () =>
-    "the designer is asked, and the question is open again for the answer that will come back",
-  "brief-note": (/** @type {string} */ leaf) =>
+    "the designer is asked, and the question is open for the answer that will come back",
+  "brief-note": ({ leaf }) =>
     `the brief of the leaf ${leaf} will carry it at its launch`,
 }
 
@@ -78,50 +81,39 @@ export const questionApplyCommand = {
   options: ["how", "ref", "leaf"],
   run([story, questionId], { currentFolder, print, options }) {
     const { planFolder, plan } = openStoryPlan(currentFolder, story)
-    const how = /** @type {import("../lib/questions.mjs").HowApplied} */ (
-      options.how
-    )
-    const { ref, leaf: leafId } = options
     const question = readQuestions(planFolder).find(
       (each) => each.id === questionId,
     )
-    const needsLeaf = how === "new-leaf" || how === "brief-note"
     failOnProblems(
       `Nothing is recorded for the question ${questionId} of ${story}`,
-      keepProblems([
-        !question && "no leaf asked it",
-        question !== undefined &&
-          question.status !== "answered" &&
-          `it is ${question.status === "open" ? "not answered yet" : "applied already"}`,
-        !HOWS_APPLIED.includes(how) &&
-          `--how says how the answer was applied: ${HOWS_APPLIED.join(", ")}`,
-        how === "commit" && !ref && "--ref names the commit that applied it",
-        needsLeaf &&
-          !plan.leaves.some((each) => each.id === leafId) &&
-          "--leaf names a leaf of the plan",
-        how === "brief-note" &&
-          readLaunches(planFolder).some((launch) => launch.leaf === leafId) &&
-          `the leaf ${leafId} is launched already: its agent has its brief`,
-      ]),
+      listApplyProblems({
+        question,
+        asked: options,
+        leafIdsOfPlan: plan.leaves.map((leaf) => leaf.id),
+        launchedLeafIds: readLaunches(planFolder).map((launch) => launch.leaf),
+      }),
       EXIT_CODE_NOT_USABLE,
     )
+    const how = /** @type {import("../lib/questions.mjs").HowApplied} */ (
+      options.how
+    )
+    const needsLeaf = how === "new-leaf" || how === "brief-note"
+    const done = {
+      ...(how === "commit" && { ref: options.ref }),
+      ...(needsLeaf && { leaf: options.leaf }),
+    }
     const now = new Date().toISOString()
-    applyAnswer(planFolder, questionId, {
-      at: now,
-      how,
-      ...(ref !== undefined && { ref }),
-      ...(needsLeaf && { leaf: leafId }),
-    })
-    // The answer no longer waits in the inbox.
-    for (const item of readInboxItems(planFolder))
-      if (
-        item.type === "answer" &&
-        item.question === questionId &&
-        item.consumedAt === undefined
-      )
-        consumeInboxItem(planFolder, item.id, now)
+    applyAnswer(planFolder, questionId, { at: now, how, ...done })
+    // The answer reached the orchestrator through the inbox: applied, it is consumed.
+    consumeInboxItem(
+      planFolder,
+      /** @type {{ answer: { inboxItem: string } }} */ (
+        /** @type {unknown} */ (question)
+      ).answer.inboxItem,
+      now,
+    )
     print(
-      `The answer to the question ${questionId} is applied: ${WHAT_WAS_DONE[how](/** @type {string} */ (how === "commit" ? ref : leafId))}.`,
+      `The answer to the question ${questionId} is applied: ${WHAT_WAS_DONE[how](done)}.`,
     )
   },
 }
