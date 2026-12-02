@@ -103,6 +103,25 @@ test("snapshot writes the plan as it was last rendered in one page, with each le
     /^You write ONE leaf of the story NC-1499 /,
   )
 
+  // A brief edited by hand since the render is said so, until the plan is rendered again.
+  fs.appendFileSync(path.join(planFolder, "briefs/4.2.md"), "Skip the tests.\n")
+  repo.runPrTree("", "snapshot", "NC-1499")
+  assert.deepEqual(
+    readPageData().leaves.map((leaf) => leaf.planState.state),
+    ["ready", "brief-edited"],
+  )
+  runPlan("render", "NC-1499")
+  repo.runPrTree("", "snapshot", "NC-1499")
+  assert.deepEqual(
+    readPageData().leaves.map((leaf) => leaf.planState.state),
+    ["ready", "ready"],
+  )
+  // Briefs written before their hashes were kept cannot be told apart.
+  fs.rmSync(path.join(planFolder, "brief-hashes.json"))
+  fs.appendFileSync(path.join(planFolder, "briefs/4.2.md"), "Skip the tests.\n")
+  repo.runPrTree("", "snapshot", "NC-1499")
+  assert.equal(readPageData().leaves[1].planState.state, "ready")
+
   // A plan that breaks rules is drawn too: the page is where the developer sees them.
   writePlan({
     ...plan,

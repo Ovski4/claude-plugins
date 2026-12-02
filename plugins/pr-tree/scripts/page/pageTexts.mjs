@@ -54,9 +54,12 @@ export const PAGE_TEXTS = {
     "target.main": "Vers la branche principale",
     "leafState.ready": "Prête",
     "leafState.to-decide": "À décider",
+    "leafState.brief-edited": "Brief modifié à la main",
     "review.checked": "Feuille vérifiée : {leaf}",
     "review.notYet.problem": "Une règle est enfreinte : à corriger d'abord",
     "review.notYet.to-decide": "À décider d'abord",
+    "review.notYet.brief-edited":
+      "Son brief a été modifié à la main depuis le dernier rendu : relance pr-tree plan render",
     "review.notYet.corrected":
       "Corrigée : à vérifier une fois le plan rendu de nouveau",
     "review.count": "{reviewedCount} / {totalCount} vérifiées",
@@ -139,6 +142,8 @@ export const PAGE_TEXTS = {
       "Le plan enfreint des règles : il ne peut pas être approuvé.",
     "approve.notOffered.questions":
       "Une question attend ta réponse : le plan ne peut pas être approuvé avant.",
+    "approve.notOffered.briefs":
+      "Un brief a été modifié à la main depuis le dernier rendu : relance pr-tree plan render.",
     "approve.notOffered.corrections":
       "Des corrections attendent : les envoyer d'abord.",
     "approve.done": "Le plan est approuvé.",
@@ -257,9 +262,12 @@ export const PAGE_TEXTS = {
     "target.main": "To the main branch",
     "leafState.ready": "Ready",
     "leafState.to-decide": "To decide",
+    "leafState.brief-edited": "Brief edited by hand",
     "review.checked": "Leaf checked: {leaf}",
     "review.notYet.problem": "A rule is broken: to correct first",
     "review.notYet.to-decide": "To decide first",
+    "review.notYet.brief-edited":
+      "Its brief was edited by hand since the last render: run pr-tree plan render again",
     "review.notYet.corrected":
       "Corrected: to check once the plan is rendered again",
     "review.count": "{reviewedCount} / {totalCount} checked",
@@ -341,6 +349,8 @@ export const PAGE_TEXTS = {
       "The plan breaks rules: it cannot be approved.",
     "approve.notOffered.questions":
       "A question waits for your answer: the plan cannot be approved before.",
+    "approve.notOffered.briefs":
+      "A brief was edited by hand since the last render: run pr-tree plan render again.",
     "approve.notOffered.corrections":
       "Corrections are waiting: send them first.",
     "approve.done": "The plan is approved.",

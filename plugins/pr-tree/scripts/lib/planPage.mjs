@@ -2,7 +2,7 @@
 // What the page draws of a story's plan, read from its plan folder: for the page written
 // as a file and for the one the server answers with.
 import { hashPlan } from "./approval.mjs"
-import { readBrief } from "./briefFiles.mjs"
+import { listLeavesWithEditedBrief, readBrief } from "./briefFiles.mjs"
 import { CommandFailure, EXIT_CODE_NOT_USABLE } from "./commandFailure.mjs"
 import { buildPlanPageData } from "./planPageData.mjs"
 import { readPlanRender } from "./planRender.mjs"
@@ -50,6 +50,10 @@ export function readPlanPageData({ story, planFolder, plan, settings }) {
     render,
     briefOfLeaf: Object.fromEntries(
       plan.leaves.map((leaf) => [leaf.id, readBrief(planFolder, leaf.id)]),
+    ),
+    leafIdsWithEditedBrief: listLeavesWithEditedBrief(
+      planFolder,
+      plan.leaves.map((leaf) => leaf.id),
     ),
     specsSources: readSpecsSources(planFolder),
   })

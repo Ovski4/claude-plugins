@@ -31,6 +31,8 @@ export const PROBLEM_OF_DAY_TIMELINE = {
  * @param {import("../../scripts/lib/planRules.mjs").PlanProblem[]} [options.warnings]
  * @param {Record<string, string>} [options.briefOfLeaf] the briefs that differ from the
  *   fixtures' own
+ * @param {string[]} [options.leafIdsWithEditedBrief] the leaves whose brief file was
+ *   edited by hand
  * @param {import("../../scripts/lib/computeState.mjs").State | null} [options.state] the
  *   state the page holds; null for a page that holds none
  * @param {string | null} [options.token] the token of the server that gives the page;
@@ -42,6 +44,7 @@ export const buildPageData = ({
   problems = [],
   warnings = [],
   briefOfLeaf = {},
+  leafIdsWithEditedBrief = [],
   state = null,
   token = null,
 } = {}) =>
@@ -68,6 +71,7 @@ export const buildPageData = ({
         ),
         ...briefOfLeaf,
       },
+      leafIdsWithEditedBrief,
       specsSources: [
         {
           file: "sources/specs/editor-modes.md",

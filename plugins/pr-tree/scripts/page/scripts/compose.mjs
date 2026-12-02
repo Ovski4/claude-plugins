@@ -23,7 +23,7 @@ export const describeLeafPlanState = (leafPlanState, translate) =>
  * @typedef {object} LeafCheck the box the developer ticks once they read a leaf
  * @property {string} leafId
  * @property {string} hash what is kept when the box is ticked: the leaf's `readHash`
- * @property {"problem" | "to-decide" | "corrected" | null} whyNotYet why the box cannot
+ * @property {"problem" | "to-decide" | "brief-edited" | "corrected" | null} whyNotYet why the box cannot
  *   be ticked; null when it can
  */
 
@@ -58,9 +58,10 @@ export const listChecksLeftToTick = (leafChecks, tickedHashes) =>
  * Why the page does not offer to approve the plan.
  * @param {PlanPageData} pageData
  * @param {import("./corrections.mjs").Correction[]} corrections
- * @returns {"done" | "problems" | "questions" | "corrections" | null} `done`: the plan
- *   is approved as it is. `problems`: it breaks a rule the page lists. `questions`: the
- *   only rule it breaks is that a question waits for an answer. `corrections`: some wait
+ * @returns {"done" | "problems" | "questions" | "briefs" | "corrections" | null} `done`:
+ *   the plan is approved as it is. `problems`: it breaks a rule the page lists.
+ *   `questions`: the only rule it breaks is that a question waits for an answer.
+ *   `briefs`: a brief was edited by hand since the last render. `corrections`: some wait
  *   to be sent. null: the approval is offered.
  */
 export function findWhyApprovalIsNotOffered(pageData, corrections) {
@@ -71,5 +72,7 @@ export function findWhyApprovalIsNotOffered(pageData, corrections) {
       pageData.leaves.some((leaf) => leaf.problems.length > 0)
     return listsProblem ? "problems" : "questions"
   }
+  if (pageData.leaves.some((leaf) => leaf.planState.state === "brief-edited"))
+    return "briefs"
   return corrections.length ? "corrections" : null
 }

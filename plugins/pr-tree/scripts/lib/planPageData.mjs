@@ -12,9 +12,11 @@ const OPEN_QUESTION_RULE = "Q1"
 const READ_HASH_LENGTH = 12
 
 /**
- * @typedef {{ state: "ready" } | { state: "to-decide" } | { state: "problem", rule: string }} LeafPlanState
+ * @typedef {{ state: "ready" } | { state: "to-decide" } | { state: "problem", rule: string } | { state: "brief-edited" }} LeafPlanState
  * Where a leaf stands in the plan. `to-decide`: a question about it waits for the
- * developer. `problem`: it breaks a rule; `rule` is the first one. `ready`: neither.
+ * developer. `problem`: it breaks a rule; `rule` is the first one. `brief-edited`: its
+ * brief file was edited by hand since pr-tree wrote it, so no rule checked what the page
+ * shows of it: `plan render` writes it again. `ready`: none of these.
  */
 
 /**
@@ -64,6 +66,8 @@ const READ_HASH_LENGTH = 12
  * @param {import("./planRender.mjs").PlanRender} facts.render the last render, of the
  *   plan as it is
  * @param {Record<string, string>} facts.briefOfLeaf per leaf id, the brief as written
+ * @param {string[]} facts.leafIdsWithEditedBrief the leaves whose brief file was edited
+ *   by hand since pr-tree wrote it
  * @param {import("./planSources.mjs").SpecsSource[]} facts.specsSources
  * @returns {PlanPageData}
  */
@@ -72,6 +76,7 @@ export function buildPlanPageData({
   settings,
   render,
   briefOfLeaf,
+  leafIdsWithEditedBrief,
   specsSources,
 }) {
   const brokenRuleIds = new Set(render.problems.map((problem) => problem.rule))
@@ -120,7 +125,9 @@ export function buildPlanPageData({
           ? { state: "to-decide" }
           : problems.length
             ? { state: "problem", rule: problems[0].rule }
-            : { state: "ready" },
+            : leafIdsWithEditedBrief.includes(leaf.id)
+              ? { state: "brief-edited" }
+              : { state: "ready" },
         problems,
         warnings: render.warnings.filter((warning) =>
           warning.leafIds.includes(leaf.id),

@@ -289,6 +289,31 @@ My authorization, in my own words: « Pour ce plan seulement, j'autorise les age
   )
 })
 
+test("a leaf whose brief was edited by hand cannot be ticked, and holds the approval until the plan is rendered again", async () => {
+  const page = await openPage({
+    pageData: buildPageData({ plan: DRAFT, leafIdsWithEditedBrief: ["4.2"] }),
+  })
+  const checkBox = /** @type {HTMLInputElement} */ (
+    page.find('tr[data-leaf="4.2"] input[type="checkbox"]')
+  )
+  assert.deepEqual(
+    [
+      page.find('tr[data-leaf="4.2"] .leaf-state').textContent,
+      checkBox.disabled,
+      checkBox.title,
+      page.get("approve-button").hidden,
+      page.get("approval-status").textContent,
+    ],
+    [
+      "Brief modifié à la main",
+      true,
+      "Son brief a été modifié à la main depuis le dernier rendu : relance pr-tree plan render",
+      true,
+      "Un brief a été modifié à la main depuis le dernier rendu : relance pr-tree plan render.",
+    ],
+  )
+})
+
 test("an approved plan says so and freezes its settings; a plan changed since says what that stops", async () => {
   const approved = await openPage({ pageData: buildPageData() })
   assert.deepEqual(
