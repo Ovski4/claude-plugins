@@ -36,6 +36,9 @@ export async function startServerOfRepo(testContext, repo, options = {}) {
    * @param {string | null} [request.token] null for a request without a token
    * @param {string} [request.method]
    * @param {string} [request.host] what the request names as the host
+   * @param {string} [request.sent] what the request carries
+   * @param {string} [request.contentType] what it says it carries, when it carries
+   *   something
    * @returns {Promise<ServerAnswer>}
    */
   const ask = (
@@ -44,6 +47,8 @@ export async function startServerOfRepo(testContext, repo, options = {}) {
       token = server.token,
       method = "GET",
       host = `127.0.0.1:${server.port}`,
+      sent,
+      contentType = "application/json",
     } = {},
   ) =>
     new Promise((resolve, reject) => {
@@ -55,7 +60,11 @@ export async function startServerOfRepo(testContext, repo, options = {}) {
             // One connection per request: a kept connection is closed by the server
             // while a test runs a slow command, and the next request would fail on it.
             agent: false,
-            headers: { host, ...(token !== null && { [TOKEN_HEADER]: token }) },
+            headers: {
+              host,
+              ...(token !== null && { [TOKEN_HEADER]: token }),
+              ...(sent !== undefined && { "content-type": contentType }),
+            },
           },
           (response) => {
             /** @type {Buffer[]} */
@@ -71,7 +80,7 @@ export async function startServerOfRepo(testContext, repo, options = {}) {
           },
         )
         .on("error", reject)
-        .end()
+        .end(sent)
     })
   return {
     ...server,

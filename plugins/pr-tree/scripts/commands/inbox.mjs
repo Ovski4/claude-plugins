@@ -6,23 +6,16 @@
 //   or all of them;
 // - inbox done <story> <id>: marks an item as acted on.
 import { hashPlan } from "../lib/approval.mjs"
-import {
-  CommandFailure,
-  EXIT_CODE_NOT_USABLE,
-  failOnProblems,
-} from "../lib/commandFailure.mjs"
+import { CommandFailure, EXIT_CODE_NOT_USABLE } from "../lib/commandFailure.mjs"
+import { readStateOfPlan } from "../lib/factsOfPlan.mjs"
 import {
   consumeInboxItem,
   describeInboxItem,
   INBOX_TYPES,
-  listGivenItemProblems,
   readInboxItems,
-  writeInboxItem,
 } from "../lib/inbox.mjs"
-import { listItemProblemsAgainstPlan } from "../lib/inboxRules.mjs"
-import { readStateOfPlan } from "../lib/factsOfPlan.mjs"
+import { keepGivenItems } from "../lib/inboxIntake.mjs"
 import { openStoryPlan } from "../lib/mainCheckout.mjs"
-import { readPlanRender } from "../lib/planRender.mjs"
 
 const WHOLE_NUMBER = /^\d+$/
 
@@ -48,44 +41,6 @@ function readGivenItem(options, plan) {
   }
 }
 
-/**
- * Keeps an item the developer gave, once its shape and what it says against the plan
- * are checked.
- * @param {object} input
- * @param {unknown} input.given
- * @param {"page" | "chat"} input.via
- * @param {string} input.mainCheckout
- * @param {import("../lib/settings.mjs").Settings} input.settings
- * @param {string} input.planFolder
- * @param {import("../lib/plan.mjs").Plan} input.plan
- * @returns {import("../lib/inbox.mjs").InboxItem}
- * @throws {CommandFailure} when the item is refused, with every reason
- */
-export function keepGivenItem({
-  given,
-  via,
-  mainCheckout,
-  settings,
-  planFolder,
-  plan,
-}) {
-  const heading = "The item is refused"
-  failOnProblems(heading, listGivenItemProblems(given), EXIT_CODE_NOT_USABLE)
-  const givenItem = /** @type {import("../lib/inbox.mjs").GivenItem} */ (given)
-  failOnProblems(
-    heading,
-    listItemProblemsAgainstPlan(givenItem, {
-      plan,
-      toolNames: Object.keys(settings.tools),
-      render: readPlanRender(planFolder),
-      readState: () =>
-        readStateOfPlan({ mainCheckout, planFolder, plan, settings }),
-    }),
-    EXIT_CODE_NOT_USABLE,
-  )
-  return writeInboxItem(planFolder, givenItem, via, new Date().toISOString())
-}
-
 /** @type {import("../cli.mjs").Command} */
 export const inboxAddCommand = {
   usage: `pr-tree inbox add <story> --type <${INBOX_TYPES.join("|")}> [--leaf <leaf>] [--words "<words>"] [--setting <name> --value <value>] [--question <id> --option <position from 0>] [--leaves <leaf>,<leaf>] [--authorization "<words>"]`,
@@ -106,13 +61,14 @@ export const inboxAddCommand = {
       currentFolder,
       story,
     )
-    const item = keepGivenItem({
-      given: readGivenItem(options, plan),
+    const [item] = keepGivenItems({
+      givens: [readGivenItem(options, plan)],
       via: "chat",
-      mainCheckout,
       settings,
       planFolder,
       plan,
+      readState: () =>
+        readStateOfPlan({ mainCheckout, planFolder, plan, settings }),
     })
     print(`Kept in the inbox of ${story}: ${describeInboxItem(item)}`)
   },

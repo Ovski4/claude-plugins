@@ -1,10 +1,9 @@
 // @ts-check
 // The server of a clone: it shows the plans of .pr-tree/local/plans to the developer's
-// browser, on this machine only. It answers reads only, runs no model and starts no
-// agent. Reading a story's state keeps what GitHub answered (github.json): nothing else
-// is written.
-// TODO: POST /api/plans/<story>/inbox, by which the page sends the developer's
-// decisions, is missing: it comes with the inbox.
+// browser, on this machine only. It runs no model and starts no agent. It answers reads,
+// and one write: POST /api/plans/<story>/inbox keeps what the developer decided in the
+// page as inbox items, which the orchestrator acts on. Reading a story's state keeps
+// what GitHub answered (github.json): nothing else is written.
 import crypto from "node:crypto"
 import http from "node:http"
 import { CommandFailure } from "../lib/commandFailure.mjs"
@@ -50,6 +49,33 @@ function decodeIfWellFormed(word) {
     return decodeURIComponent(word)
   } catch {
     return ""
+  }
+}
+
+const INBOX_ADDRESS = /^\/api\/plans\/[^/]+\/inbox$/
+
+// What a page sends is a few lines of the developer's words.
+const LARGEST_SENT_BYTES = 64 * 1024
+
+/**
+ * @param {http.IncomingMessage} request a request that writes
+ * @returns {Promise<{ content: unknown } | { refusal: import("./routes.mjs").Answer }>}
+ *   what it carries, read as JSON; or why it is not taken
+ */
+async function readSentJson(request) {
+  /** @type {Buffer[]} */
+  const chunks = []
+  let byteCount = 0
+  for await (const chunk of request) {
+    byteCount += chunk.length
+    if (byteCount > LARGEST_SENT_BYTES)
+      return { refusal: answerError(413, "What is sent is too large.") }
+    chunks.push(chunk)
+  }
+  try {
+    return { content: JSON.parse(Buffer.concat(chunks).toString("utf8")) }
+  } catch {
+    return { refusal: answerError(400, "What is sent is not JSON.") }
   }
 }
 
@@ -152,12 +178,15 @@ export async function startServer({
     )
     if (!allowedHosts.includes(String(request.headers.host)))
       return answerError(403, "This server answers on this machine only.")
-    if (request.method !== "GET")
-      return answerError(405, "This server answers reads only.")
     const address = new URL(
       /** @type {string} */ (request.url),
       `http://${request.headers.host}`,
     )
+    // One address is written to: the inbox of a story.
+    const isInboxWrite =
+      request.method === "POST" && INBOX_ADDRESS.test(address.pathname)
+    if (request.method !== "GET" && !isInboxWrite)
+      return answerError(405, "This server answers reads only.")
     const isPage = address.pathname === "/"
     const givenToken = isPage
       ? address.searchParams.get("t")
@@ -173,7 +202,15 @@ export async function startServer({
       .split("/")
       .map(decodeIfWellFormed)
     if (api !== "api") return answerError(404, "Nothing at this address.")
-    return answerApiRequest(words, { mainCheckout, homeFolder, stateFeeds })
+    const context = { mainCheckout, homeFolder, stateFeeds }
+    if (!isInboxWrite) return answerApiRequest(words, context)
+    // What is written is JSON, said so: a form of another site cannot send that.
+    if (!/^application\/json\b/.test(String(request.headers["content-type"])))
+      return answerError(415, "What is sent must be JSON, and say so.")
+    const sent = await readSentJson(request)
+    return "refusal" in sent
+      ? sent.refusal
+      : answerApiRequest(words, context, { given: sent.content })
   }
 
   const server = http.createServer(async (request, response) => {

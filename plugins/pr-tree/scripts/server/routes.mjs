@@ -18,6 +18,8 @@ import {
   readPlan,
   readPlanIfUsable,
 } from "../lib/plan.mjs"
+import { keepGivenItems } from "../lib/inboxIntake.mjs"
+import { isCheckedAgainstState } from "../lib/inboxRules.mjs"
 import { readPlanPageData } from "../lib/planPage.mjs"
 import { readPreferences, readSettings } from "../lib/settings.mjs"
 
@@ -63,6 +65,9 @@ export const answerError = (status, reason) =>
 
 const NOT_FOUND = answerError(404, "Nothing at this address.")
 
+// A page sends what the developer decided in one sitting: a handful of items.
+const MOST_ITEMS_PER_REQUEST = 20
+
 /**
  * The stories of the clone, each with where its plan stands.
  * @param {{ mainCheckout: string }} context
@@ -98,9 +103,37 @@ const isLeafOfPlan = (planFolder, leafId) =>
 /**
  * What a story's address answers, per word that follows the story. Each receives the
  * words after its own, and what is read of the story.
- * @type {Record<string, (words: string[], story: { story: string, planFolder: string, context: RouteContext }) => Answer | EventStream | Promise<Answer>>}
+ * @type {Record<string, (words: string[], story: { story: string, planFolder: string, context: RouteContext, given: unknown }) => Answer | EventStream | Promise<Answer>>}
  */
 const ANSWER_OF_STORY_ROUTE = {
+  // The one route that writes: what the developer decided in the page goes to the
+  // inbox, where the orchestrator finds it.
+  async inbox(_, { story, planFolder, context, given }) {
+    const givens = Array.isArray(given) ? given : [given]
+    if (givens.length === 0 || givens.length > MOST_ITEMS_PER_REQUEST)
+      return answerError(
+        400,
+        `A request holds 1 to ${MOST_ITEMS_PER_REQUEST} items, this one holds ${givens.length}.`,
+      )
+    // The state is computed outside the server's own process, as for the page.
+    const stateOrProblem = givens.some(isCheckedAgainstState)
+      ? await context.stateFeeds.readState(story)
+      : null
+    if (stateOrProblem && "problem" in stateOrProblem)
+      return answerError(409, stateOrProblem.problem)
+    const items = keepGivenItems({
+      givens,
+      via: "page",
+      settings: readSettings(context.mainCheckout),
+      planFolder,
+      plan: readPlan(planFolder),
+      readState: () =>
+        /** @type {{ state: import("../lib/computeState.mjs").State }} */ (
+          stateOrProblem
+        ).state,
+    })
+    return answerJson({ ids: items.map((item) => item.id) }, 201)
+  },
   async state(words, { story, context }) {
     if (words.length) return NOT_FOUND
     const stateOrProblem = await context.stateFeeds.readState(story)
@@ -156,13 +189,18 @@ const ANSWER_OF_STORY_ROUTE = {
  * @param {string[]} words the address under /api, cut at its slashes and decoded:
  *   ["plans", "NC-1499", "state"]
  * @param {RouteContext} context
+ * @param {{ given: unknown } | null} [written] what a request that writes carries, as
+ *   read from its JSON; null for a request that reads
  * @returns {Promise<Answer | EventStream>}
- * @throws {import("../lib/commandFailure.mjs").CommandFailure} when a settings file or a
- *   plan is refused
+ * @throws {import("../lib/commandFailure.mjs").CommandFailure} when a settings file, a
+ *   plan or an inbox item is refused
  */
-export async function answerApiRequest(words, context) {
+export async function answerApiRequest(words, context, written = null) {
   const { mainCheckout, homeFolder } = context
   const [resource, story, storyRoute, ...otherWords] = words
+  // The inbox of a story is written to, never read through the server.
+  if (written === null && resource === "plans" && storyRoute === "inbox")
+    return answerError(405, "The inbox is written to, not read.")
   if (resource === "settings" && words.length === 1) {
     const settings = readSettings(mainCheckout)
     return answerJson({
@@ -181,5 +219,6 @@ export async function answerApiRequest(words, context) {
     story,
     planFolder: locatePlanFolder(mainCheckout, story),
     context,
+    given: written?.given,
   })
 }

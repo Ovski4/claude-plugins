@@ -307,3 +307,128 @@ test("a taken port makes the server try the next one, or fail when that port was
     /EADDRINUSE/,
   )
 })
+
+test("the page writes to the inbox of a story, and nowhere else: JSON, of the right shape, that the plan does not contradict", async (testContext) => {
+  const { repo, runPlan, planFolder } = createRepoWithFilledPlan(testContext)
+  runPlan("render", "NC-1499")
+  // Each request that needs the state has it computed: none is reused.
+  const server = await startServerOfRepo(testContext, repo, { reuseMs: 0 })
+  const inbox = "/api/plans/NC-1499/inbox"
+  /**
+   * @param {unknown} given
+   * @param {Parameters<typeof server.ask>[1]} [request]
+   */
+  const send = async (given, request) => {
+    const { status, body } = await server.ask(inbox, {
+      method: "POST",
+      sent: typeof given === "string" ? given : JSON.stringify(given),
+      ...request,
+    })
+    return [status, JSON.parse(body)]
+  }
+  const correction = {
+    type: "plan-correction",
+    leaf: "4.2",
+    words: "Split it.",
+  }
+  const readsOnly = { error: "This server answers reads only." }
+  assert.deepEqual(
+    [
+      await send(correction, { token: null }),
+      await send(correction, { contentType: "text/plain" }),
+      await send("{ not json"),
+      await send(JSON.stringify("x".repeat(70_000))),
+      await send([]),
+      await send(Array.from({ length: 21 }, () => correction)),
+      await send(correction, { method: "GET", sent: undefined }),
+      await send(correction, { method: "PUT" }),
+      await send(null),
+      [
+        (
+          await server.ask("/api/plans/NC-1499/plan", {
+            method: "POST",
+            sent: "{}",
+          })
+        ).status,
+        readsOnly,
+      ],
+      await send({ ...correction, leaf: "9.9" }),
+      await send([correction, { type: "plan-setting", setting: "tool" }]),
+      // Not approved: no leaf can be picked. The state is read for it.
+      await send({ type: "wave-picked", leaves: ["4.1"] }),
+    ],
+    [
+      [
+        401,
+        {
+          error:
+            "The token is missing or is not this server's: open the address pr-tree serve printed.",
+        },
+      ],
+      [415, { error: "What is sent must be JSON, and say so." }],
+      [400, { error: "What is sent is not JSON." }],
+      [413, { error: "What is sent is too large." }],
+      [400, { error: "A request holds 1 to 20 items, this one holds 0." }],
+      [400, { error: "A request holds 1 to 20 items, this one holds 21." }],
+      [405, { error: "The inbox is written to, not read." }],
+      [405, readsOnly],
+      [
+        409,
+        {
+          error:
+            'The item is refused:\n- "type" must be one of plan-correction, plan-setting, plan-answer, plan-approved, wave-picked, changes-requested',
+        },
+      ],
+      [405, readsOnly],
+      [409, { error: 'The item is refused:\n- the plan has no leaf "9.9"' }],
+      [
+        409,
+        {
+          error:
+            'The items are refused, and none was kept:\n- item 2: "value" is missing',
+        },
+      ],
+      [
+        409,
+        {
+          error:
+            'The item is refused:\n- the leaf 4.1 cannot be launched now: its status is "planned"',
+        },
+      ],
+    ],
+  )
+  assert.equal(fs.existsSync(path.join(planFolder, "inbox")), false)
+
+  const [status, { ids }] = await send([
+    correction,
+    { type: "plan-setting", setting: "agentsPerWave", value: 3 },
+  ])
+  assert.equal(status, 201)
+  assert.deepEqual(
+    ids.map((/** @type {string} */ id) => {
+      const { at, ...item } = JSON.parse(
+        fs.readFileSync(path.join(planFolder, "inbox", `${id}.json`), "utf8"),
+      )
+      return item
+    }),
+    [
+      { id: ids[0], via: "page", ...correction },
+      {
+        id: ids[1],
+        via: "page",
+        type: "plan-setting",
+        setting: "agentsPerWave",
+        value: 3,
+      },
+    ],
+  )
+
+  // A state that cannot be computed is said, and nothing is kept.
+  repo.write(path.join(planFolder, "launches.jsonl"), "not a launch\n")
+  const [statusWithoutState, { error }] = await send({
+    type: "wave-picked",
+    leaves: ["4.1"],
+  })
+  assert.equal(statusWithoutState, 409)
+  assert.match(error, /launches\.jsonl is refused/)
+})

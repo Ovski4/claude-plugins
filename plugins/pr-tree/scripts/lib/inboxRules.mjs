@@ -101,3 +101,14 @@ const PROBLEMS_OF_TYPE = {
  */
 export const listItemProblemsAgainstPlan = (given, planAsItIs) =>
   keepProblems(PROBLEMS_OF_TYPE[given.type](given, planAsItIs))
+
+const TYPES_CHECKED_AGAINST_STATE = ["wave-picked", "changes-requested"]
+
+/**
+ * @param {unknown} given an item as given, of any shape
+ * @returns {boolean} whether checking it reads the state of the plan
+ */
+export const isCheckedAgainstState = (given) =>
+  TYPES_CHECKED_AGAINST_STATE.includes(
+    /** @type {{ type?: string } | null} */ (given)?.type ?? "",
+  )
