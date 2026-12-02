@@ -63,6 +63,8 @@ export const PAGE_TEXTS = {
     "review.notYet.corrected":
       "Corrigée : à vérifier une fois le plan rendu de nouveau",
     "review.count": "{reviewedCount} / {totalCount} vérifiées",
+    "review.countWithWaiting":
+      "{reviewedCount} / {totalCount} vérifiées · {waitingCount} en attente",
     "review.next": "Suivante à vérifier →",
     "panel.noLeaf":
       "Aucune feuille choisie : cliquer sur une ligne du découpage.",
@@ -271,6 +273,8 @@ export const PAGE_TEXTS = {
     "review.notYet.corrected":
       "Corrected: to check once the plan is rendered again",
     "review.count": "{reviewedCount} / {totalCount} checked",
+    "review.countWithWaiting":
+      "{reviewedCount} / {totalCount} checked · {waitingCount} waiting",
     "review.next": "Next to check →",
     "panel.noLeaf": "No leaf picked: click a row of the breakdown.",
     "panel.problems": "Broken rules",

@@ -48,10 +48,16 @@ export function drawBar(view) {
   const checksThatCanBeTicked = view.leafChecks.filter(
     (check) => check.whyNotYet === null,
   )
-  getElement("review-count").textContent = translate("review.count", {
-    reviewedCount: checksThatCanBeTicked.length - checksLeftToTick.length,
-    totalCount: pageData.leaves.length,
-  })
+  // Counted over the boxes that can be ticked: "8 / 8" says everything readable was read.
+  const waitingCount = pageData.leaves.length - checksThatCanBeTicked.length
+  getElement("review-count").textContent = translate(
+    waitingCount ? "review.countWithWaiting" : "review.count",
+    {
+      reviewedCount: checksThatCanBeTicked.length - checksLeftToTick.length,
+      totalCount: checksThatCanBeTicked.length,
+      waitingCount,
+    },
+  )
   getElement("review-next").hidden = checksLeftToTick.length === 0
 
   getElement("feedback-count").textContent = corrections.length

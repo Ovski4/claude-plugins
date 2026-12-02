@@ -226,7 +226,10 @@ test("a leaf's box is ticked once read, kept by the browser, and cannot be ticke
       ],
     ],
   )
-  assert.equal(page.get("review-count").textContent, "0 / 3 vérifiées")
+  assert.equal(
+    page.get("review-count").textContent,
+    "0 / 1 vérifiées · 2 en attente",
+  )
 
   // « Suivante à vérifier » brings the next box that can be ticked into view.
   page.find('tr[data-leaf="5"] .leaf-pick').click()
@@ -243,7 +246,10 @@ test("a leaf's box is ticked once read, kept by the browser, and cannot be ticke
 
   boxOf("4.1").click()
   assert.equal(boxOf("4.1").checked, true)
-  assert.equal(page.get("review-count").textContent, "1 / 3 vérifiées")
+  assert.equal(
+    page.get("review-count").textContent,
+    "1 / 1 vérifiées · 2 en attente",
+  )
   assert.equal(page.get("review-next").hidden, true)
   assert.equal(page.findAll(".review-check.pointed").length, 0)
   const keptTicks = page.window.localStorage.getItem("pr-tree.checked.NC-1499")
@@ -254,7 +260,10 @@ test("a leaf's box is ticked once read, kept by the browser, and cannot be ticke
 
   // Unticked, the leaf is to read again.
   boxOf("4.1").click()
-  assert.equal(page.get("review-count").textContent, "0 / 3 vérifiées")
+  assert.equal(
+    page.get("review-count").textContent,
+    "0 / 1 vérifiées · 2 en attente",
+  )
   assert.equal(
     page.window.localStorage.getItem("pr-tree.checked.NC-1499"),
     "[]",
@@ -281,5 +290,8 @@ test("a leaf's box is ticked once read, kept by the browser, and cannot be ticke
     [boxOnceCorrected.disabled, boxOnceCorrected.title],
     [true, "Corrigée : à vérifier une fois le plan rendu de nouveau"],
   )
-  assert.equal(sameLater.get("review-count").textContent, "0 / 3 vérifiées")
+  assert.equal(
+    sameLater.get("review-count").textContent,
+    "0 / 0 vérifiées · 3 en attente",
+  )
 })
