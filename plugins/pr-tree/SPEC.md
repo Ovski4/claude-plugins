@@ -2,7 +2,7 @@
 
 Written 2026-11-27. Name: `pr-tree`, confirmed by the developer. Every decision of § 19 was validated by the developer on 2026-11-27; § 21 has no open question left.
 
-> **Edited after the implementation started.** Every edit made once M1 was built is listed in § 26, the changelog, with its date and the sections it touches. The open questions are now in § 25.2.
+> **Edited after the implementation started.** Every edit made once M1 was built is listed in § 26, the changelog, with its date and the sections it touches. The open questions are now in § 25.2. Where the code of M2 and M3 departs from the sections above is in § 27.
 
 Sources this spec is built on:
 
@@ -2116,3 +2116,89 @@ Decision added to § 19:
 | # | Decision |
 | --- | --- |
 | D54 | The agent of a leaf may run on a cheaper model than its reviewers: `tools.<tool>.models.review` names the reviewers' model. Which model reviewed is attested, never observed. |
+
+### 26.5 2026-12-02 — M2 and M3 built: departures and gaps filled
+
+§ 27 added. It records where the code of M2 (the plan) and M3 (follow, read-only) departs from §§ 5, 6, 8, 9, 12, 13, 15, 16 and 18, the gaps it fills, and what M3 leaves to a later step of § 18. The sections themselves are not rewritten (D49). A note under the title points to § 27.
+
+Decisions added to § 19, each taken with the developer on 2026-12-01:
+
+| # | Decision |
+| --- | --- |
+| D55 | GitHub is asked at most once per `github.pollSeconds`, 60 s by default: about one point of the hourly allowance per branch and per poll. |
+| D56 | The server computes a story's state in a process of its own, again every 10 s, and only while a page listens to that story. |
+| D57 | A PR counts as reviewed by the developer when it was opened as a draft and then marked ready. A PR opened ready is never reviewed until it goes back to a draft. |
+| D58 | The review of a leaf is the developer's move as soon as the agent's report is accepted; the orchestrator's check joins it in M4. |
+| D59 | A feature branch's PR is the developer's to merge only when its leaves are merged and its checks pass. |
+| D60 | The page's requests carry the server's token in a header; only the page's own address carries it in the URL. |
+
+## 27. M2 and M3 as built: departures and gaps filled
+
+Written 2026-12-02, when M3 (§ 18) was finished on the branch `pr-tree`. As § 25 does for M1, this section records where the code departs from the sections above or fills a gap they left. **This section wins over the one it names.** The steps are named by their id: the checklist has 14 steps since `smoke` was added (§ 26.3, Q7), so the numbers of § 8.1 are one short from `simplify` on.
+
+### 27.1 M2, the plan
+
+| Amends | As built | Why |
+| --- | --- | --- |
+| § 9.5 | 21 rules are checked: those of the table but V1, plus L6 (a leaf's smoke command uses only the placeholders the settings' commands may use), O1 (only a leaf estimated under `orchestratorLeafUnder` is written by the orchestrator) and P1 (the plan's line target is not over its line limit, and it allows at least one agent at a time). Each rule has its sentence in `scripts/lib/planRules/ruleCatalog.mjs`, copied into `plan-brief.md`. | V1 needs the review of the plan by a fresh agent, which is M6. L6 and O1 come from Q7 and Q10 of § 26.3. |
+| § 9.5, K1 | `plan render` keeps in `render.json` the entries the developer decided. A leaf the developer corrects again is named with `plan render --corrected <leaf>`: without it, a change of that leaf is refused. | K1 needs to tell a new correction of the developer from a model that changes what they decided. |
+| § 5.2 | The plan folder also holds `render.json` (the last render: broken rules, warnings, the plan's hash) and `plan-approved.json` (the plan as it was approved). | The page shows the plan as it was last checked; the drift `plan-changed` and the rule K2 compare with what was approved. |
+| § 9.3, § 18 | A plan starts from approved specs files only (`plan init --specs`); `--title` names the story. | Q5: Jira is read from M4. |
+| § 12.4, § 16.3 | The Plan view writes no file and sends nothing: it builds the text the developer pastes in the conversation, for their corrections and for their approval. This holds when the page is served too, until the bar of M4. | The inbox is M4. |
+| § 9.6, § 15 | `launches.jsonl` is written by hand. | `launch` is M4. |
+
+### 27.2 M3, GitHub and the steps read from it
+
+| Amends | As built | Why |
+| --- | --- | --- |
+| § 5.2, § 12.6 | The answers of GitHub are kept in `github.json` of the plan folder, not in `state.json`: what was read, when, and after a failure how many tries failed. The state itself is kept nowhere but in `snapshot.html`, which is a copy to read. | The state is computed from facts (P1); only the costly fact is cached. |
+| § 12.6 | Default poll time: 60 s (D55). After a failure the wait before the next try doubles each time, from `pollSeconds` up to 5 minutes. | The hourly allowance. |
+| § 12.6 | The query asks, per branch, its pull requests with their reviews, threads, checks, the first "draft or ready" event and the last "ready" event. `BaseRefChangedEvent` is not asked. The last push of a ready PR's branch is asked apart, from the branch's activity list. | No rule reads a change of base: the PR's current base is enough for `wrong-base`. |
+| § 12.6 | Reviews and threads are read up to 50 per PR, checks up to 100. | One request for every branch; beyond, the counts are short, and it is written in the code. |
+| § 12.6 | `git fetch` is not run with the polls. | It writes in `.git`, and no rule of M3 needs it. `TODO:` in the code. |
+| § 8, step `pr` | Done when the leaf's branch has a PR that was opened as a draft, is reviewed by its own author unless `steps.pr.selfReview` is `off`, and targets the leaf's computed branch, or the branch of the leaf it is stacked on. | As § 8, said in full. |
+| § 8, step `ci` | A check cancelled while none failed gives the state `cancelled`, shown "to run again". A PR whose last commit has no check waits: a repo without CI turns the step off in its settings. | The acceptance of M3; a missing check is not a passed check. |
+| § 8, step `developer-review` | D57 and D58. Its state is `yours` once the report is accepted. When GitHub does not give the branch's last push, a ready PR counts as reviewed and the proof says the pushes could not be read. | § 8 said "no longer a draft", which a PR opened ready satisfies without any review. The fallback of § 8 for unreadable pushes is not built. |
+| § 8, step `merged` | `yours` when every earlier step but `orchestrator-check` is done, the leaves it needs are merged, and the PR is open on the leaf's own target: a stacked leaf whose PR still targets the branch it is stacked on waits. | § 8 listed the review, the CI and the needs; a missing report or missing captures must hold a merge too. |
+| § 8, step `orchestrator-check` | Always waits. | `check` is M4. |
+| § 8.5 | `report` is refused when its `prUrl` is not the PR of the leaf's branch. Its `lockfileChanges` are not compared with the diff. | The first is free once GitHub is read. The second needs the lockfile's format: `TODO:`. |
+
+### 27.3 M3, the state
+
+| Amends | As built | Why |
+| --- | --- | --- |
+| § 13.1 | `State.groups`: the leaves under the branch each targets. A branch several leaves target has its own checklist of five steps: `branch`, `leaves-merged`, `pr`, `ci`, `merged`. `branch` is also done when the branch has a PR. GitHub is asked about such a branch once one of its leaves is launched. | A merged branch is deleted from the remote; a branch no leaf started has no PR to read. |
+| § 13.1 | D59. A feature branch's PR that is still a draft is listed to merge once its leaves are merged and its checks pass. | § 13 said "when `ci` is done", which would offer a merge of half a sub-task. The developer marks it ready and merges. |
+| § 13.2 | The status `question` is not computed. A leaf marked ready while its agent still works shows `ready`. | Questions are M4. The order of § 13.2 is kept. |
+| § 13.3 | The queue holds `merge` and `review` only. A `review` is tagged quick as § 26.3, Q8. | `decide` and `approve` are the Plan view's own state; `answer` and `pick-wave` are M4. |
+| § 13.5 | `unplanned-pr` is not computed. | It needs the open PRs of the whole repo, which the query does not ask. `TODO:` in the code. |
+| § 13.5 | `step-out-of-order` looks at the agent's steps only, and does not count as skipped a failed step, nor a command step that has to run again because commits came after its last run. | Otherwise every new commit raises it. |
+| § 6 | A `code.commitPattern` that is not a regular expression is refused by the settings. | `status` must not stop on it. |
+
+### 27.4 M3, the server
+
+| Amends | As built | Why |
+| --- | --- | --- |
+| § 12.1 | `--open` is not built. With a port taken and no `--port`, the next ports are tried; with `--port`, that port or none. A second `serve` recognizes the first by asking its port with its token, not by its process number. `server.json` is readable by its owner only, and a server that cannot write it stops. | A killed server leaves its file behind, and its process number may be taken by another program. |
+| § 12.2 | Only the `GET` routes exist. `/api/plans` gives, per plan, its title, approval, number of leaves and last change, without the counts of the state. `…/plan` answers what the Plan view draws (the plan, the broken rules, the briefs), not a diff against the approved plan. `GET /` serves the page of `?story=<key>`, else of the first plan. | The inbox is M4. The counts would cost one reading of GitHub per plan. The drift `plan-changed` carries the diff. The index of plans is M6. |
+| § 12.5 | D60: the header `X-Pr-Tree-Token` under `/api`, the parameter `t` for the page only. The `Host` of every request must be `127.0.0.1` or `localhost` with the server's port. | A token in a URL ends in the browser's history; the page therefore reads the events with `fetch`, not with `EventSource`, which cannot send a header. |
+| § 12.6 | D56. No file is watched. The state is read when a page starts listening, then every 10 s while one listens, and on `…/state` unless a state was read less than a second before. A listener receives a `state` event when the state changed, and a `heartbeat` every 15 s. | A reading asks Git and may ask GitHub: in the server's own process it would freeze every page during a poll. Without a listener nobody sees the state. |
+
+### 27.5 M3, the Follow view
+
+| Amends | As built | Why |
+| --- | --- | --- |
+| § 16.2 | The page has two tabs, Plan and Follow, and the address keeps the one shown (`#plan`, `#follow`). The pill says "Connecting…", "Live", "Snapshot", "GitHub unreadable", "Disconnected" or "Server started again", with the time of the state shown (the last reading that changed something), not how long ago. | The time read needs no clock running in the page. |
+| § 16.2 | A page whose server was started again on the same port says so and asks for the new address; it does not connect by itself. On another port the page stays "Disconnected". | The new server has a new token, which only its address carries. |
+| § 16.4 | The summary says how many agents work, not how many slots are taken. The legend is above the tree. A second click on the picked row lets go of it; Escape does too. | The slots come with `launch` (M4). |
+| § 16.4 | The panel has no section "no regression" nor "lockfile", no cost and no last activity of a leaf. The step's name in the plan's tool (§ 7.2) is not shown. | Each needs a fact no command gives yet. |
+| § 16.7 | When GitHub cannot be read, the banner says what was read and when; the old values are not faded. | The banner is enough to read the tree right. |
+| § 12.4 | `snapshot` embeds the state as it is read when the file is written; the page then shows "Snapshot". | As § 12.4. |
+
+### 27.6 What M3 leaves to a later step
+
+M4, each marked `TODO:` in the code where it is missing: the `POST` route and the bar, the queue's other types, the status `question`, `orchestrator-check`, `launch` and what ends a launch when a repo turns the step `report` off, `git fetch` with the polls. M6, as § 18 already places them: the display settings and the notifications (§ 6.4, § 16.6), the index of plans when a clone has several; and `--open`, which has its `TODO:`. Not placed yet, each with its `TODO:`: `unplanned-pr`, the comparison of `lockfileChanges` with the diff, a stream that stays silent taken for a cut.
+
+### 27.7 The acceptance of M3
+
+§ 18 asks for real PRs. The same journey is also played without a network, so that it runs in CI: `tests/e2e/followJourney.e2e.mjs` starts the real server on a story planned and approved with the real commands, and Firefox watches a PR opened, a check cancelled, the PR marked ready, then merged, then GitHub unreachable and the server stopped. GitHub is played by `tests/support/fakeGh/`, a stand-in for `gh` that answers from files whose shapes are those of real answers read on 2026-12-01. `tests/demo/follow-demo.sh` plays it in a terminal up to the merge.
