@@ -11,7 +11,7 @@ const LARGEST_GIT_OUTPUT_BYTES = 512 * 1024 * 1024
  * @param {string[]} gitArguments
  * @returns {string} what Git printed, without the last line break
  */
-function runGit(folder, ...gitArguments) {
+export function runGit(folder, ...gitArguments) {
   return execFileSync("git", gitArguments, {
     cwd: folder,
     encoding: "utf8",

@@ -1,10 +1,11 @@
 // @ts-check
 // pr-tree init: prepares a repo for pr-tree. It writes the settings and the fixed text of
 // the agent brief the repo then edits, creates the folders, and keeps the plans out of
-// Git. A file that exists is never overwritten.
+// Git in this clone. A file that exists is never overwritten.
 import fs from "node:fs"
 import path from "node:path"
 import { BRIEF_FIXED_PATH, readDefaultBriefFixed } from "../lib/briefFixed.mjs"
+import { runGit, tryGit } from "../lib/gitFacts.mjs"
 import { findMainCheckout } from "../lib/mainCheckout.mjs"
 import {
   LOCAL_FOLDER,
@@ -57,21 +58,31 @@ export const initCommand = {
     for (const folder of [PROMPTS_FOLDER, LOCAL_FOLDER])
       fs.mkdirSync(path.join(mainCheckout, folder), { recursive: true })
 
-    const gitignoreFile = path.join(mainCheckout, ".gitignore")
-    const gitignore = fs.existsSync(gitignoreFile)
-      ? fs.readFileSync(gitignoreFile, "utf8")
-      : ""
     const ignoredFolder = `${LOCAL_FOLDER}/`
-    const isLocalFolderIgnored = gitignore.split("\n").includes(ignoredFolder)
-    if (!isLocalFolderIgnored)
+    // Left out through the clone's own exclude file, which Git does not track: the repo's
+    // history gets no change for pr-tree, and each clone that runs init leaves it out.
+    const isLocalFolderIgnored =
+      tryGit(mainCheckout, "check-ignore", "--quiet", ignoredFolder) !== null
+    const excludeFile = path.resolve(
+      mainCheckout,
+      runGit(mainCheckout, "rev-parse", "--git-path", "info/exclude"),
+    )
+    if (!isLocalFolderIgnored) {
+      const exclude = fs.existsSync(excludeFile)
+        ? fs.readFileSync(excludeFile, "utf8")
+        : ""
+      fs.mkdirSync(path.dirname(excludeFile), { recursive: true })
       fs.writeFileSync(
-        gitignoreFile,
-        `${gitignore}${gitignore === "" || gitignore.endsWith("\n") ? "" : "\n"}${ignoredFolder}\n`,
+        excludeFile,
+        `${exclude}${exclude === "" || exclude.endsWith("\n") ? "" : "\n"}${ignoredFolder}\n`,
       )
+    }
     print(
       [
         ...outcomes,
-        `${isLocalFolderIgnored ? "kept" : "written"}: .gitignore, which leaves ${ignoredFolder} out of Git`,
+        isLocalFolderIgnored
+          ? `kept: ${ignoredFolder} is already out of Git`
+          : `written: ${path.relative(mainCheckout, excludeFile)}, which leaves ${ignoredFolder} out of Git in this clone`,
         `Next: declare each package of the repo in ${SETTINGS_PATH}, with its setup and check commands; write the repo's own rules in ${BRIEF_FIXED_PATH}; then run pr-tree settings check.`,
       ].join("\n"),
     )

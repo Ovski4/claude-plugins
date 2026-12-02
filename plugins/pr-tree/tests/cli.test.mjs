@@ -120,16 +120,20 @@ test("outside a Git repository the command stops with code 2; an error nobody pl
 test("init writes the settings and the fixed brief a repo starts from, keeps what exists, and leaves the plans out of Git", (testContext) => {
   const repo = createTemporaryRepo(testContext)
   fs.writeFileSync(path.join(repo.root, ".gitignore"), "node_modules")
+  const excludeFile = path.join(repo.root, ".git/info/exclude")
+  fs.writeFileSync(excludeFile, "*.tmp")
   assert.deepEqual(repo.runPrTree("", "init"), {
     exitCode: 0,
     output:
-      "written: .pr-tree/settings.json\nwritten: .pr-tree/brief-fixed.md\nwritten: .gitignore, which leaves .pr-tree/local/ out of Git\nNext: declare each package of the repo in .pr-tree/settings.json, with its setup and check commands; write the repo's own rules in .pr-tree/brief-fixed.md; then run pr-tree settings check.\n",
+      "written: .pr-tree/settings.json\nwritten: .pr-tree/brief-fixed.md\nwritten: .git/info/exclude, which leaves .pr-tree/local/ out of Git in this clone\nNext: declare each package of the repo in .pr-tree/settings.json, with its setup and check commands; write the repo's own rules in .pr-tree/brief-fixed.md; then run pr-tree settings check.\n",
     errorOutput: "",
   })
+  // The tracked .gitignore is left as it was.
   assert.equal(
     fs.readFileSync(path.join(repo.root, ".gitignore"), "utf8"),
-    "node_modules\n.pr-tree/local/\n",
+    "node_modules",
   )
+  assert.equal(fs.readFileSync(excludeFile, "utf8"), "*.tmp\n.pr-tree/local/\n")
   assert.deepEqual(
     JSON.parse(
       fs.readFileSync(path.join(repo.root, ".pr-tree/settings.json"), "utf8"),
@@ -147,7 +151,7 @@ test("init writes the settings and the fixed brief a repo starts from, keeps wha
   repo.write(".pr-tree/brief-fixed.md", "Our rules.\n{steps}\n{team}\n")
   assert.match(
     repo.runPrTree("", "init").output,
-    /^kept: \.pr-tree\/settings\.json\nkept: \.pr-tree\/brief-fixed\.md\nkept: \.gitignore, /,
+    /^kept: \.pr-tree\/settings\.json\nkept: \.pr-tree\/brief-fixed\.md\nkept: \.pr-tree\/local\/ is already out of Git\n/,
   )
   assert.deepEqual(repo.runPrTree("", "settings", "check"), {
     exitCode: 2,
@@ -156,11 +160,8 @@ test("init writes the settings and the fixed brief a repo starts from, keeps wha
       ".pr-tree/brief-fixed.md is refused:\n- the slot {where} is missing\n- the slot {context} is missing\n- the slot {leaf} is missing\n- the slot {gate} is missing\n- the slot {authorization} is missing\n- the slot {forbidden} is missing\n- the slot {whenInDoubt} is missing\n- the slot {reportFormat} is missing\n- {team} is a slot nothing fills\n",
   })
 
-  // A repo without a .gitignore gets one.
-  fs.rmSync(path.join(repo.root, ".gitignore"))
+  // A clone without an exclude file gets one.
+  fs.rmSync(path.dirname(excludeFile), { recursive: true })
   repo.runPrTree("", "init")
-  assert.equal(
-    fs.readFileSync(path.join(repo.root, ".gitignore"), "utf8"),
-    ".pr-tree/local/\n",
-  )
+  assert.equal(fs.readFileSync(excludeFile, "utf8"), ".pr-tree/local/\n")
 })
