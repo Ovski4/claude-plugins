@@ -3,7 +3,8 @@
 // what Git says of its branch, what GitHub says of its pull request and of the feature
 // branches', and the plan as it was approved.
 import { computeState } from "./computeState.mjs"
-import { hasRemoteBranch } from "./gitFacts.mjs"
+import fs from "node:fs"
+import { hasLocalBranch, hasRemoteBranch } from "./gitFacts.mjs"
 import { readGithubFacts } from "./githubCache.mjs"
 import { readInboxItems } from "./inbox.mjs"
 import { readQuestions } from "./questions.mjs"
@@ -23,6 +24,8 @@ import { findTargetBranches } from "./targetBranches.mjs"
  *   facts say of GitHub can be trusted
  * @property {import("./inbox.mjs").InboxItem[]} inboxItems every item of the plan's
  *   inbox, consumed or not
+ * @property {Record<string, import("./orchestratorQueueOfBranches.mjs").LeftInClone>} leftInCloneOfLeaves
+ *   per leaf id
  */
 
 /**
@@ -90,6 +93,23 @@ export function readFactsOfPlan({
     ),
     githubHealth: health,
     inboxItems: readInboxItems(planFolder),
+    leftInCloneOfLeaves: Object.fromEntries(
+      plan.leaves.map((leaf) => {
+        const lastLaunch = launches.findLast(
+          (launch) => launch.leaf === leaf.id,
+        )
+        return [
+          leaf.id,
+          {
+            hasWorktree:
+              lastLaunch !== undefined && fs.existsSync(lastLaunch.worktree),
+            hasLocalBranch:
+              lastLaunch !== undefined &&
+              hasLocalBranch(mainCheckout, lastLaunch.branch),
+          },
+        ]
+      }),
+    ),
   }
 }
 

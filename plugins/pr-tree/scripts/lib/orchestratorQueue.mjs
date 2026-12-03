@@ -1,20 +1,25 @@
 // @ts-check
 // What waits for the orchestrator, in the order to do it, each item with what to run:
 // what `pr-tree next` prints. Pure.
-// TODO: missing, with what brings each: `launch`, `offer-wave` and `stalled` (the waves);
-// `retarget` and `update-stacked` (the stacked pull requests); `open-integration-pr`,
-// `cleanup` and `retrospective` (the end of a branch, of a leaf, of the story);
-// `review-plan` and `respond-review` (the review of the plan by a fresh agent);
-// `run-held-back`; `lockfile-uncovered` and `unlinked-thread` (the steps `ci` and `pr`
-// do not tell them yet); `sync-jira` (the reading of Jira).
+// TODO: missing, with what brings each: `review-plan` and `respond-review` (the review
+// of the plan by a fresh agent); `run-held-back`; `lockfile-uncovered` and
+// `unlinked-thread` (the steps `ci` and `pr` do not tell them yet); `update-stacked`;
+// `sync-jira` (the reading of Jira); `retrospective`.
+import { listItemsOfBranches } from "./orchestratorQueueOfBranches.mjs"
 import { findStepOfChecklist } from "./stepCatalog.mjs"
 
 /**
- * @typedef {"apply-correction" | "approve-plan" | "apply-answer" | "check-report" | "rerun-ci"} OrchestratorItemType
+ * @typedef {"apply-correction" | "approve-plan" | "apply-answer" | "check-report" | "rerun-ci" | "launch-follow-up" | "launch" | "offer-wave" | "open-integration-pr" | "cleanup" | "stalled" | "retarget"} OrchestratorItemType
  * `apply-correction`: the developer asked to change the plan. `approve-plan`: they
  * approved it. `apply-answer`: they answered a leaf's question. `check-report`: an
  * agent reported and nobody checked its work. `rerun-ci`: a check of a pull request was
- * cancelled.
+ * cancelled. `launch-follow-up`: the developer asked for changes on a leaf they read.
+ * `launch`: they picked a leaf to launch and a slot is free. `offer-wave`: a slot is
+ * free, leaves can be launched and none is picked. `open-integration-pr`: every leaf of
+ * a feature branch is merged and the branch has no pull request. `cleanup`: a merged
+ * leaf still has its worktree or its branch in this clone. `stalled`: an agent at work
+ * left no trace for a while. `retarget`: a stacked pull request still targets the
+ * branch of a leaf that is merged.
  */
 /**
  * @typedef {object} OrchestratorItem
@@ -33,6 +38,13 @@ const TYPES_IN_ORDER = /** @type {OrchestratorItemType[]} */ ([
   "apply-answer",
   "check-report",
   "rerun-ci",
+  "launch-follow-up",
+  "launch",
+  "offer-wave",
+  "open-integration-pr",
+  "cleanup",
+  "stalled",
+  "retarget",
 ])
 
 // The inbox types that ask for a change of plan.json, which only the orchestrator writes.
@@ -71,17 +83,13 @@ function describeChangeOfPlan(item) {
 }
 
 /**
- * @param {object} facts
- * @param {string} facts.story the story's key, as the commands take it
- * @param {import("./computeState.mjs").Group[]} facts.groups
- * @param {import("./inbox.mjs").InboxItem[]} facts.inboxItems every item of the plan's
- *   inbox, consumed or not
+ * @param {import("./orchestratorQueueOfBranches.mjs").FactsOfBranches} facts
  * @returns {OrchestratorItem[]} by type, in the order to do them; within a type, the
  *   inbox's order, then the plan's
  */
-export function buildOrchestratorQueue({ story, groups, inboxItems }) {
-  /** @type {OrchestratorItem[]} */
-  const items = []
+export function buildOrchestratorQueue(facts) {
+  const { story, groups, inboxItems } = facts
+  const items = listItemsOfBranches(facts)
   for (const item of inboxItems) {
     if (item.consumedAt !== undefined) continue
     if (TYPES_THAT_CHANGE_THE_PLAN.includes(item.type))

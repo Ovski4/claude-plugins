@@ -53,6 +53,7 @@ export function tryGit(folder, ...gitArguments) {
 /**
  * @typedef {object} LeafGitFacts what Git says of a leaf's branch
  * @property {string} head the last commit of the branch
+ * @property {string} headCommittedAt when that commit was made, ISO 8601 in UTC
  * @property {string} mergeBase the commit the leaf's work starts from: where the branch
  *   left its base
  * @property {LeafCommit[]} commits the leaf's own commits, oldest first
@@ -133,6 +134,9 @@ export function readLeafGitFacts(repoFolder, branch, base) {
   const range = `${mergeBase}..${branch}`
   return {
     head,
+    headCommittedAt: new Date(
+      runGit(repoFolder, "log", "-1", "--format=%cI", head),
+    ).toISOString(),
     mergeBase,
     commits: runGit(
       repoFolder,

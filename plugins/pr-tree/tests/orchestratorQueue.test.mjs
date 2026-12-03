@@ -143,27 +143,220 @@ test("the plan's changes come first, then its approval, the answers to apply, th
   )
 })
 
-test("next prints nothing to do, then the report to check, then nothing again once it is checked", (testContext) => {
+/** What this clone has of each leaf of the stacked plan, by default nothing. */
+const NOTHING_LEFT_IN_CLONE = Object.fromEntries(
+  ["2", "3", "4"].map((leafId) => [
+    leafId,
+    { hasWorktree: false, hasLocalBranch: false },
+  ]),
+)
+const MERGED = /** @type {const} */ ({
+  state: "MERGED",
+  mergedAt: "2026-11-27T08:50:00Z",
+})
+
+/**
+ * @param {Parameters<typeof computeStateOfPlan>[0]} facts
+ * @returns {string[]} the queue as `next` prints it, without its first line
+ */
+const describeQueueOf = (facts) =>
+  describeOrchestratorQueue(
+    "NC-1499",
+    computeStateOfPlan(facts).orchestratorQueue,
+  )
+    .split("\n")
+    .slice(1)
+
+test("a follow-up to launch, a merged leaf to clean up, an agent that left no trace and a stacked pull request to retarget", () => {
+  assert.deepEqual(
+    describeQueueOf({
+      plan: buildStackedPlan(),
+      factsOfLeaves: {
+        2: buildFactsOfReportedLeaf("2", MERGED),
+        // Stacked on the leaf 2, which is merged, and still targeting its branch.
+        3: buildFactsOfReportedLeaf("3"),
+        // At work since 8:02, its last commit made at 8:20; it is 9:00.
+        4: buildFactsOfReportedLeaf("4", null, {
+          report: null,
+          runs: [
+            {
+              kind: "marker",
+              step: "code",
+              mark: "start",
+              at: "2026-11-27T08:05:00.000Z",
+              head: "c7cffd9c4e650a08be8a6f68a339b70bcf0e2ed4",
+            },
+          ],
+        }),
+      },
+      leftInCloneOfLeaves: {
+        ...NOTHING_LEFT_IN_CLONE,
+        2: { hasWorktree: true, hasLocalBranch: true },
+        3: { hasWorktree: true, hasLocalBranch: true },
+      },
+      inboxItems: [
+        buildInboxItem("changes-requested", { leaf: "3", words: "Rename it." }),
+        // Its agent is at work: the changes wait for its report.
+        buildInboxItem("changes-requested", { leaf: "4", words: "Faster." }),
+      ],
+    }),
+    [
+      "1. launch-follow-up: the developer asks for changes on the leaf 3: « Rename it. »",
+      '   Do: pr-tree launch 3 --story NC-1499 --follow-up "<what to do, from the developer\'s words>"; start the agent on the brief the command prints; pr-tree inbox done NC-1499 20261127T084500000Z-00-changes-requested-a1b2c3',
+      "2. cleanup: the leaf 2 is merged, and this clone still has its worktree and its branch",
+      "   Do: pr-tree cleanup 2 --story NC-1499",
+      "3. stalled: the agent of the leaf 4 left no commit and no recorded run for 40 minutes",
+      '   Do: look at the agent; if it died: pr-tree launch 4 --story NC-1499 --end "<why>"',
+      "4. retarget: the leaf 2, which the leaf 3 is stacked on, is merged, and the pull request #2103 still targets NC-1434-seed-serial-selection",
+      "   Do: gh pr edit 2103 --base feature/NC-1499",
+    ],
+  )
+})
+
+test("picked leaves are launched as far as slots are free, a pick with nothing left is closed, and a wave is offered only when nothing is picked", () => {
+  const stackedPlan = buildStackedPlan()
+  /**
+   * @param {number} agentsPerWave
+   * @returns the stacked plan, approved, whose leaf 4 needs no other leaf: it can be
+   *   launched as the leaf 2 can
+   */
+  const planWithSlots = (agentsPerWave) =>
+    buildStackedPlan({
+      leaves: stackedPlan.leaves.map((leaf) =>
+        leaf.id === "4" ? { ...leaf, needs: [] } : leaf,
+      ),
+      settings: { ...stackedPlan.settings, agentsPerWave },
+    })
+  const neverLaunched = {
+    2: FACTS_OF_LEAF_NEVER_LAUNCHED,
+    3: FACTS_OF_LEAF_NEVER_LAUNCHED,
+    4: FACTS_OF_LEAF_NEVER_LAUNCHED,
+  }
+  const pickOf2And4 = buildInboxItem("wave-picked", { leaves: ["2", "4"] })
+  const closePick =
+    "pr-tree inbox done NC-1499 20261127T084500000Z-00-wave-picked-a1b2c3"
+  const launchOf2 =
+    "1. launch: the developer picked the leaf 2 to launch, and a slot is free"
+  assert.deepEqual(
+    [
+      describeQueueOf({ plan: planWithSlots(2), factsOfLeaves: neverLaunched }),
+      describeQueueOf({
+        plan: planWithSlots(1),
+        factsOfLeaves: neverLaunched,
+        inboxItems: [
+          pickOf2And4,
+          // The leaf 3 waits for the leaf 2.
+          buildInboxItem("wave-picked", { leaves: ["3"] }),
+        ],
+      }),
+      describeQueueOf({
+        plan: planWithSlots(2),
+        factsOfLeaves: neverLaunched,
+        inboxItems: [pickOf2And4],
+      }),
+      // An agent holds the only slot: neither a follow-up nor a wave is offered.
+      describeQueueOf({
+        plan: planWithSlots(1),
+        factsOfLeaves: {
+          ...neverLaunched,
+          2: buildFactsOfReportedLeaf("2", null, {
+            report: null,
+            runs: [],
+            git: null,
+          }),
+          4: buildFactsOfReportedLeaf("4"),
+        },
+        inboxItems: [
+          buildInboxItem("changes-requested", { leaf: "4", words: "Faster." }),
+        ],
+        now: "2026-11-27T08:10:00.000Z",
+      }),
+    ],
+    [
+      [
+        "1. offer-wave: free slots: 2 of 2, and nothing is picked; leaves that can be launched: 2, 4",
+        "   Do: ask the developer which to launch, 2 at most, or wait for their pick in the page; for a pick given in the chat: pr-tree inbox add NC-1499 --type wave-picked --leaves <leaf>,<leaf>",
+      ],
+      [
+        launchOf2,
+        "   Do: pr-tree launch 2 --story NC-1499; start the agent on the brief the command prints",
+        "2. launch: no leaf of the developer's pick (3) is left to launch",
+        `   Do: ${closePick}`,
+      ],
+      [
+        launchOf2,
+        "   Do: pr-tree launch 2 --story NC-1499; start the agent on the brief the command prints",
+        "2. launch: the developer picked the leaf 4 to launch, and a slot is free",
+        `   Do: pr-tree launch 4 --story NC-1499; start the agent on the brief the command prints; ${closePick}`,
+      ],
+      [],
+    ],
+  )
+})
+
+test("a feature branch whose leaves are all merged asks for its pull request, until it has one", () => {
+  const allMerged = {
+    plan: buildStackedPlan(),
+    factsOfLeaves: {
+      2: buildFactsOfReportedLeaf("2", MERGED),
+      3: buildFactsOfReportedLeaf("3", { ...MERGED, base: FEATURE_BRANCH }),
+      4: buildFactsOfReportedLeaf("4", MERGED),
+    },
+    leftInCloneOfLeaves: {
+      ...NOTHING_LEFT_IN_CLONE,
+      4: { hasWorktree: false, hasLocalBranch: true },
+    },
+  }
+  assert.deepEqual(
+    [
+      describeQueueOf(allMerged),
+      describeQueueOf({
+        ...allMerged,
+        factsOfFeatureBranches: {
+          [FEATURE_BRANCH]: {
+            isPushed: true,
+            pr: buildPrFacts({ number: 2110, base: "main" }),
+          },
+        },
+      }),
+    ],
+    [
+      [
+        "1. open-integration-pr: every leaf of feature/NC-1499 is merged, and the branch has no pull request into main",
+        "   Do: open the pull request of feature/NC-1499 into main, through the repo's own procedure for pull requests",
+        "2. cleanup: the leaf 4 is merged, and this clone still has its branch",
+        "   Do: pr-tree cleanup 4 --story NC-1499",
+      ],
+      [
+        "1. cleanup: the leaf 4 is merged, and this clone still has its branch",
+        "   Do: pr-tree cleanup 4 --story NC-1499",
+      ],
+    ],
+  )
+})
+
+test("next prints the wave to offer while an agent works, then the report to check, until it is checked", (testContext) => {
   const { repo, openPullRequestAndReport } =
     createRepoWithLeafReadyForItsPullRequest(testContext)
-  const next = () => repo.runPrTree("", "next", "NC-1499").output
-  const NOTHING = "Nothing waits for the orchestrator on NC-1499.\n"
-  assert.equal(next(), NOTHING)
+  const next = () => repo.runPrTree("", "next", "NC-1499").output.split("\n")
+  /** @param {number} freeSlots */
+  const offerWave = (freeSlots) =>
+    `offer-wave: free slots: ${freeSlots} of 2, and nothing is picked; leaves that can be launched: 4.1`
+  assert.equal(next()[1], `1. ${offerWave(1)}`)
 
   openPullRequestAndReport(
     { questions: [ASKED_QUESTION] },
     { isChecked: false },
   )
-  assert.equal(
-    next(),
+  assert.deepEqual(
+    [next()[1], next()[2], next()[3]],
     [
-      "What waits for the orchestrator on NC-1499, in the order to do it:",
       "1. check-report: the agent of the leaf 4.2 reported, and its work is not checked at the last commit of its pull request #2105",
       "   Do: pr-tree check 4.2 --story NC-1499",
-      "",
-    ].join("\n"),
+      `2. ${offerWave(2)}`,
+    ],
   )
 
   openPullRequestAndReport({ questions: [ASKED_QUESTION] })
-  assert.equal(next(), NOTHING)
+  assert.equal(next()[1], `1. ${offerWave(2)}`)
 })

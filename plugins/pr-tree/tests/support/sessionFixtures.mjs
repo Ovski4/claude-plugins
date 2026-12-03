@@ -46,6 +46,7 @@ export const NC_1435_COMMITS = [
 /** @type {import("../../scripts/lib/gitFacts.mjs").LeafGitFacts} */
 export const NC_1435_GIT_FACTS = {
   head: NC_1435_COMMITS[4].sha,
+  headCommittedAt: "2026-11-27T08:20:00.000Z",
   mergeBase: NC_1435_MERGE_BASE,
   commits: NC_1435_COMMITS,
   changedFiles: [

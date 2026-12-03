@@ -295,6 +295,8 @@ export const findLeafState = (state, leafId) =>
  * @param {import("./githubCache.mjs").SourceHealth} facts.githubHealth
  * @param {import("./inbox.mjs").InboxItem[]} facts.inboxItems every item of the plan's
  *   inbox, consumed or not
+ * @param {Record<string, import("./orchestratorQueueOfBranches.mjs").LeftInClone>} facts.leftInCloneOfLeaves
+ *   per leaf id
  * @param {string} facts.now ISO 8601 in UTC
  * @returns {State}
  */
@@ -306,6 +308,7 @@ export function computeState({
   factsOfFeatureBranches,
   githubHealth,
   inboxItems,
+  leftInCloneOfLeaves,
   now,
 }) {
   const approvalState = findApprovalState(plan)
@@ -400,6 +403,10 @@ export function computeState({
     }
   })
   const leaves = groups.flatMap((group) => group.leaves)
+  const slots = {
+    taken: leaves.filter((leaf) => leaf.launch.live).length,
+    total: plan.settings.agentsPerWave,
+  }
   /** @param {import("./leafStatus.mjs").LeafStatus[]} statuses */
   const countLeavesWithStatus = (...statuses) =>
     leaves.filter((leaf) => statuses.includes(leaf.status)).length
@@ -419,6 +426,11 @@ export function computeState({
       story: plan.story.key,
       groups,
       inboxItems,
+      factsOfLeaves,
+      leftInCloneOfLeaves,
+      slots,
+      mainBranch: settings.mainBranch,
+      now,
     }),
     drift: leaves.flatMap((leafState) =>
       findDriftOfLeaf({
@@ -444,9 +456,6 @@ export function computeState({
             leaf.status === "question" && leaf.questionsWaitFor === "developer",
         ).length,
     },
-    slots: {
-      taken: leaves.filter((leaf) => leaf.launch.live).length,
-      total: plan.settings.agentsPerWave,
-    },
+    slots,
   }
 }
