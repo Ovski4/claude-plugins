@@ -177,7 +177,7 @@ const buildRerunAction = (branch) =>
  */
 export const describeOrchestratorQueue = (story, queue) =>
   queue.length === 0
-    ? `Nothing waits for the orchestrator on ${story}.`
+    ? `Nothing waits for the orchestrator on ${story}. Run pr-tree wait ${story} to be told when something does.`
     : [
         `What waits for the orchestrator on ${story}, in the order to do it:`,
         ...queue.flatMap(({ type, reason, action }, position) => [
@@ -185,3 +185,17 @@ export const describeOrchestratorQueue = (story, queue) =>
           `   Do: ${action}`,
         ]),
       ].join("\n")
+
+/**
+ * @param {OrchestratorItem[]} queueBefore
+ * @param {OrchestratorItem[]} queueNow
+ * @returns {OrchestratorItem[]} the items of the queue as it is now that the earlier
+ *   one did not have. An item is told by its type, its leaf and what to run: its reason
+ *   may hold a count that changes while nothing new waits.
+ */
+export function findNewItems(queueBefore, queueNow) {
+  /** @param {OrchestratorItem} item */
+  const nameItem = ({ type, leaf, action }) => [type, leaf, action].join("\n")
+  const namesBefore = queueBefore.map(nameItem)
+  return queueNow.filter((item) => !namesBefore.includes(nameItem(item)))
+}

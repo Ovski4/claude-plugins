@@ -2,7 +2,7 @@
 // A Git repository built in a temporary folder, for the tests that run pr-tree as a real
 // process. Git ignores the developer's own configuration there, so that a signing key or
 // a commit template of the machine changes nothing.
-import { execFileSync, spawnSync } from "node:child_process"
+import { execFileSync, spawn, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -35,6 +35,9 @@ export const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
  *   of a checkout and returns the commit's hash
  * @property {(folder: string, ...words: string[]) => { exitCode: number | null, output: string, errorOutput: string }} runPrTree
  *   runs the pr-tree command from a folder
+ * @property {(folder: string, ...words: string[]) => Promise<{ exitCode: number | null, output: string, errorOutput: string }>} startPrTree
+ *   starts the pr-tree command from a folder and gives its outcome once it ended: for a
+ *   command that waits while the test changes the repo
  */
 
 /**
@@ -105,6 +108,21 @@ export function createTemporaryRepo(testContext) {
         { cwd: path.resolve(root, folder), env: environment, encoding: "utf8" },
       )
       return { exitCode: status, output: stdout, errorOutput: stderr }
+    },
+    startPrTree(folder, ...words) {
+      const command = spawn(process.execPath, [PR_TREE_COMMAND, ...words], {
+        cwd: path.resolve(root, folder),
+        env: environment,
+      })
+      let output = ""
+      let errorOutput = ""
+      command.stdout.on("data", (text) => (output += text))
+      command.stderr.on("data", (text) => (errorOutput += text))
+      return new Promise((resolve) =>
+        command.on("close", (exitCode) =>
+          resolve({ exitCode, output, errorOutput }),
+        ),
+      )
     },
   }
 }

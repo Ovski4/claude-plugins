@@ -4,7 +4,11 @@
 // branches', and the plan as it was approved.
 import { computeState } from "./computeState.mjs"
 import fs from "node:fs"
-import { hasLocalBranch, hasRemoteBranch } from "./gitFacts.mjs"
+import {
+  fetchRemoteIfReachable,
+  hasLocalBranch,
+  hasRemoteBranch,
+} from "./gitFacts.mjs"
 import { readGithubFacts } from "./githubCache.mjs"
 import { readInboxItems } from "./inbox.mjs"
 import { readQuestions } from "./questions.mjs"
@@ -67,6 +71,8 @@ export function readFactsOfPlan({
     pollSeconds: settings.github.pollSeconds,
     now,
   })
+  // The remote's branches are read again with each poll of GitHub, before Git is read.
+  if (health.readAt === now) fetchRemoteIfReachable(mainCheckout)
   return {
     approvedPlan: readApprovedPlan(planFolder),
     factsOfLeaves: Object.fromEntries(

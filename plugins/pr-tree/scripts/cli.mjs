@@ -33,6 +33,7 @@ import { settingsCheckCommand } from "./commands/settingsCheck.mjs"
 import { snapshotCommand } from "./commands/snapshot.mjs"
 import { statusCommand } from "./commands/status.mjs"
 import { stepCommand } from "./commands/step.mjs"
+import { waitCommand } from "./commands/wait.mjs"
 
 const EXIT_CODE_DONE = 0
 const EXIT_CODE_UNEXPECTED_ERROR = 1
@@ -81,6 +82,7 @@ const COMMANDS = {
   "question apply": questionApplyCommand,
   check: checkCommand,
   next: nextCommand,
+  wait: waitCommand,
   cleanup: cleanupCommand,
   run: runCommand,
   "capture before": captureBeforeCommand,

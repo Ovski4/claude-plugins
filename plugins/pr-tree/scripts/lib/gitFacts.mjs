@@ -359,3 +359,12 @@ export function deleteLocalBranch(repoFolder, branch) {
   runGit(repoFolder, "worktree", "prune")
   runGit(repoFolder, "branch", "--quiet", "-D", branch)
 }
+
+/**
+ * Reads again what the remote has, so that a branch pushed from another clone or
+ * merged on GitHub shows in this one. A remote that does not answer, or a clone without
+ * one, changes nothing: what was last fetched stays.
+ * @param {string} repoFolder
+ */
+export const fetchRemoteIfReachable = (repoFolder) =>
+  void tryGit(repoFolder, "fetch", "--quiet", "origin")

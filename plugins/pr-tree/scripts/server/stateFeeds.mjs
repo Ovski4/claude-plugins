@@ -4,8 +4,7 @@
 // server keeps nothing else: a state is always computed from the plan folder, Git and
 // GitHub, so that killing the server loses nothing.
 // TODO: the plan folder is read again at each tick and is not watched, so a change
-// shows after one tick at most; and `git fetch` is not run with the GitHub polls, so
-// what the remote has of a feature branch is what the clone last fetched or pushed.
+// shows after one tick at most.
 import { hashJsonValue } from "../lib/approval.mjs"
 import { computeStateOfStory } from "./stateOfStory.mjs"
 
