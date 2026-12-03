@@ -122,21 +122,22 @@ function readChangedFiles(repoFolder, range) {
  * @returns {LeafGitFacts | null} null when the branch or its base is gone
  */
 export function readLeafGitFacts(repoFolder, branch, base) {
-  const head = tryGit(
+  // The last commit and its date, in one call.
+  const headAndDate = tryGit(
     repoFolder,
-    "rev-parse",
-    "--verify",
-    "--quiet",
+    "log",
+    "-1",
+    "--format=%H%x1e%cI",
     `${branch}^{commit}`,
+    "--",
   )
   const mergeBase = tryGit(repoFolder, "merge-base", base, branch)
-  if (head === null || mergeBase === null) return null
+  if (headAndDate === null || mergeBase === null) return null
+  const [head, committedAt] = headAndDate.split(FIELD_SEPARATOR)
   const range = `${mergeBase}..${branch}`
   return {
     head,
-    headCommittedAt: new Date(
-      runGit(repoFolder, "log", "-1", "--format=%cI", head),
-    ).toISOString(),
+    headCommittedAt: new Date(committedAt).toISOString(),
     mergeBase,
     commits: runGit(
       repoFolder,
@@ -360,11 +361,59 @@ export function deleteLocalBranch(repoFolder, branch) {
   runGit(repoFolder, "branch", "--quiet", "-D", branch)
 }
 
+// How long the remote is given to answer: a remote that hangs, or asks for a password,
+// must not hold back what reads the state.
+const LONGEST_FETCH_MS = 20_000
+
 /**
  * Reads again what the remote has, so that a branch pushed from another clone or
- * merged on GitHub shows in this one. A remote that does not answer, or a clone without
- * one, changes nothing: what was last fetched stays.
+ * merged on GitHub shows in this one. A remote that does not answer in time, that asks
+ * for a password, or a clone without one, changes nothing: what was last fetched stays.
  * @param {string} repoFolder
  */
-export const fetchRemoteIfReachable = (repoFolder) =>
-  void tryGit(repoFolder, "fetch", "--quiet", "origin")
+export function fetchRemoteIfReachable(repoFolder) {
+  try {
+    execFileSync("git", ["fetch", "--quiet", "origin"], {
+      cwd: repoFolder,
+      stdio: "ignore",
+      timeout: LONGEST_FETCH_MS,
+      env: {
+        ...process.env,
+        GIT_TERMINAL_PROMPT: "0",
+        GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND ?? "ssh -o BatchMode=yes",
+      },
+    })
+  } catch {
+    // Nothing was fetched.
+  }
+}
+
+/**
+ * @param {string} repoFolder
+ * @param {string} commit
+ * @param {string} laterCommit
+ * @returns {boolean} whether the later commit holds everything the first one does: it
+ *   is the same commit, or one made on top of it. False when either is unknown here.
+ */
+export const isCommitHeldBy = (repoFolder, commit, laterCommit) =>
+  tryGit(repoFolder, "merge-base", "--is-ancestor", commit, laterCommit) !==
+  null
+
+/**
+ * @param {string} worktree
+ * @returns {string[]} the files and folders of the worktree that Git ignores, from its
+ *   root, a folder wholly ignored given once: what removing the worktree deletes
+ *   without a word
+ */
+export const listIgnoredPaths = (worktree) =>
+  runGit(
+    worktree,
+    "ls-files",
+    "--others",
+    "--ignored",
+    "--exclude-standard",
+    "--directory",
+    "-z",
+  )
+    .split("\0")
+    .filter(Boolean)

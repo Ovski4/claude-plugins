@@ -6,6 +6,7 @@
 // `unlinked-thread` (the steps `ci` and `pr` do not tell them yet); `update-stacked`;
 // `sync-jira` (the reading of Jira); `retrospective`.
 import { listItemsOfBranches } from "./orchestratorQueueOfBranches.mjs"
+import { describeAnswer } from "./questions.mjs"
 import { findStepOfChecklist } from "./stepCatalog.mjs"
 
 /**
@@ -55,22 +56,6 @@ const TYPES_THAT_CHANGE_THE_PLAN = [
 ]
 
 /**
- * @param {{ option?: number, words?: string }} answer
- * @param {string[]} [options] those the answer picks from, when they are known
- * @returns {string} the answer as the developer gave it: `option 1 « No, 12 »`
- */
-function describeAnswer({ option, words }, options) {
-  const optionText = options?.[/** @type {number} */ (option)]
-  return [
-    option !== undefined &&
-      `option ${option}${optionText === undefined ? "" : ` « ${optionText} »`}`,
-    words !== undefined && `« ${words} »`,
-  ]
-    .filter(Boolean)
-    .join(", ")
-}
-
-/**
  * @param {import("./inbox.mjs").InboxItem} item one that changes the plan
  * @returns {string} what the developer asked, in one line
  */
@@ -78,20 +63,41 @@ function describeChangeOfPlan(item) {
   if (item.type === "plan-setting")
     return `the developer set ${item.setting} to ${JSON.stringify(item.value)}`
   if (item.type === "plan-answer")
-    return `the developer answered the plan's question ${item.question}: ${describeAnswer(item)}`
+    return `the developer answered the plan's question ${item.question}: ${[
+      item.option !== undefined && `option ${item.option}, from 0`,
+      item.words !== undefined && `« ${item.words} »`,
+    ]
+      .filter(Boolean)
+      .join(", ")}`
   return `the developer corrects ${item.leaf === undefined ? "the plan" : `the leaf ${item.leaf}`}: « ${item.words} »`
 }
 
 /**
- * @param {import("./orchestratorQueueOfBranches.mjs").FactsOfBranches} facts
+ * @typedef {object} FactsOfOrchestratorQueue
+ * @property {string} story the story's key, as the commands take it
+ * @property {{ hash: string, isApproved: boolean }} plan the hash of the plan as it is,
+ *   and whether it is the plan the developer approved
+ * @property {import("./computeState.mjs").Group[]} groups
+ * @property {import("./inbox.mjs").InboxItem[]} inboxItems the items of the plan's
+ *   inbox the orchestrator has not acted on yet
+ * @property {Record<string, import("./leafFacts.mjs").LeafFacts>} factsOfLeaves per leaf id
+ * @property {Record<string, import("./orchestratorQueueOfBranches.mjs").LeftInClone>} leftInCloneOfLeaves
+ *   per leaf id
+ * @property {{ taken: number, total: number }} slots the agents at work, and how many
+ *   the plan lets work together
+ * @property {string} mainBranch the branch the feature branches go to
+ * @property {string} now ISO 8601 in UTC
+ */
+
+/**
+ * @param {FactsOfOrchestratorQueue} facts
  * @returns {OrchestratorItem[]} by type, in the order to do them; within a type, the
  *   inbox's order, then the plan's
  */
 export function buildOrchestratorQueue(facts) {
-  const { story, groups, inboxItems } = facts
+  const { story, plan, groups, inboxItems } = facts
   const items = listItemsOfBranches(facts)
   for (const item of inboxItems) {
-    if (item.consumedAt !== undefined) continue
     if (TYPES_THAT_CHANGE_THE_PLAN.includes(item.type))
       items.push({
         type: "apply-correction",
@@ -99,13 +105,23 @@ export function buildOrchestratorQueue(facts) {
         reason: describeChangeOfPlan(item),
         action: `change plan.json, then: pr-tree plan render ${story}${item.leaf === undefined ? "" : ` --corrected ${item.leaf}`}; pr-tree inbox done ${story} ${item.id}`,
       })
-    if (item.type === "plan-approved")
+    if (item.type === "plan-approved") {
+      // An approval stands for the plan the developer read: `plan approve` refuses
+      // another one, and a plan approved already needs none.
+      const isOfPlanAsItIs = item.planHash === plan.hash && !plan.isApproved
       items.push({
         type: "approve-plan",
         leaf: null,
-        reason: "the developer approved the plan",
-        action: `pr-tree plan approve ${story} --inbox ${item.id}`,
+        reason: isOfPlanAsItIs
+          ? "the developer approved the plan"
+          : plan.isApproved
+            ? "the developer's approval in the inbox is of a plan that is approved already"
+            : "the developer approved the plan, which changed since",
+        action: isOfPlanAsItIs
+          ? `pr-tree plan approve ${story} --inbox ${item.id}`
+          : `pr-tree inbox done ${story} ${item.id}${plan.isApproved ? "" : "; then ask the developer to read the plan as it is and approve it again"}`,
       })
+    }
   }
   for (const group of groups) {
     for (const leaf of group.leaves) {
@@ -119,7 +135,7 @@ export function buildOrchestratorQueue(facts) {
             leaf: leaf.id,
             // A questions.json changed by hand may mark a question answered and
             // hold no answer.
-            reason: `the developer answered the question ${question.id} « ${question.text} »${question.answer ? `: ${describeAnswer(question.answer, question.options)}` : ""}`,
+            reason: `the developer answered the question ${question.id} « ${question.text} »${question.answer ? `: « ${describeAnswer(question)} »` : ""}`,
             action: `act on the answer, then: pr-tree question apply ${story} ${question.id} --how <commit|no-change|new-leaf|designer-asked|brief-note>`,
           })
       if (
@@ -134,7 +150,7 @@ export function buildOrchestratorQueue(facts) {
           reason: `the agent of the leaf ${leaf.id} reported, and its work is not checked at the last commit of its pull request #${leaf.pr.number}`,
           action: `pr-tree check ${leaf.id} --story ${story}`,
         })
-      if (leaf.pr && stateOfStep("ci") === "cancelled")
+      if (leaf.pr?.state === "open" && stateOfStep("ci") === "cancelled")
         items.push({
           type: "rerun-ci",
           leaf: leaf.id,
@@ -144,7 +160,7 @@ export function buildOrchestratorQueue(facts) {
     }
     const integration = group.integration
     if (
-      integration?.pr &&
+      integration?.pr?.state === "open" &&
       findStepOfChecklist(integration.steps, "ci").state === "cancelled"
     )
       items.push({
@@ -186,16 +202,27 @@ export const describeOrchestratorQueue = (story, queue) =>
         ]),
       ].join("\n")
 
+// The types the orchestrator cannot end by itself: a wave to offer waits for the
+// developer's pick, an agent that left no trace may only be slow.
+const TYPES_LEFT_WAITING = ["offer-wave", "stalled"]
+
 /**
- * @param {OrchestratorItem[]} queueBefore
- * @param {OrchestratorItem[]} queueNow
- * @returns {OrchestratorItem[]} the items of the queue as it is now that the earlier
- *   one did not have. An item is told by its type, its leaf and what to run: its reason
- *   may hold a count that changes while nothing new waits.
+ * What ends a `pr-tree wait`: every item the orchestrator can act on, and, of the types
+ * it cannot end by itself, those the queue did not hold when the wait started. An item
+ * that reached the queue just before the wait started is so never missed.
+ * @param {OrchestratorItem[]} queueAtStart the queue when the wait started
+ * @param {OrchestratorItem[]} queue the queue as it is
+ * @returns {OrchestratorItem[]}
  */
-export function findNewItems(queueBefore, queueNow) {
+export function listItemsThatEndWait(queueAtStart, queue) {
+  // Told by its type, its leaf and what to run: a reason may hold a count that changes
+  // while nothing new waits, such as the minutes without a trace.
   /** @param {OrchestratorItem} item */
   const nameItem = ({ type, leaf, action }) => [type, leaf, action].join("\n")
-  const namesBefore = queueBefore.map(nameItem)
-  return queueNow.filter((item) => !namesBefore.includes(nameItem(item)))
+  const namesAtStart = queueAtStart.map(nameItem)
+  return queue.filter(
+    (item) =>
+      !TYPES_LEFT_WAITING.includes(item.type) ||
+      !namesAtStart.includes(nameItem(item)),
+  )
 }

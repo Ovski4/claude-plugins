@@ -9,16 +9,38 @@ import {
   failOnProblems,
   keepProblems,
 } from "../lib/commandFailure.mjs"
+import { readLeftInClone } from "../lib/factsOfPlan.mjs"
 import {
   deleteLocalBranch,
-  hasLocalBranch,
   hasModifiedTrackedFiles,
+  isCommitHeldBy,
+  listIgnoredPaths,
   listUntrackedFiles,
+  readWorktreeState,
   removeWorktree,
+  runGit,
 } from "../lib/gitFacts.mjs"
 import { refreshPullRequestOrFail } from "../lib/githubCache.mjs"
-import { readLaunches } from "../lib/launches.mjs"
+import { findLastLaunchOfLeaf, readLaunches } from "../lib/launches.mjs"
 import { openLeafOfPlan } from "../lib/mainCheckout.mjs"
+
+/**
+ * @param {string} folder
+ * @param {string} folderAround
+ * @returns {boolean} whether the first folder is the second one or inside it, links
+ *   followed
+ */
+function isFolderInside(folder, folderAround) {
+  const fromAround = path.relative(
+    fs.realpathSync(folderAround),
+    fs.realpathSync(folder),
+  )
+  return (
+    fromAround !== ".." &&
+    !fromAround.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(fromAround)
+  )
+}
 
 /** @type {import("../cli.mjs").Command} */
 export const cleanupCommand = {
@@ -31,20 +53,22 @@ export const cleanupCommand = {
       leafId,
       options.story,
     )
-    const lastLaunch = readLaunches(planFolder).findLast(
-      (launch) => launch.leaf === leafId,
-    )
-    const heading = `The leaf ${leafId} of ${story} cannot be cleaned up now`
-    failOnProblems(
-      heading,
-      keepProblems([!lastLaunch && "it was never launched"]),
-      EXIT_CODE_NOT_USABLE,
-    )
+    const lastLaunch = findLastLaunchOfLeaf(readLaunches(planFolder), leafId)
+    /** @param {(string | false | null | undefined)[]} problems */
+    const failOn = (problems) =>
+      failOnProblems(
+        `The leaf ${leafId} of ${story} cannot be cleaned up now`,
+        keepProblems(problems),
+        EXIT_CODE_NOT_USABLE,
+      )
+    failOn([!lastLaunch && "it was never launched"])
     const { worktree, branch } =
       /** @type {import("../lib/launches.mjs").Launch} */ (lastLaunch)
-    const hasWorktree = fs.existsSync(worktree)
-    const hasBranch = hasLocalBranch(mainCheckout, branch)
-    if (!hasWorktree && !hasBranch)
+    const { hasWorktree, hasLocalBranch } = readLeftInClone(mainCheckout, {
+      worktree,
+      branch,
+    })
+    if (!hasWorktree && !hasLocalBranch)
       return print(
         `Nothing to clean up: this clone has neither the worktree nor the branch of the leaf ${leafId}.`,
       )
@@ -54,32 +78,49 @@ export const cleanupCommand = {
       (reason) =>
         `GitHub could not be read, so nothing says the leaf's pull request is merged: ${reason}. Run the command again.`,
     )
-    const isRunFromWorktree = !path
-      .relative(worktree, fs.realpathSync(currentFolder))
-      .startsWith("..")
-    failOnProblems(
-      heading,
-      keepProblems([
-        !pr && "its branch has no pull request",
-        pr &&
-          pr.state !== "merged" &&
-          `its pull request #${pr.number} is not merged`,
-        hasWorktree &&
-          hasModifiedTrackedFiles(worktree) &&
-          `its worktree ${worktree} holds changes that are not committed`,
-        hasWorktree &&
-          listUntrackedFiles(worktree).length > 0 &&
-          `its worktree ${worktree} holds files Git does not track: ${listUntrackedFiles(worktree).join(", ")}`,
-        hasWorktree &&
-          isRunFromWorktree &&
-          "the command is run from the worktree to remove: run it from the main checkout",
-      ]),
-      EXIT_CODE_NOT_USABLE,
+    failOn([
+      !pr && "its branch has no pull request",
+      pr &&
+        pr.state !== "merged" &&
+        `its pull request #${pr.number} is not merged`,
+    ])
+    const mergedPr = /** @type {import("../lib/githubFacts.mjs").PrFacts} */ (
+      pr
     )
+    // The worktree is read only once the merge is known: Git compares every file.
+    const untrackedFiles = hasWorktree ? listUntrackedFiles(worktree) : []
+    const branchHead = hasLocalBranch
+      ? runGit(mainCheckout, "rev-parse", `refs/heads/${branch}`)
+      : null
+    failOn([
+      hasWorktree &&
+        hasModifiedTrackedFiles(worktree) &&
+        `its worktree ${worktree} holds changes that are not committed`,
+      untrackedFiles.length > 0 &&
+        `its worktree ${worktree} holds files Git does not track: ${untrackedFiles.join(", ")}`,
+      hasWorktree &&
+        isFolderInside(currentFolder, worktree) &&
+        "the command is run from the worktree to remove: run it from the main checkout",
+      // Deleting the branch would lose them: the merge did not take them.
+      branchHead !== null &&
+        !isCommitHeldBy(mainCheckout, branchHead, mergedPr.headCommit) &&
+        `its branch ${branch} is at ${branchHead}, which the merged pull request #${mergedPr.number} (at ${mergedPr.headCommit}) does not hold: push or drop these commits first`,
+      hasLocalBranch &&
+        readWorktreeState(mainCheckout).branch === branch &&
+        `its branch ${branch} is checked out in the main checkout: check out another branch there`,
+    ])
+    const ignoredPaths = hasWorktree ? listIgnoredPaths(worktree) : []
     if (hasWorktree) removeWorktree(mainCheckout, worktree)
-    if (hasBranch) deleteLocalBranch(mainCheckout, branch)
+    if (hasLocalBranch) deleteLocalBranch(mainCheckout, branch)
     print(
-      `Removed from this clone, for the leaf ${leafId}: ${[hasWorktree && `the worktree ${worktree}`, hasBranch && `the branch ${branch}`].filter(Boolean).join(" and ")}. Its folder in the plan is kept.`,
+      [
+        `Removed from this clone, for the leaf ${leafId}: ${[hasWorktree && `the worktree ${worktree}`, hasLocalBranch && `the branch ${branch}`].filter(Boolean).join(" and ")}. Its folder in the plan is kept.`,
+        ...(ignoredPaths.length
+          ? [
+              `Removed with the worktree, ignored by Git: ${ignoredPaths.join(", ")}.`,
+            ]
+          : []),
+      ].join("\n"),
     )
   },
 }

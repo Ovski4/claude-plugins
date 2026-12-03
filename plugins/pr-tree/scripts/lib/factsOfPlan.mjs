@@ -12,7 +12,11 @@ import {
 import { readGithubFacts } from "./githubCache.mjs"
 import { readInboxItems } from "./inbox.mjs"
 import { readQuestions } from "./questions.mjs"
-import { findBranchOfLaunchedLeaf, readLaunches } from "./launches.mjs"
+import {
+  findBranchOfLaunchedLeaf,
+  findLastLaunchOfLeaf,
+  readLaunches,
+} from "./launches.mjs"
 import { readLeafFacts } from "./leafFacts.mjs"
 import { readApprovedPlan } from "./planRender.mjs"
 import { findTargetBranches } from "./targetBranches.mjs"
@@ -26,11 +30,21 @@ import { findTargetBranches } from "./targetBranches.mjs"
  *   per feature branch of the plan
  * @property {import("./githubCache.mjs").SourceHealth} githubHealth how far what the
  *   facts say of GitHub can be trusted
- * @property {import("./inbox.mjs").InboxItem[]} inboxItems every item of the plan's
- *   inbox, consumed or not
+ * @property {import("./inbox.mjs").InboxItem[]} inboxItems the items of the plan's
+ *   inbox the orchestrator has not acted on yet
  * @property {Record<string, import("./orchestratorQueueOfBranches.mjs").LeftInClone>} leftInCloneOfLeaves
  *   per leaf id
  */
+
+/**
+ * @param {string} mainCheckout
+ * @param {{ worktree: string, branch: string }} launch the last launch of a leaf
+ * @returns {import("./orchestratorQueueOfBranches.mjs").LeftInClone}
+ */
+export const readLeftInClone = (mainCheckout, { worktree, branch }) => ({
+  hasWorktree: fs.existsSync(worktree),
+  hasLocalBranch: hasLocalBranch(mainCheckout, branch),
+})
 
 /**
  * @param {object} input
@@ -98,21 +112,18 @@ export function readFactsOfPlan({
       ]),
     ),
     githubHealth: health,
-    inboxItems: readInboxItems(planFolder),
+    inboxItems: readInboxItems(planFolder).filter(
+      (item) => item.consumedAt === undefined,
+    ),
     leftInCloneOfLeaves: Object.fromEntries(
       plan.leaves.map((leaf) => {
-        const lastLaunch = launches.findLast(
-          (launch) => launch.leaf === leaf.id,
-        )
+        const lastLaunch = findLastLaunchOfLeaf(launches, leaf.id)
+        // Only a merged leaf is to clean up: the others are not looked at.
         return [
           leaf.id,
-          {
-            hasWorktree:
-              lastLaunch !== undefined && fs.existsSync(lastLaunch.worktree),
-            hasLocalBranch:
-              lastLaunch !== undefined &&
-              hasLocalBranch(mainCheckout, lastLaunch.branch),
-          },
+          lastLaunch && prOfBranch[lastLaunch.branch]?.state === "merged"
+            ? readLeftInClone(mainCheckout, lastLaunch)
+            : { hasWorktree: false, hasLocalBranch: false },
         ]
       }),
     ),

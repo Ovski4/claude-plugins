@@ -147,7 +147,15 @@ export function readLaunches(planFolder) {
  *   for a leaf no agent was started on
  */
 export const findBranchOfLaunchedLeaf = (launches, leafId) =>
-  launches.findLast((launch) => launch.leaf === leafId)?.branch
+  findLastLaunchOfLeaf(launches, leafId)?.branch
+
+/**
+ * @param {Launch[]} launches of a plan, oldest first
+ * @param {string} leafId
+ * @returns {Launch | undefined} undefined for a leaf no agent was started on
+ */
+export const findLastLaunchOfLeaf = (launches, leafId) =>
+  launches.findLast((launch) => launch.leaf === leafId)
 
 /**
  * Whether an agent is at work for a launch. A launch holds its slot while it is live.

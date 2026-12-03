@@ -3,6 +3,7 @@
 // computed from facts built by hand, then pr-tree next run as a process.
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { hashPlan } from "../scripts/lib/approval.mjs"
 import { describeOrchestratorQueue } from "../scripts/lib/orchestratorQueue.mjs"
 import { buildCheckRun, buildPrFacts } from "./support/githubFixtures.mjs"
 import {
@@ -90,12 +91,6 @@ test("the plan's changes come first, then its approval, the answers to apply, th
       buildInboxItem("plan-setting", { setting: "agentsPerWave", value: 3 }),
       buildInboxItem("plan-answer", { question: "q2", words: "Keep both." }),
       buildInboxItem("plan-answer", { question: "q3", option: 0 }),
-      // Acted on already.
-      buildInboxItem(
-        "plan-correction",
-        { words: "Rename the lane." },
-        "2026-11-27T08:55:00.000Z",
-      ),
       // Not the orchestrator's to apply from the inbox: the question carries it.
       buildInboxItem("answer", { question: "3/1", option: 1 }),
     ],
@@ -127,11 +122,11 @@ test("the plan's changes come first, then its approval, the answers to apply, th
       "   Do: change plan.json, then: pr-tree plan render NC-1499; pr-tree inbox done NC-1499 20261127T084500000Z-00-plan-setting-a1b2c3",
       "4. apply-correction: the developer answered the plan's question q2: « Keep both. »",
       "   Do: change plan.json, then: pr-tree plan render NC-1499; pr-tree inbox done NC-1499 20261127T084500000Z-00-plan-answer-a1b2c3",
-      "5. apply-correction: the developer answered the plan's question q3: option 0",
+      "5. apply-correction: the developer answered the plan's question q3: option 0, from 0",
       "   Do: change plan.json, then: pr-tree plan render NC-1499; pr-tree inbox done NC-1499 20261127T084500000Z-00-plan-answer-a1b2c3",
-      "6. approve-plan: the developer approved the plan",
-      "   Do: pr-tree plan approve NC-1499 --inbox 20261127T084500000Z-00-plan-approved-a1b2c3",
-      "7. apply-answer: the developer answered the question 3/1 « Keep the 24 columns on a phone? »: option 1 « No, 12 », « Twelve is enough. »",
+      "6. approve-plan: the developer's approval in the inbox is of a plan that is approved already",
+      "   Do: pr-tree inbox done NC-1499 20261127T084500000Z-00-plan-approved-a1b2c3",
+      "7. apply-answer: the developer answered the question 3/1 « Keep the 24 columns on a phone? »: « No, 12 — Twelve is enough. »",
       "   Do: act on the answer, then: pr-tree question apply NC-1499 3/1 --how <commit|no-change|new-leaf|designer-asked|brief-note>",
       "8. check-report: the agent of the leaf 2 reported, and its work is not checked at the last commit of its pull request #2102",
       "   Do: pr-tree check 2 --story NC-1499",
@@ -176,18 +171,22 @@ test("a follow-up to launch, a merged leaf to clean up, an agent that left no tr
         // Stacked on the leaf 2, which is merged, and still targeting its branch.
         3: buildFactsOfReportedLeaf("3"),
         // At work since 8:02, its last commit made at 8:20; it is 9:00.
-        4: buildFactsOfReportedLeaf("4", null, {
-          report: null,
-          runs: [
-            {
-              kind: "marker",
-              step: "code",
-              mark: "start",
-              at: "2026-11-27T08:05:00.000Z",
-              head: "c7cffd9c4e650a08be8a6f68a339b70bcf0e2ed4",
-            },
-          ],
-        }),
+        4: buildFactsOfReportedLeaf(
+          "4",
+          {},
+          {
+            report: null,
+            runs: [
+              {
+                kind: "marker",
+                step: "code",
+                mark: "start",
+                at: "2026-11-27T08:05:00.000Z",
+                head: "c7cffd9c4e650a08be8a6f68a339b70bcf0e2ed4",
+              },
+            ],
+          },
+        ),
       },
       leftInCloneOfLeaves: {
         ...NOTHING_LEFT_IN_CLONE,
@@ -198,16 +197,23 @@ test("a follow-up to launch, a merged leaf to clean up, an agent that left no tr
         buildInboxItem("changes-requested", { leaf: "3", words: "Rename it." }),
         // Its agent is at work: the changes wait for its report.
         buildInboxItem("changes-requested", { leaf: "4", words: "Faster." }),
+        // No follow-up can be launched on these two any more.
+        buildInboxItem("changes-requested", { leaf: "2", words: "Too late." }),
+        buildInboxItem("changes-requested", { leaf: "9", words: "Gone." }),
       ],
     }),
     [
       "1. launch-follow-up: the developer asks for changes on the leaf 3: « Rename it. »",
       '   Do: pr-tree launch 3 --story NC-1499 --follow-up "<what to do, from the developer\'s words>"; start the agent on the brief the command prints; pr-tree inbox done NC-1499 20261127T084500000Z-00-changes-requested-a1b2c3',
-      "2. cleanup: the leaf 2 is merged, and this clone still has its worktree and its branch",
+      "2. launch-follow-up: the developer asked for changes on the leaf 2, « Too late. », and its pull request is no longer open",
+      "   Do: tell the developer, then: pr-tree inbox done NC-1499 20261127T084500000Z-00-changes-requested-a1b2c3",
+      "3. launch-follow-up: the developer asked for changes on the leaf 9, « Gone. », and the plan no longer has it",
+      "   Do: tell the developer, then: pr-tree inbox done NC-1499 20261127T084500000Z-00-changes-requested-a1b2c3",
+      "4. cleanup: the leaf 2 is merged, and this clone still has its worktree and its branch",
       "   Do: pr-tree cleanup 2 --story NC-1499",
-      "3. stalled: the agent of the leaf 4 left no commit and no recorded run for 40 minutes",
+      "5. stalled: the agent of the leaf 4 left no commit and no recorded run for 40 minutes",
       '   Do: look at the agent; if it died: pr-tree launch 4 --story NC-1499 --end "<why>"',
-      "4. retarget: the leaf 2, which the leaf 3 is stacked on, is merged, and the pull request #2103 still targets NC-1434-seed-serial-selection",
+      "6. retarget: the leaf 2, which the leaf 3 is stacked on, is merged, and the pull request #2103 still targets NC-1434-seed-serial-selection",
       "   Do: gh pr edit 2103 --base feature/NC-1499",
     ],
   )
@@ -331,6 +337,126 @@ test("a feature branch whose leaves are all merged asks for its pull request, un
         "1. cleanup: the leaf 4 is merged, and this clone still has its branch",
         "   Do: pr-tree cleanup 4 --story NC-1499",
       ],
+    ],
+  )
+})
+
+test("an approval is acted on only when it is of the plan as it is; a merged pull request asks for no check to run again; no slot is given when more agents work than the plan lets", () => {
+  const draft = buildStackedPlan({ approval: undefined })
+  const neverLaunched = {
+    2: FACTS_OF_LEAF_NEVER_LAUNCHED,
+    3: FACTS_OF_LEAF_NEVER_LAUNCHED,
+    4: FACTS_OF_LEAF_NEVER_LAUNCHED,
+  }
+  /** @param {string} planHash the hash of the plan the developer approved */
+  const describeApprovalOf = (planHash) =>
+    describeQueueOf({
+      plan: draft,
+      factsOfLeaves: neverLaunched,
+      inboxItems: [
+        buildInboxItem("plan-approved", {
+          authorization: "Go ahead.",
+          planHash,
+        }),
+      ],
+    })
+  const stackedPlan = buildStackedPlan()
+  assert.deepEqual(
+    [
+      describeApprovalOf(hashPlan(draft)),
+      describeApprovalOf("0f0f"),
+      describeQueueOf({
+        plan: stackedPlan,
+        factsOfLeaves: {
+          ...neverLaunched,
+          2: buildFactsOfReportedLeaf("2", {
+            ...MERGED,
+            checks: CANCELLED_CHECKS,
+          }),
+        },
+        factsOfFeatureBranches: {
+          [FEATURE_BRANCH]: {
+            isPushed: true,
+            pr: buildPrFacts({
+              ...MERGED,
+              number: 2110,
+              base: "main",
+              checks: CANCELLED_CHECKS,
+            }),
+          },
+        },
+      }).filter((line) => line.includes("rerun-ci")),
+      // Two agents at work, in a plan that lets one work since its setting was lowered.
+      describeQueueOf({
+        plan: buildStackedPlan({
+          leaves: stackedPlan.leaves.map((leaf) => ({ ...leaf, needs: [] })),
+          settings: { ...stackedPlan.settings, agentsPerWave: 1 },
+        }),
+        factsOfLeaves: {
+          2: buildFactsOfReportedLeaf("2", {}, { report: null, runs: [] }),
+          3: buildFactsOfReportedLeaf("3", {}, { report: null, runs: [] }),
+          4: FACTS_OF_LEAF_NEVER_LAUNCHED,
+        },
+        inboxItems: [buildInboxItem("wave-picked", { leaves: ["4"] })],
+        now: "2026-11-27T08:10:00.000Z",
+      }),
+    ],
+    [
+      [
+        "1. approve-plan: the developer approved the plan",
+        "   Do: pr-tree plan approve NC-1499 --inbox 20261127T084500000Z-00-plan-approved-a1b2c3",
+      ],
+      [
+        "1. approve-plan: the developer approved the plan, which changed since",
+        "   Do: pr-tree inbox done NC-1499 20261127T084500000Z-00-plan-approved-a1b2c3; then ask the developer to read the plan as it is and approve it again",
+      ],
+      [],
+      [],
+    ],
+  )
+})
+
+test("an agent whose dates cannot be read, or lie in the future, is not said to have left no trace; a closed integration pull request is to open again", () => {
+  const plan = buildStackedPlan()
+  const leaf2AtWork = buildFactsOfReportedLeaf("2", {}, { report: null })
+  const atWorkWith = (/** @type {string} */ headCommittedAt) =>
+    describeQueueOf({
+      plan,
+      factsOfLeaves: {
+        2: {
+          ...leaf2AtWork,
+          git: leaf2AtWork.git && { ...leaf2AtWork.git, headCommittedAt },
+        },
+        3: FACTS_OF_LEAF_NEVER_LAUNCHED,
+        4: FACTS_OF_LEAF_NEVER_LAUNCHED,
+      },
+      inboxItems: [buildInboxItem("wave-picked", { leaves: ["2"] })],
+    }).filter((line) => line.includes("stalled"))
+  assert.deepEqual(
+    [
+      atWorkWith("not a date"),
+      atWorkWith("2026-11-28T00:00:00.000Z"),
+      describeQueueOf({
+        plan,
+        factsOfLeaves: {
+          2: buildFactsOfReportedLeaf("2", MERGED),
+          3: buildFactsOfReportedLeaf("3", { ...MERGED, base: FEATURE_BRANCH }),
+          4: buildFactsOfReportedLeaf("4", MERGED),
+        },
+        factsOfFeatureBranches: {
+          [FEATURE_BRANCH]: {
+            isPushed: true,
+            pr: buildPrFacts({ number: 2110, base: "main", state: "CLOSED" }),
+          },
+        },
+      })[0],
+    ],
+    [
+      [
+        "2. stalled: the agent of the leaf 2 left no commit and no recorded run for 40 minutes",
+      ],
+      [],
+      "1. open-integration-pr: every leaf of feature/NC-1499 is merged, and the branch has no open pull request into main",
     ],
   )
 })

@@ -3,7 +3,6 @@
 import assert from "node:assert/strict"
 import path from "node:path"
 import { test } from "node:test"
-import { setTimeout as sleep } from "node:timers/promises"
 import { createRepoWithLeafReadyForItsPullRequest } from "./support/reportedLeaf.mjs"
 
 test("wait ends on a timeout while nothing new waits, and as soon as the queue gains an item", async (testContext) => {
@@ -19,13 +18,14 @@ test("wait ends on a timeout while nothing new waits, and as soon as the queue g
     return `${exitCode} ${output}${errorOutput}`
   }
   assert.deepEqual(
-    [wait("--timeout", "soon"), wait("--poll", "-1")],
+    [wait("--timeout", "soon"), wait("--poll", "0"), wait("--poll", " ")],
     [
-      '2 --timeout takes a number of seconds: "soon" is none.\n',
-      '2 --poll takes a number of seconds: "-1" is none.\n',
+      '2 --timeout takes a number of seconds from 0 to 86400: "soon" is none.\n',
+      '2 --poll takes a number of seconds from 0.1 to 86400: "0" is none.\n',
+      '2 --poll takes a number of seconds from 0.1 to 86400: " " is none.\n',
     ],
   )
-  // A wave to offer waits already: it is not new.
+  // A wave to offer waits for the developer: it does not end the wait.
   assert.match(
     repo.runPrTree("", "next", "NC-1499").output,
     /\n1\. offer-wave: /,
@@ -44,8 +44,6 @@ test("wait ends on a timeout while nothing new waits, and as soon as the queue g
     "--poll",
     "0.1",
   )
-  // The command reads the queue it starts from before the item is added.
-  await sleep(3000)
   const added = repo.runPrTree(
     "",
     "inbox",

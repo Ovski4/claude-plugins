@@ -5,7 +5,7 @@
 // it reads this state: `status` for a person or an orchestrator, `gate` for the agent.
 // TODO: the state stops short of what the spec describes. Missing, with what brings
 // each: what Jira says (the reading of Jira); the review of the plan.
-import { findApprovalState } from "./approval.mjs"
+import { findApprovalState, hashPlan } from "./approval.mjs"
 import { measureLeaf } from "./countLeafLines.mjs"
 import { buildDeveloperQueue } from "./developerQueue.mjs"
 import { findDriftOfLeaf } from "./drift.mjs"
@@ -293,8 +293,8 @@ export const findLeafState = (state, leafId) =>
  * @param {Record<string, import("./integrationSteps.mjs").FeatureBranchFacts>} facts.factsOfFeatureBranches
  *   per feature branch of the plan
  * @param {import("./githubCache.mjs").SourceHealth} facts.githubHealth
- * @param {import("./inbox.mjs").InboxItem[]} facts.inboxItems every item of the plan's
- *   inbox, consumed or not
+ * @param {import("./inbox.mjs").InboxItem[]} facts.inboxItems the items of the plan's
+ *   inbox the orchestrator has not acted on yet
  * @param {Record<string, import("./orchestratorQueueOfBranches.mjs").LeftInClone>} facts.leftInCloneOfLeaves
  *   per leaf id
  * @param {string} facts.now ISO 8601 in UTC
@@ -424,6 +424,7 @@ export function computeState({
     developerQueue: buildDeveloperQueue(groups, plan),
     orchestratorQueue: buildOrchestratorQueue({
       story: plan.story.key,
+      plan: { hash: hashPlan(plan), isApproved: approvalState === "approved" },
       groups,
       inboxItems,
       factsOfLeaves,

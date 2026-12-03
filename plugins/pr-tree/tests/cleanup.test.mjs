@@ -79,10 +79,29 @@ test("cleanup refuses a leaf that is not merged or whose worktree holds work, th
   fs.writeFileSync(trackedFile, committedText)
   fs.rmSync(path.join(worktree, "notes.md"))
 
+  // A commit the merged pull request does not hold, and the branch checked out in the
+  // main checkout.
+  const mergedHead = repo.git("", "rev-parse", LEAF_BRANCH)
+  fs.writeFileSync(trackedFile, "export const hours = 8\n")
+  const laterHead = repo.commitAll(worktree, "fix: after the merge")
+  assert.equal(
+    cleanupFrom("", "4.2"),
+    `${REFUSED}- its branch ${LEAF_BRANCH} is at ${laterHead}, which the merged pull request #2105 (at ${mergedHead}) does not hold: push or drop these commits first\n`,
+  )
+  repo.git(worktree, "reset", "--quiet", "--hard", mergedHead)
+  repo.git(worktree, "checkout", "--quiet", "--detach")
+  repo.git("", "checkout", "--quiet", LEAF_BRANCH)
+  assert.equal(
+    cleanupFrom("", "4.2"),
+    `${REFUSED}- its branch ${LEAF_BRANCH} is checked out in the main checkout: check out another branch there\n`,
+  )
+  repo.git("", "checkout", "--quiet", "main")
+  repo.git(worktree, "checkout", "--quiet", LEAF_BRANCH)
+
   assert.equal(listQueueTypes().includes("cleanup"), true)
   assert.equal(
     cleanupFrom("", "4.2"),
-    `0 Removed from this clone, for the leaf 4.2: the worktree <worktree> and the branch ${LEAF_BRANCH}. Its folder in the plan is kept.\n`,
+    `0 Removed from this clone, for the leaf 4.2: the worktree <worktree> and the branch ${LEAF_BRANCH}. Its folder in the plan is kept.\nRemoved with the worktree, ignored by Git: setup.log.\n`,
   )
   assert.deepEqual(
     [

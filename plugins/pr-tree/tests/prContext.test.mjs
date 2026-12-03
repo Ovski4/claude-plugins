@@ -114,6 +114,38 @@ test("the block names the ticket, the leaf's place, what it builds on with its e
   )
 })
 
+test("a leaf launched from its target branch is not said to be stacked, and a needed leaf the plan lost is named by its id", () => {
+  const plan = buildStackedPlan({}, { needs: ["2", "9"] })
+  const factsOfLeaf3 = buildFactsOfReportedLeaf("3", {
+    base: "feature/NC-1499",
+  })
+  const block = describePrContext({
+    plan,
+    leafId: "3",
+    state: computeStateOfPlan({
+      plan,
+      factsOfLeaves: {
+        2: buildFactsOfReportedLeaf("2"),
+        3: {
+          ...factsOfLeaf3,
+          launches: factsOfLeaf3.launches.map((launch) => ({
+            ...launch,
+            base: "feature/NC-1499",
+          })),
+        },
+        4: FACTS_OF_LEAF_NEVER_LAUNCHED,
+      },
+    }),
+    exportsOfLeaves: {},
+    jiraBaseUrl: null,
+    language: "en",
+  }).split("\n")
+  assert.deepEqual(block.slice(6), [
+    "  - 9 (no pull request yet)",
+    "- Then come, built on this one: 4 « Seed report »",
+  ])
+})
+
 test("pr-context prints the block of the leaf whose worktree it is run from, with what the leaves it needs reported", (testContext) => {
   const { repo, openPullRequestAndReport } =
     createRepoWithLeafReadyForItsPullRequest(testContext)

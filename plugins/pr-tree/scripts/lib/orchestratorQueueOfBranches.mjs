@@ -1,7 +1,7 @@
 // @ts-check
-// The items of the orchestrator's queue about the leaves' branches: the agents to start
-// on them, those that seem dead, and what is left to do once pull requests are merged.
-// Pure.
+// The items of the orchestrator's queue about the agents to start and about the leaves'
+// branches: the follow-ups and the picked leaves to launch, the wave to offer, the
+// agents that seem dead, and what is left to do once pull requests are merged. Pure.
 
 // How long an agent at work may leave no commit and no recorded run before the
 // orchestrator is told to look at it.
@@ -10,38 +10,30 @@ const STALLED_AFTER_MINUTES = 20
 /**
  * @typedef {{ hasWorktree: boolean, hasLocalBranch: boolean }} LeftInClone whether this
  * clone has the worktree and the local branch of a leaf's last launch; both false for a
- * leaf that was never launched
- */
-/**
- * @typedef {object} FactsOfBranches
- * @property {string} story the story's key, as the commands take it
- * @property {import("./computeState.mjs").Group[]} groups
- * @property {import("./inbox.mjs").InboxItem[]} inboxItems every item of the plan's
- *   inbox, consumed or not
- * @property {Record<string, import("./leafFacts.mjs").LeafFacts>} factsOfLeaves per leaf id
- * @property {Record<string, LeftInClone>} leftInCloneOfLeaves per leaf id
- * @property {{ taken: number, total: number }} slots the agents at work, and how many
- *   the plan lets work together
- * @property {string} mainBranch the branch the feature branches go to
- * @property {string} now ISO 8601 in UTC
+ * leaf that was never launched, and for a leaf whose pull request is not merged, which
+ * is not looked at
  */
 
 /**
  * @param {import("./leafFacts.mjs").LeafFacts} leafFacts those of a launched leaf
- * @returns {number} when its agent last left a trace: its start, the last commit of its
- *   branch or its last recorded run, in milliseconds
+ * @param {number} nowMs
+ * @returns {number} how many whole minutes ago its agent last left a trace: its start,
+ *   the last commit of its branch or its last recorded run. A date that cannot be read
+ *   is left out, and one in the future counts as now.
  */
-const findLastTraceOfAgent = ({ launches, git, runs }) =>
-  Math.max(
-    ...[
-      /** @type {import("./launches.mjs").Launch} */ (launches.at(-1)).at,
-      ...(git ? [git.headCommittedAt] : []),
-      ...runs.map((run) => (run.kind === "command" ? run.endedAt : run.at)),
-    ].map((time) => Date.parse(time)),
-  )
+function countMinutesWithoutTrace({ launches, git, runs }, nowMs) {
+  const traceTimes = [
+    /** @type {import("./launches.mjs").Launch} */ (launches.at(-1)).at,
+    ...(git ? [git.headCommittedAt] : []),
+    ...runs.map((run) => (run.kind === "command" ? run.endedAt : run.at)),
+  ]
+    .map((time) => Date.parse(time))
+    .filter(Number.isFinite)
+  return Math.floor((nowMs - Math.min(nowMs, Math.max(...traceTimes))) / 60_000)
+}
 
 /**
- * @param {FactsOfBranches} facts
+ * @param {import("./orchestratorQueue.mjs").FactsOfOrchestratorQueue} facts
  * @returns {import("./orchestratorQueue.mjs").OrchestratorItem[]} in no order of types;
  *   within a type, the inbox's order, then the plan's
  */
@@ -60,45 +52,56 @@ export function listItemsOfBranches({
   const leaves = groups.flatMap((group) => group.leaves)
   /** @param {string} leafId */
   const findLeaf = (leafId) => leaves.find((leaf) => leaf.id === leafId)
-  const itemsToActOn = inboxItems.filter(
-    (item) => item.consumedAt === undefined,
-  )
+  /** @param {import("./inbox.mjs").InboxItem} item */
+  const closeItem = (item) => `pr-tree inbox done ${story} ${item.id}`
   // Each agent to start takes a slot: what does not fit waits for an agent to finish.
-  let freeSlots = slots.total - slots.taken
+  // More agents may be at work than the plan lets: its setting was lowered since.
+  let freeSlots = Math.max(0, slots.total - slots.taken)
 
-  for (const item of itemsToActOn) {
+  for (const item of inboxItems) {
     if (item.type !== "changes-requested") continue
     const leafId = /** @type {string} */ (item.leaf)
-    if (freeSlots === 0 || findLeaf(leafId)?.launch.live !== false) continue
+    const leaf = findLeaf(leafId)
+    // A follow-up cannot be launched on it any more: the request can only be closed.
+    if (!leaf || leaf.pr?.state !== "open") {
+      items.push({
+        type: "launch-follow-up",
+        leaf: leafId,
+        reason: `the developer asked for changes on the leaf ${leafId}, « ${item.words} », and ${leaf ? "its pull request is no longer open" : "the plan no longer has it"}`,
+        action: `tell the developer, then: ${closeItem(item)}`,
+      })
+      continue
+    }
+    if (leaf.launch.live || freeSlots === 0) continue
     freeSlots -= 1
     items.push({
       type: "launch-follow-up",
       leaf: leafId,
       reason: `the developer asks for changes on the leaf ${leafId}: « ${item.words} »`,
-      action: `pr-tree launch ${leafId} --story ${story} --follow-up "<what to do, from the developer's words>"; start the agent on the brief the command prints; pr-tree inbox done ${story} ${item.id}`,
+      action: `pr-tree launch ${leafId} --story ${story} --follow-up "<what to do, from the developer's words>"; start the agent on the brief the command prints; ${closeItem(item)}`,
     })
   }
 
-  const picks = itemsToActOn.filter((item) => item.type === "wave-picked")
+  const picks = inboxItems.filter((item) => item.type === "wave-picked")
   for (const pick of picks) {
     const pickedLeafIds = /** @type {string[]} */ (pick.leaves)
     const leafIdsToLaunch = pickedLeafIds.filter(
       (leafId) => findLeaf(leafId)?.status === "launchable",
     )
-    const closePick = `pr-tree inbox done ${story} ${pick.id}`
     if (leafIdsToLaunch.length === 0)
       items.push({
         type: "launch",
         leaf: null,
         reason: `no leaf of the developer's pick (${pickedLeafIds.join(", ")}) is left to launch`,
-        action: closePick,
+        action: closeItem(pick),
       })
     for (const leafId of leafIdsToLaunch.slice(0, freeSlots))
       items.push({
         type: "launch",
         leaf: leafId,
         reason: `the developer picked the leaf ${leafId} to launch, and a slot is free`,
-        action: `pr-tree launch ${leafId} --story ${story}; start the agent on the brief the command prints${leafId === leafIdsToLaunch.at(-1) ? `; ${closePick}` : ""}`,
+        // The pick is closed with its last leaf, which may wait for a slot.
+        action: `pr-tree launch ${leafId} --story ${story}; start the agent on the brief the command prints${leafId === leafIdsToLaunch.at(-1) ? `; ${closeItem(pick)}` : ""}`,
       })
     freeSlots = Math.max(0, freeSlots - leafIdsToLaunch.length)
   }
@@ -114,16 +117,18 @@ export function listItemsOfBranches({
     })
 
   for (const group of groups) {
+    const integrationPr = group.integration?.pr
     if (
       group.integration &&
-      group.integration.pr === null &&
+      // A pull request closed without a merge took the branch nowhere.
+      (!integrationPr || integrationPr.state === "closed") &&
       group.leaves.length > 0 &&
       group.leaves.every((leaf) => leaf.status === "merged")
     )
       items.push({
         type: "open-integration-pr",
         leaf: null,
-        reason: `every leaf of ${group.branch} is merged, and the branch has no pull request into ${mainBranch}`,
+        reason: `every leaf of ${group.branch} is merged, and the branch has no ${integrationPr ? "open " : ""}pull request into ${mainBranch}`,
         action: `open the pull request of ${group.branch} into ${mainBranch}, through the repo's own procedure for pull requests`,
       })
     for (const leaf of group.leaves) {
@@ -135,19 +140,19 @@ export function listItemsOfBranches({
           reason: `the leaf ${leaf.id} is merged, and this clone still has ${[hasWorktree && "its worktree", hasLocalBranch && "its branch"].filter(Boolean).join(" and ")}`,
           action: `pr-tree cleanup ${leaf.id} --story ${story}`,
         })
-      const minutesWithoutTrace = leaf.launch.live
-        ? Math.floor(
-            (Date.parse(now) - findLastTraceOfAgent(factsOfLeaves[leaf.id])) /
-              60_000,
-          )
-        : 0
-      if (minutesWithoutTrace >= STALLED_AFTER_MINUTES)
-        items.push({
-          type: "stalled",
-          leaf: leaf.id,
-          reason: `the agent of the leaf ${leaf.id} left no commit and no recorded run for ${minutesWithoutTrace} minutes`,
-          action: `look at the agent; if it died: pr-tree launch ${leaf.id} --story ${story} --end "<why>"`,
-        })
+      if (leaf.launch.live) {
+        const minutesWithoutTrace = countMinutesWithoutTrace(
+          factsOfLeaves[leaf.id],
+          Date.parse(now),
+        )
+        if (minutesWithoutTrace >= STALLED_AFTER_MINUTES)
+          items.push({
+            type: "stalled",
+            leaf: leaf.id,
+            reason: `the agent of the leaf ${leaf.id} left no commit and no recorded run for ${minutesWithoutTrace} minutes`,
+            action: `look at the agent; if it died: pr-tree launch ${leaf.id} --story ${story} --end "<why>"`,
+          })
+      }
       if (
         leaf.stackedOn !== null &&
         findLeaf(leaf.stackedOn)?.status === "merged" &&

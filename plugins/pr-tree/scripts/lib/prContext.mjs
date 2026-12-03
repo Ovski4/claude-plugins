@@ -2,6 +2,8 @@
 // The "where we are" block an agent pastes at the top of its pull request's description:
 // what a reviewer needs before reading the diff, taken from the plan and its state. Pure.
 
+import { findLeafState, listLeavesOfState } from "./computeState.mjs"
+
 /**
  * The block's texts, in the two languages of the settings.
  * @type {Record<"en" | "fr", {
@@ -11,7 +13,8 @@
  *   buildsOn: string,
  *   buildsOnNothing: string,
  *   exports: string,
- *   pullRequestOf: Record<"merged" | "open" | "closed" | "none", (number: number | null) => string>,
+ *   prState: Record<"merged" | "open" | "closed", string>,
+ *   noPullRequest: string,
  *   next: string,
  *   nextNothing: string,
  *   stacked: (parent: string, target: string) => string,
@@ -26,12 +29,8 @@ const TEXTS = {
     buildsOn: "Builds on:",
     buildsOnNothing: "Builds on no other leaf.",
     exports: "It exports",
-    pullRequestOf: {
-      merged: (number) => `#${number}, merged`,
-      open: (number) => `#${number}, open`,
-      closed: (number) => `#${number}, closed`,
-      none: () => "no pull request yet",
-    },
+    prState: { merged: "merged", open: "open", closed: "closed" },
+    noPullRequest: "no pull request yet",
     next: "Then come, built on this one:",
     nextNothing: "No leaf of the plan builds on this one.",
     stacked: (parent, target) =>
@@ -45,12 +44,8 @@ const TEXTS = {
     buildsOn: "S'appuie sur :",
     buildsOnNothing: "Ne s'appuie sur aucune autre feuille.",
     exports: "Elle exporte",
-    pullRequestOf: {
-      merged: (number) => `#${number}, fusionnée`,
-      open: (number) => `#${number}, ouverte`,
-      closed: (number) => `#${number}, fermée`,
-      none: () => "pas encore de pull request",
-    },
+    prState: { merged: "fusionnée", open: "ouverte", closed: "fermée" },
+    noPullRequest: "pas encore de pull request",
     next: "Viennent ensuite, appuyées sur celle-ci :",
     nextNothing: "Aucune feuille du plan ne s'appuie sur celle-ci.",
     stacked: (parent, target) =>
@@ -83,54 +78,64 @@ export function describePrContext({
   language,
 }) {
   const texts = TEXTS[language]
-  /** @param {string} id */
-  const findLeaf = (id) =>
-    /** @type {import("./plan.mjs").Leaf} */ (
-      plan.leaves.find((leaf) => leaf.id === id)
-    )
-  const leaf = findLeaf(leafId)
-  const group = /** @type {import("./computeState.mjs").Group} */ (
-    state.groups.find((each) => each.leaves.some(({ id }) => id === leafId))
+  const leaf = /** @type {import("./plan.mjs").Leaf} */ (
+    plan.leaves.find((each) => each.id === leafId)
   )
+  const leafState = findLeafState(state, leafId)
+  const group = /** @type {import("./computeState.mjs").Group} */ (
+    state.groups.find((each) => each.leaves.includes(leafState))
+  )
+  /**
+   * @param {string} id
+   * @returns {string} the leaf by its id and title; its id alone when a correction
+   *   took it out of the plan and left its id in another leaf
+   */
+  const nameLeaf = (id) => {
+    const named = plan.leaves.find((each) => each.id === id)
+    return named ? `${id} « ${named.title} »` : id
+  }
   /** @param {string} id */
   const findPr = (id) =>
-    state.groups.flatMap((each) => each.leaves).find((each) => each.id === id)
-      ?.pr ?? null
-  /** @param {import("./plan.mjs").Leaf} each */
-  const nameLeaf = (each) => `${each.id} « ${each.title} »`
-  /** @param {string} id */
-  const describePrOfLeaf = (id) => {
-    const pr = findPr(id)
-    return texts.pullRequestOf[pr?.state ?? "none"](pr?.number ?? null)
-  }
+    listLeavesOfState(state).find((each) => each.id === id)?.pr ?? null
   const leavesBuiltOnThisOne = plan.leaves.filter((each) =>
     each.needs.includes(leafId),
   )
-  const parentPr = leaf.stackedOn === undefined ? null : findPr(leaf.stackedOn)
+  // A leaf planned as stacked is launched from its target branch when the leaf it was
+  // to be stacked on is merged by then: its pull request is not stacked.
+  const stackedOn =
+    leaf.stackedOn !== undefined && leafState.launch.base !== group.branch
+      ? leaf.stackedOn
+      : null
+  const parentPr = stackedOn === null ? null : findPr(stackedOn)
   return [
     `## ${texts.title}`,
     "",
     `- ${texts.ticket}: ${jiraBaseUrl === null ? leaf.ticket : `[${leaf.ticket}](${jiraBaseUrl.replace(/\/+$/, "")}/browse/${leaf.ticket})`}`,
-    `- ${texts.place(nameLeaf(leaf), plan.leaves.indexOf(leaf) + 1, plan.leaves.length, plan.story.key, leaf.lane)}`,
+    `- ${texts.place(nameLeaf(leafId), plan.leaves.indexOf(leaf) + 1, plan.leaves.length, plan.story.key, leaf.lane)}`,
     ...(leaf.needs.length === 0
       ? [`- ${texts.buildsOnNothing}`]
       : [
           `- ${texts.buildsOn}`,
           ...leaf.needs.map((neededId) => {
-            const needed = findLeaf(neededId)
+            const pr = findPr(neededId)
+            const purpose = plan.leaves.find(
+              (each) => each.id === neededId,
+            )?.purpose
             const exportedNames = (exportsOfLeaves[neededId] ?? []).map(
               ({ name }) => `\`${name}\``,
             )
-            return `  - ${nameLeaf(needed)} (${describePrOfLeaf(neededId)}): ${needed.purpose}${exportedNames.length ? ` ${texts.exports} ${exportedNames.join(", ")}.` : ""}`
+            return `  - ${nameLeaf(neededId)} (${pr ? `#${pr.number}, ${texts.prState[pr.state]}` : texts.noPullRequest})${purpose === undefined ? "" : `: ${purpose}`}${exportedNames.length ? ` ${texts.exports} ${exportedNames.join(", ")}.` : ""}`
           }),
         ]),
     ...(leavesBuiltOnThisOne.length === 0
       ? [`- ${texts.nextNothing}`]
-      : [`- ${texts.next} ${leavesBuiltOnThisOne.map(nameLeaf).join(", ")}`]),
-    ...(leaf.stackedOn === undefined
+      : [
+          `- ${texts.next} ${leavesBuiltOnThisOne.map((each) => nameLeaf(each.id)).join(", ")}`,
+        ]),
+    ...(stackedOn === null
       ? []
       : [
-          `- ${texts.stacked(parentPr ? `#${parentPr.number}` : nameLeaf(findLeaf(leaf.stackedOn)), group.branch)}`,
+          `- ${texts.stacked(parentPr ? `#${parentPr.number}` : nameLeaf(stackedOn), group.branch)}`,
         ]),
   ].join("\n")
 }
