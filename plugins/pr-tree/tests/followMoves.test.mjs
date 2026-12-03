@@ -10,7 +10,11 @@ import {
 } from "./support/followPageFixtures.mjs"
 import { buildQuestion } from "./support/questionFixtures.mjs"
 import { NOTHING_OF_A_PULL_REQUEST } from "../scripts/lib/developerQueue.mjs"
-import { buildServerStandIn, letThePageRead } from "./support/serverStandIn.mjs"
+import {
+  buildServerStandIn,
+  KEPT_AT,
+  letThePageRead,
+} from "./support/serverStandIn.mjs"
 import { openPage } from "./support/pageDom.mjs"
 import { buildFactsOfReportedLeaf } from "./support/stackedStory.mjs"
 
@@ -180,6 +184,49 @@ test("a question of a leaf is answered in its panel: an option, the developer's 
       page.find('#follow-panel p[data-question="3/1"]').textContent,
     ],
     [0, "Réponse envoyée : l'orchestrateur l'applique."],
+  )
+})
+
+test("a question without context shows its options alone, an applied one leaves the panel, and the state that holds a kept answer says it in place of the note", async () => {
+  const state = buildStateWithQuestions([
+    buildQuestion("3/1", "open"),
+    // Its answer is not in the state yet: only that it was given.
+    buildQuestion("3/2", "answered"),
+    buildQuestion("3/3", "applied"),
+  ])
+  const server = buildServerStandIn({ inboxAnswers: [201] })
+  const page = await openPage({
+    pageData: buildFollowPageData({ state, token: "the-token" }),
+    fetch: server.fetch,
+  })
+  await letThePageRead(page)
+  pickLeaf(page, "3")
+  const question = page.find('#follow-panel fieldset[data-question="3/1"]')
+  assert.deepEqual(
+    [
+      question.querySelectorAll(".page-hint, pre").length,
+      page.find('#follow-panel p[data-question="3/2"]').textContent,
+      page.findAll('#follow-panel [data-question="3/3"]').length,
+    ],
+    [0, "Réponse envoyée : l'orchestrateur l'applique.", 0],
+  )
+
+  page.findAll('fieldset[data-question="3/1"] input[type="radio"]')[0].click()
+  page.find('[data-hand-over="answer:3/1"]').click()
+  await letThePageRead(page)
+  /** @type {import("../scripts/lib/questions.mjs").Question} */
+  const answeredQuestion = {
+    ...buildQuestion("3/1", "answered"),
+    answer: { option: 0, at: KEPT_AT, via: "page", inboxItem: "an-item" },
+  }
+  server.sendState({
+    ...buildStateWithQuestions([answeredQuestion]),
+    generatedAt: KEPT_AT,
+  })
+  await letThePageRead(page)
+  assert.match(
+    page.find('#follow-panel p[data-question="3/1"]').textContent ?? "",
+    / Ta réponse : « .+ »\. L'orchestrateur l'applique\.$/,
   )
 })
 

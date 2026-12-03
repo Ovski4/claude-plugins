@@ -10,30 +10,33 @@ export const KEPT_AT = "2026-11-27T09:00:05.000Z"
 
 /**
  * A stand-in for the server. Its stream of events gives the states it was told to give,
- * then stays open and silent.
+ * then those a test sends with `sendState`.
  * @param {object} input
- * @param {(number | { error: string } | "unreachable" | "not-json")[]} input.inboxAnswers
- *   per request to the inbox: the status of an answer that keeps the items, the
- *   server's refusal, a server that cannot be reached, or an answer that is not the
- *   server's own
+ * @param {(number | Record<string, unknown> | "unreachable" | "not-json")[]} input.inboxAnswers
+ *   per request to the inbox: the status of an answer that keeps the items, the body
+ *   of a refusal (the server's own says `{ error }`), a server that cannot be reached,
+ *   or an answer that is not JSON
  * @param {import("../../scripts/lib/computeState.mjs").State[]} [input.states]
  */
 export function buildServerStandIn({ inboxAnswers, states = [] }) {
   /** @type {{ address: string, method: string, token: string, contentType: string, items: unknown }[]} */
   const inboxRequests = []
+  /** @type {ReadableStreamDefaultController<Uint8Array> | null} */
+  let streamOfEvents = null
+  const encoder = new TextEncoder()
+  /** @param {import("../../scripts/lib/computeState.mjs").State} state */
+  const sendState = (state) =>
+    streamOfEvents?.enqueue(
+      encoder.encode(`event: state\ndata: ${JSON.stringify(state)}\n\n`),
+    )
   /** @type {typeof fetch} */
   const fetchOfPage = async (address, options) => {
     if (String(address).endsWith("/events")) {
-      const encoder = new TextEncoder()
       return new Response(
         new ReadableStream({
           start(controller) {
-            for (const state of states)
-              controller.enqueue(
-                encoder.encode(
-                  `event: state\ndata: ${JSON.stringify(state)}\n\n`,
-                ),
-              )
+            streamOfEvents = controller
+            for (const state of states) sendState(state)
           },
         }),
       )
@@ -54,7 +57,7 @@ export function buildServerStandIn({ inboxAnswers, states = [] }) {
       ? Response.json({ ids: [], at: KEPT_AT }, { status: answer })
       : Response.json(answer, { status: 409 })
   }
-  return { inboxRequests, fetch: fetchOfPage }
+  return { inboxRequests, fetch: fetchOfPage, sendState }
 }
 
 /**

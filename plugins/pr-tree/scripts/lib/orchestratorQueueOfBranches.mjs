@@ -113,11 +113,11 @@ export function listItemsOfBranches({
     // One agent at a time uses an exclusive resource: `launch` refuses the second.
     const resourcesHeld = leaves
       .filter((leaf) => leaf.launch.live)
-      .flatMap((leaf) => usesOfLeaves[leaf.id] ?? [])
+      .flatMap((leaf) => usesOfLeaves[leaf.id])
     /** @type {string[]} */
     const proposed = []
     for (const leafId of launchableLeafIds) {
-      const uses = usesOfLeaves[leafId] ?? []
+      const uses = usesOfLeaves[leafId]
       if (proposed.length === freeSlots) break
       if (uses.some((resource) => resourcesHeld.includes(resource))) continue
       proposed.push(leafId)

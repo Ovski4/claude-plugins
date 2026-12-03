@@ -8,7 +8,11 @@ import { buildFollowedState } from "./support/followPageFixtures.mjs"
 import { buildPageData } from "./support/pageDataFixtures.mjs"
 import { openPage } from "./support/pageDom.mjs"
 import { DRAFT, textOf } from "./support/planPageFixtures.mjs"
-import { buildServerStandIn, letThePageRead } from "./support/serverStandIn.mjs"
+import {
+  buildServerStandIn,
+  KEPT_AT,
+  letThePageRead,
+} from "./support/serverStandIn.mjs"
 
 const AUTHORIZATION =
   "Pour ce plan seulement, j'autorise les agents à commiter, pousser et ouvrir des PR brouillon pour ses feuilles. Rien d'autre : pas de merge, pas de modification de Jira, pas de commentaire Figma."
@@ -316,4 +320,35 @@ test("corrections written while the server answers are not sent, and stay in the
     "Plan : Two leaves per screen.",
     "Agents par vague : 3",
   ])
+})
+
+test("an answer that is no refusal of the server is taken as no answer, and a state computed after the corrections were kept offers the approval again", async () => {
+  const pageData = buildPageData({ plan: DRAFT, token: "the-token" })
+  const followedState = buildFollowedState()
+  const stateOfPlanShown = /** @type {any} */ ({
+    ...followedState,
+    plan: { ...followedState.plan, hash: pageData.planHash, status: "draft" },
+  })
+  const server = buildServerStandIn({
+    // A proxy between the page and the server answers in its own words.
+    inboxAnswers: [{ message: "Bad gateway" }, 201],
+    states: [stateOfPlanShown],
+  })
+  const page = await openPage({ pageData, fetch: server.fetch })
+  await letThePageRead(page)
+  page.fill(page.find('textarea[data-correction="plan"]'), "Fewer leaves.")
+  page.get("feedback-hand-over").click()
+  await letThePageRead(page)
+  assert.equal(
+    readBar(page).note,
+    "Le serveur ne répond pas : colle ce texte dans la conversation.",
+  )
+
+  page.get("feedback-hand-over").click()
+  await letThePageRead(page)
+  assert.equal(page.get("approve-button").hidden, true)
+  // The orchestrator acted on the corrections and left the plan as it was.
+  server.sendState({ ...stateOfPlanShown, generatedAt: KEPT_AT })
+  await letThePageRead(page)
+  assert.equal(page.get("approve-button").hidden, false)
 })
