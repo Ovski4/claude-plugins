@@ -26,6 +26,7 @@ import {
   questionApplyCommand,
 } from "./commands/question.mjs"
 import { planRenderCommand } from "./commands/planRender.mjs"
+import { prContextCommand } from "./commands/prContext.mjs"
 import { reportCommand } from "./commands/report.mjs"
 import { runCommand } from "./commands/run.mjs"
 import { serveCommand } from "./commands/serve.mjs"
@@ -90,6 +91,7 @@ const COMMANDS = {
   step: stepCommand,
   findings: findingsCommand,
   gate: gateCommand,
+  "pr-context": prContextCommand,
   report: reportCommand,
   status: statusCommand,
 }

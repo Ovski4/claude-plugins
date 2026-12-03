@@ -138,7 +138,7 @@ A case the drawing does not cover, or a review finding that departs from it: do 
 5. Smoke run: \`pr-tree run smoke\`, which runs \`test -f services/frontend/src/dayTimeline.tsx\`.
 6. Simplify: \`pr-tree step simplify start\`, then \`/simplify\` on your diff. Apply what is right, one commit per kept finding; list the skipped ones with the reason. Write the findings file and register it: \`pr-tree findings simplify <file>\`.
 7. Review: \`pr-tree step review start\`, then \`/code-review medium\`, from inside the worktree, with the diff against \`origin/feature/NC-1520\` as explicit target, and each reviewer you start on the model \`opus\`. Same rules as for the simplify step. Register the findings file: \`pr-tree findings review <file>\`.
-8. Draft PR. If you committed since the last run of the checks, run them again; then \`pr-tree gate\`. Open the PR as a DRAFT with base \`feature/NC-1520\`, through the skill navixis-create-and-review-pr (never a bare \`gh pr create\`). Let the self-review be posted on the PR. For each valid finding: one commit, a reply in its thread (fixed how, or why not), then resolve the thread. A thread stays open only when it holds a question for the developer. Never link or mention a local-only file (plans, inventories, specs) in the PR.
+8. Draft PR. If you committed since the last run of the checks, run them again; then \`pr-tree gate\`. Open the PR as a DRAFT with base \`feature/NC-1520\`, through the skill navixis-create-and-review-pr (never a bare \`gh pr create\`). Paste what \`pr-tree pr-context\` prints at the top of its description. Let the self-review be posted on the PR. For each valid finding: one commit, a reply in its thread (fixed how, or why not), then resolve the thread. A thread stays open only when it holds a question for the developer. Never link or mention a local-only file (plans, inventories, specs) in the PR.
 9. Captures in the PR's description, through the skill github-pr-screenshots, without asking: the developer's authorization below covers it.
 10. Final report: write it and register it with \`pr-tree report <file>\`. It is your last act.
 
@@ -187,7 +187,7 @@ test("a leaf without a screen, in a repo that names no tool step, gets the steps
 3. Checks: \`pr-tree run checks\`.
 4. Simplify: \`pr-tree step simplify start\`, then the prompt \`.pr-tree/prompts/simplify.md\` on your diff. Apply what is right, one commit per kept finding; list the skipped ones with the reason. Write the findings file and register it: \`pr-tree findings simplify <file>\`.
 5. Review: \`pr-tree step review start\`, then the prompt \`.pr-tree/prompts/review.md\`, from inside the worktree, with the diff against \`origin/feature/NC-1520\` as explicit target. Same rules as for the simplify step. Register the findings file: \`pr-tree findings review <file>\`.
-6. Draft PR. If you committed since the last run of the checks, run them again; then \`pr-tree gate\`. Open the PR as a DRAFT with base \`feature/NC-1520\`. Let the self-review be posted on the PR. For each valid finding: one commit, a reply in its thread (fixed how, or why not), then resolve the thread. A thread stays open only when it holds a question for the developer. Never link or mention a local-only file (plans, inventories, specs) in the PR.
+6. Draft PR. If you committed since the last run of the checks, run them again; then \`pr-tree gate\`. Open the PR as a DRAFT with base \`feature/NC-1520\`. Paste what \`pr-tree pr-context\` prints at the top of its description. Let the self-review be posted on the PR. For each valid finding: one commit, a reply in its thread (fixed how, or why not), then resolve the thread. A thread stays open only when it holds a question for the developer. Never link or mention a local-only file (plans, inventories, specs) in the PR.
 7. Final report: write it and register it with \`pr-tree report <file>\`. It is your last act.
 
 Run \`pr-tree gate\` before opening the PR. Do not open the PR if it fails.`,
@@ -212,7 +212,7 @@ test("a repo that asks for no self-review gets a PR step without it", () => {
     .find((line) => line.includes("Draft PR."))
   assert.equal(
     prStep,
-    "8. Draft PR. If you committed since the last run of the checks, run them again; then `pr-tree gate`. Open the PR as a DRAFT with base `feature/NC-1520`. Never link or mention a local-only file (plans, inventories, specs) in the PR.",
+    "8. Draft PR. If you committed since the last run of the checks, run them again; then `pr-tree gate`. Open the PR as a DRAFT with base `feature/NC-1520`. Paste what `pr-tree pr-context` prints at the top of its description. Never link or mention a local-only file (plans, inventories, specs) in the PR.",
   )
 })
 

@@ -144,7 +144,7 @@ const INSTRUCTION_OF_STEP = {
     const openPr = settings.tools[plan.settings.tool]?.openPr
     return `Draft PR. If you committed since the last run of the checks, run them again; then \`pr-tree gate\`. Open the PR as a DRAFT with base \`${prBase}\`${
       openPr ? `, through ${openPr} (never a bare \`gh pr create\`)` : ""
-    }.${
+    }. Paste what \`pr-tree pr-context\` prints at the top of its description.${
       isSelfReviewRequired(settings.steps)
         ? " Let the self-review be posted on the PR. For each valid finding: one commit, a reply in its thread (fixed how, or why not), then resolve the thread. A thread stays open only when it holds a question for the developer."
         : ""
