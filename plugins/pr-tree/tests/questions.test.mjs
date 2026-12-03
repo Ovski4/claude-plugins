@@ -126,7 +126,7 @@ test("a question that waits gives its leaf the status question, holds the review
       state.counts.yours,
       state.developerQueue.map(
         (item) =>
-          `${item.type} ${item.node.kind === "leaf" ? item.node.id : ""}`,
+          `${item.type} ${item.node?.kind === "leaf" ? item.node.id : ""}`,
       ),
     ]
   }
@@ -267,14 +267,15 @@ test("the developer's answer, given in the chat, is kept in the question at once
     answer("4.2/1", "--option", "0").errorOutput,
     "The item is refused:\n- the question 4.2/1 is answered already\n",
   )
-  // The answer is the orchestrator's to act on; nothing is the developer's move.
+  // The answer is the orchestrator's to act on: the question is no longer the
+  // developer's move.
   assert.match(
     repo.runPrTree("", "inbox", "list", "NC-1499").output,
     / \(answer, via the chat\): question: "4\.2\/1", option: 1, words: "Twelve\."\n$/,
   )
   const status = repo.runPrTree("", "status", "NC-1499").output
   assert.match(status, /; status question\n/)
-  assert.doesNotMatch(status, /Your move/)
+  assert.doesNotMatch(status, /answer the question/)
 })
 
 test("the orchestrator says how it applied each answer; an answer for the designer opens its question again", (testContext) => {

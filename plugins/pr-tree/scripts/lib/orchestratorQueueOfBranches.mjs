@@ -114,6 +114,7 @@ export function listItemsOfBranches({
       leaf: null,
       reason: `free slots: ${freeSlots} of ${slots.total}, and nothing is picked; leaves that can be launched: ${launchableLeafIds.join(", ")}`,
       action: `ask the developer which to launch, ${freeSlots} at most, or wait for their pick in the page; for a pick given in the chat: pr-tree inbox add ${story} --type wave-picked --leaves <leaf>,<leaf>`,
+      wave: { leaves: launchableLeafIds, freeSlots },
     })
 
   for (const group of groups) {

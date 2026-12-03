@@ -199,8 +199,8 @@ export const computeLeafOfNc1435 = (
 /**
  * The state of a plan on 2026-11-27 at 9:00, GitHub just read: by default in a repo
  * with the default settings, whose approval kept no copy of the plan, whose feature
- * branches are not pushed, whose inbox is empty, and in a clone that has no worktree and
- * no branch of the leaves.
+ * branches are not pushed, whose inbox is empty, whose plan was never rendered, and in a
+ * clone that has no worktree and no branch of the leaves.
  * @param {Pick<Parameters<typeof computeState>[0], "plan" | "factsOfLeaves"> & Partial<Parameters<typeof computeState>[0]>} facts
  */
 export const computeStateOfPlan = (facts) =>
@@ -213,6 +213,7 @@ export const computeStateOfPlan = (facts) =>
     },
     githubHealth: GITHUB_JUST_READ,
     inboxItems: [],
+    render: null,
     leftInCloneOfLeaves: Object.fromEntries(
       facts.plan.leaves.map((leaf) => [
         leaf.id,

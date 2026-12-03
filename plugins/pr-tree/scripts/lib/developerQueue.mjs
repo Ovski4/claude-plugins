@@ -1,17 +1,22 @@
 // @ts-check
 // What waits for the developer, in the order to do it: what the page puts first. Pure.
-// TODO: missing, with what brings each: the plan questions to decide and the plan to
-// approve (the Plan view's own state), the wave to pick (the page's pick).
 import { findStepOfChecklist } from "./stepCatalog.mjs"
 
 /**
  * @typedef {object} QueueItem
- * @property {"answer" | "merge" | "review"} type `answer`: a question of a leaf waits
- *   for the developer's answer. `merge`: a pull request can be merged now. `review`: a
- *   leaf's pull request waits for the developer's review
- * @property {{ kind: "leaf", id: string } | { kind: "integration", branch: string }} node
+ * @property {"decide" | "approve" | "answer" | "pick-wave" | "merge" | "review"} type
+ *   `decide`: a question of the plan has no answer. `approve`: the plan is a draft that
+ *   breaks no rule. `answer`: a question of a leaf waits for the developer's answer.
+ *   `pick-wave`: leaves can be launched, a slot is free and none is picked. `merge`: a
+ *   pull request can be merged now. `review`: a leaf's pull request waits for the
+ *   developer's review
+ * @property {{ kind: "leaf", id: string } | { kind: "integration", branch: string } | null} node
  *   what it is about: a leaf, or the pull request that takes a feature branch to the
- *   main branch
+ *   main branch; null when it is about the plan
+ * @property {{ id: string, text: string, options: string[] }} [planQuestion] the
+ *   question of the plan to decide
+ * @property {{ leaves: string[], freeSlots: number }} [wave] the leaves that can be
+ *   launched now, in the plan's order, and how many of them at most
  * @property {number | null} prNumber the pull request's; null for a question of a leaf
  *   that has none
  * @property {string | null} url the pull request's, where the developer acts on a merge
@@ -26,9 +31,42 @@ import { findStepOfChecklist } from "./stepCatalog.mjs"
  *   step dates it; null otherwise
  */
 
-// A question that waits holds an agent's work back; a merge is quick and unblocks other
-// leaves; a review is the long task.
-const TYPES_IN_ORDER = ["answer", "merge", "review"]
+// The plan comes first: nothing starts without it. Then a question that waits and a
+// free slot hold agents' work back; a merge is quick and unblocks other leaves; a review
+// is the long task.
+const TYPES_IN_ORDER = [
+  "decide",
+  "approve",
+  "answer",
+  "pick-wave",
+  "merge",
+  "review",
+]
+
+/** What an item about the plan leaves empty: it has no pull request and no size. */
+const NOTHING_OF_A_PULL_REQUEST = {
+  node: null,
+  prNumber: null,
+  url: null,
+  unblocks: [],
+  lines: null,
+  isQuick: false,
+  since: null,
+}
+
+/**
+ * @typedef {object} FactsOfDeveloperQueue
+ * @property {import("./computeState.mjs").Group[]} groups
+ * @property {import("./plan.mjs").Plan} plan
+ * @property {boolean} canPlanBeApproved whether the plan is a draft that was rendered
+ *   as it is and breaks no rule
+ * @property {import("./inbox.mjs").InboxItem[]} inboxItems the items of the plan's
+ *   inbox the orchestrator has not acted on yet: what the developer decided already
+ *   does not wait for them
+ * @property {{ leaves: string[], freeSlots: number } | undefined} waveToOffer the
+ *   leaves that can be launched now and how many at most; undefined when none can, no
+ *   slot is free, or a pick waits already
+ */
 
 // What an item no step dates is sorted by: compared character by character, it comes
 // after every date, which starts with a digit.
@@ -38,18 +76,47 @@ const AFTER_EVERY_DATE = "~"
 const findSortDate = (item) => item.since ?? AFTER_EVERY_DATE
 
 /**
- * @param {import("./computeState.mjs").Group[]} groups
- * @param {import("./plan.mjs").Plan} plan
- * @returns {QueueItem[]} merges first, then reviews; within a type, what unblocks the
- *   most leaves first, then what waits since the longest
+ * @param {FactsOfDeveloperQueue} facts
+ * @returns {QueueItem[]} by type, in the order to do them; within a type, what unblocks
+ *   the most leaves first, then what waits since the longest
  */
-export function buildDeveloperQueue(groups, plan) {
+export function buildDeveloperQueue({
+  groups,
+  plan,
+  canPlanBeApproved,
+  inboxItems,
+  waveToOffer,
+}) {
   const leaves = groups.flatMap((group) => group.leaves)
   const notMergedLeafIds = leaves
     .filter((leaf) => leaf.status !== "merged")
     .map((leaf) => leaf.id)
   /** @type {QueueItem[]} */
-  const items = []
+  const items = plan.questions
+    .filter(
+      (question) =>
+        question.answer === undefined &&
+        !inboxItems.some(
+          (item) =>
+            item.type === "plan-answer" && item.question === question.id,
+        ),
+    )
+    .map(({ id, text, options }) => ({
+      ...NOTHING_OF_A_PULL_REQUEST,
+      type: /** @type {const} */ ("decide"),
+      planQuestion: { id, text, options },
+    }))
+  if (
+    canPlanBeApproved &&
+    !inboxItems.some((item) => item.type === "plan-approved")
+  )
+    items.push({ ...NOTHING_OF_A_PULL_REQUEST, type: "approve" })
+  if (waveToOffer)
+    items.push({
+      ...NOTHING_OF_A_PULL_REQUEST,
+      type: "pick-wave",
+      wave: waveToOffer,
+    })
   for (const group of groups) {
     for (const leaf of group.leaves) {
       const unblocksOfLeaf = plan.leaves

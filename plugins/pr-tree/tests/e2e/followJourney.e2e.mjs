@@ -93,7 +93,7 @@ test("the page follows a leaf from its agent's last steps to its merge: PR opene
   )
   assert.equal(
     await page.locator("#follow-summary").textContent(),
-    "1 agent at work · Merged PRs: 0 of 2",
+    "1 of 2 agents at work · Merged PRs: 0 of 2",
   )
   assert.equal(
     await page.locator("#queue-empty").textContent(),
@@ -168,7 +168,7 @@ test("the page follows a leaf from its agent's last steps to its merge: PR opene
   await expectPageToShow(`${leafRow} .node-status`, "Merged")
   assert.equal(
     await page.locator("#follow-summary").textContent(),
-    "0 agents at work · Merged PRs: 1 of 2",
+    "0 of 2 agents at work · Merged PRs: 1 of 2",
   )
   assert.equal(
     await page

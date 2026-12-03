@@ -18,11 +18,13 @@ import {
   readLaunches,
 } from "./launches.mjs"
 import { readLeafFacts } from "./leafFacts.mjs"
-import { readApprovedPlan } from "./planRender.mjs"
+import { readApprovedPlan, readPlanRender } from "./planRender.mjs"
 import { findTargetBranches } from "./targetBranches.mjs"
 
 /**
  * @typedef {object} FactsOfPlan
+ * @property {import("./planRender.mjs").PlanRender | null} render the last render of the
+ *   plan; null when it never was
  * @property {import("./plan.mjs").Plan | null} approvedPlan the plan as the developer
  *   last approved it; null when no approval kept it
  * @property {Record<string, import("./leafFacts.mjs").LeafFacts>} factsOfLeaves per leaf id
@@ -89,6 +91,7 @@ export function readFactsOfPlan({
   if (health.readAt === now) fetchRemoteIfReachable(mainCheckout)
   return {
     approvedPlan: readApprovedPlan(planFolder),
+    render: readPlanRender(planFolder),
     factsOfLeaves: Object.fromEntries(
       plan.leaves.map((leaf) => [
         leaf.id,

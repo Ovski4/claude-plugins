@@ -29,6 +29,8 @@ import { findStepOfChecklist } from "./stepCatalog.mjs"
  *   a feature branch
  * @property {string} reason why it waits, in one line
  * @property {string} action what the orchestrator does, with the commands to run
+ * @property {{ leaves: string[], freeSlots: number }} [wave] for `offer-wave`: the
+ *   leaves that can be launched now, in the plan's order, and how many of them at most
  */
 
 // The order of the spec's § 11.1: the plan first, then what holds an agent's work or

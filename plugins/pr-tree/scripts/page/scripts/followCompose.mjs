@@ -177,12 +177,12 @@ export function describeEmptyQueue({ counts }, translate) {
 /**
  * @param {State} state
  * @param {Translate} translate
- * @returns {string} the agents at work, the merged pull requests, and the drift when
- *   there is any
+ * @returns {string} the agents at work over those the plan lets work together, the
+ *   merged pull requests, and the drift when there is any
  */
-export const describeSummary = ({ counts, drift }, translate) =>
+export const describeSummary = ({ counts, drift, slots }, translate) =>
   [
-    translate("summary.agents", { count: counts.running }),
+    translate("summary.slots", { count: slots.taken, total: slots.total }),
     translate("summary.merged", counts),
     ...(drift.length
       ? [translate("summary.drift", { count: drift.length })]
@@ -194,7 +194,24 @@ export const describeSummary = ({ counts, drift }, translate) =>
  *   answer to a question of a leaf, or changes to ask for on a leaf
  * @property {number | null} option the option they picked, from 0; null when none is
  * @property {string} words their own words, as typed
+ * @property {string[] | null} leaves the leaves they ticked to launch; null while they
+ *   left what the page proposes as it is
  */
+
+/** What the developer picks leaves to launch under, among their moves. */
+export const MOVE_OF_WAVE = "wave"
+
+/**
+ * @param {{ leaves: string[], freeSlots: number }} wave the leaves that can be
+ *   launched now, in the plan's order, and how many of them at most
+ * @param {MoveDraft} draft
+ * @returns {string[]} the leaves ticked: the developer's pick among those that can
+ *   still be launched, or the first ones up to the free slots while they picked none
+ */
+export const listLeavesTickedOfWave = (wave, { leaves }) =>
+  leaves === null
+    ? wave.leaves.slice(0, wave.freeSlots)
+    : wave.leaves.filter((leafId) => leaves.includes(leafId))
 
 /**
  * @param {string} questionId
@@ -244,11 +261,13 @@ export function buildChangesItem(leafId, { words }) {
  * are carried unchanged.
  * @param {string} story the story's key
  * @param {import("../../lib/inbox.mjs").GivenItem} item an answer to a leaf's question,
- *   or a request for changes
+ *   a request for changes, or the leaves to launch
  * @param {string[]} [options] those of the question answered
  * @returns {string}
  */
 export function buildTextOfMoveToPaste(story, item, options = []) {
+  if (item.leaves)
+    return `Leaves to launch now on ${story}: ${item.leaves.join(", ")}\nKeep it with pr-tree inbox add ${story} --type wave-picked --leaves ${item.leaves.join(",")}`
   const whatIsGiven =
     item.type === "answer"
       ? `Answer to the question ${item.question} of ${story}: ${[

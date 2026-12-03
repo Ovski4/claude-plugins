@@ -340,3 +340,131 @@ Keep it with pr-tree inbox add NC-1499 --type answer, my words unchanged.`,
     /^Answer to the question 3\/1 of NC-1499: option 0, "Yes"\n/,
   )
 })
+
+const NOTHING_OF_A_PULL_REQUEST = {
+  node: null,
+  prNumber: null,
+  url: null,
+  unblocks: [],
+  lines: null,
+  isQuick: false,
+  since: null,
+}
+/** The followed story, with the plan's own items and a wave to pick in the queue. */
+const buildStateWithPlanItems = () => {
+  const state = buildStateWithQuestions([])
+  return {
+    ...state,
+    developerQueue: [
+      {
+        ...NOTHING_OF_A_PULL_REQUEST,
+        type: /** @type {const} */ ("decide"),
+        planQuestion: { id: "p1", text: "One PR per sub-task?", options: [] },
+      },
+      { ...NOTHING_OF_A_PULL_REQUEST, type: /** @type {const} */ ("approve") },
+      {
+        ...NOTHING_OF_A_PULL_REQUEST,
+        type: /** @type {const} */ ("pick-wave"),
+        wave: { leaves: ["3", "4", "9"], freeSlots: 1 },
+      },
+    ],
+  }
+}
+
+test("what waits in the Plan view is a card that shows it; the wave is picked in its card, the first leaves ticked up to the free slots", async () => {
+  const server = buildServerStandIn({ inboxAnswers: [201] })
+  const page = await openPage({
+    pageData: buildFollowPageData({
+      state: buildStateWithPlanItems(),
+      token: "the-token",
+    }),
+    fetch: server.fetch,
+  })
+  assert.deepEqual(
+    [
+      page.get("queue-title").textContent,
+      page
+        .findAll("#queue > li > .queue-item")
+        .map((card) => [
+          card.tagName,
+          card.querySelector(".item-badge")?.textContent,
+          card.querySelector("strong, .leaf-detail")?.textContent,
+        ]),
+    ],
+    [
+      "À toi (3)",
+      [
+        ["BUTTON", "Décider", "One PR per sub-task?"],
+        [
+          "BUTTON",
+          "Approuver",
+          "Le plan n'enfreint aucune règle : à approuver dans la vue Plan.",
+        ],
+        ["DIV", "Choisir la vague", "1 emplacement libre"],
+      ],
+    ],
+  )
+  const readBoxes = () =>
+    page
+      .findAll("#queue [data-wave-leaf]")
+      .map((box) => [
+        box.getAttribute("data-wave-leaf"),
+        /** @type {HTMLInputElement} */ (box).checked,
+        box.parentElement?.textContent,
+      ])
+  assert.deepEqual(readBoxes(), [
+    ["3", true, "3 · History leftovers"],
+    ["4", false, "4 · Seed report"],
+    // A leaf the state does not hold is named by its id alone.
+    ["9", false, "9 · "],
+  ])
+  // Nothing ticked: nothing to send. Then the developer's own pick.
+  page.find('#queue [data-wave-leaf="3"]').click()
+  assert.equal(readHandOver(page, "wave").isDisabled, true)
+  page.find('#queue [data-wave-leaf="4"]').click()
+  assert.deepEqual(
+    [readHandOver(page, "wave"), readBoxes().map(([, isTicked]) => isTicked)],
+    [
+      {
+        button: "Lancer ces feuilles",
+        isDisabled: false,
+        note: null,
+        textToPaste: null,
+      },
+      [false, true, false],
+    ],
+  )
+  page.find('[data-hand-over="wave"]').click()
+  await letThePageRead(page)
+  assert.deepEqual(server.inboxRequests.at(-1)?.items, [
+    { type: "wave-picked", leaves: ["4"] },
+  ])
+  assert.deepEqual(
+    [
+      page.findAll("#queue [data-wave-leaf]").length,
+      page.find("#queue .wave-to-pick .hand-over-note").textContent,
+    ],
+    [0, "Vague envoyée : l'orchestrateur lance ces feuilles."],
+  )
+
+  // A card of the plan shows the Plan view.
+  page.find('#queue [data-queue="decide"]').click()
+  assert.deepEqual(
+    [page.get("plan-view").hidden, page.get("follow-view").hidden],
+    [false, true],
+  )
+})
+
+test("a page written as a file gives the wave picked as a text to paste", async () => {
+  const page = await openPage({
+    pageData: buildFollowPageData({ state: buildStateWithPlanItems() }),
+  })
+  page.find('#queue [data-wave-leaf="4"]').click()
+  page.find('[data-hand-over="wave"]').click()
+  await page.settle()
+  assert.equal(
+    readHandOver(page, "wave").textToPaste,
+    `Leaves to launch now on NC-1499: 3, 4
+Keep it with pr-tree inbox add NC-1499 --type wave-picked --leaves 3,4`,
+  )
+})

@@ -42,8 +42,11 @@ test("status shows the feature branch's checklist and the drift Git shows of a l
   const { exitCode, output } = repo.runPrTree("", "status", "NC-1499")
   assert.equal(exitCode, 0)
   const lines = output.split("\n")
-  assert.deepEqual(lines.slice(1, 9), [
+  assert.deepEqual(lines.slice(1, 12), [
     "2 leaves: 0 merged, 1 with an agent at work, 0 waiting for you; 1 of 2 slot(s) taken; 3 drift(s) from the plan",
+    "",
+    "Your move, in this order:",
+    "  1. pick the leaves to launch, 1 at most: 4.1",
     "",
     "Feature branch feature/NC-1520 (NC-1520): 2 leaves",
     "  [x] 1. Feature branch pushed (branch): done, observed by git",

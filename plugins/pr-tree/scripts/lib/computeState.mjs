@@ -299,6 +299,8 @@ export const findLeafState = (state, leafId) =>
  *   inbox the orchestrator has not acted on yet
  * @param {Record<string, import("./orchestratorQueueOfBranches.mjs").LeftInClone>} facts.leftInCloneOfLeaves
  *   per leaf id
+ * @param {import("./planRender.mjs").PlanRender | null} facts.render the last render of
+ *   the plan; null when it never was
  * @param {string} facts.now ISO 8601 in UTC
  * @returns {State}
  */
@@ -311,6 +313,7 @@ export function computeState({
   githubHealth,
   inboxItems,
   leftInCloneOfLeaves,
+  render,
   now,
 }) {
   const approvalState = findApprovalState(plan)
@@ -413,6 +416,17 @@ export function computeState({
   const countLeavesWithStatus = (...statuses) =>
     leaves.filter((leaf) => statuses.includes(leaf.status)).length
   const planHash = hashPlan(plan)
+  const orchestratorQueue = buildOrchestratorQueue({
+    story: plan.story.key,
+    plan: { hash: planHash, isApproved: approvalState === "approved" },
+    groups,
+    inboxItems,
+    factsOfLeaves,
+    leftInCloneOfLeaves,
+    slots,
+    mainBranch: settings.mainBranch,
+    now,
+  })
   return {
     story: plan.story,
     generatedAt: now,
@@ -425,18 +439,19 @@ export function computeState({
     },
     sources: { github: githubHealth },
     groups,
-    developerQueue: buildDeveloperQueue(groups, plan),
-    orchestratorQueue: buildOrchestratorQueue({
-      story: plan.story.key,
-      plan: { hash: planHash, isApproved: approvalState === "approved" },
+    developerQueue: buildDeveloperQueue({
       groups,
+      plan,
+      canPlanBeApproved:
+        approvalState !== "approved" &&
+        render?.planHash === planHash &&
+        render.problems.length === 0,
       inboxItems,
-      factsOfLeaves,
-      leftInCloneOfLeaves,
-      slots,
-      mainBranch: settings.mainBranch,
-      now,
+      // What the orchestrator has to offer is what the developer has to pick.
+      waveToOffer: orchestratorQueue.find((item) => item.type === "offer-wave")
+        ?.wave,
     }),
+    orchestratorQueue,
     drift: leaves.flatMap((leafState) =>
       findDriftOfLeaf({
         leaf: /** @type {import("./plan.mjs").Leaf} */ (

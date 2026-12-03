@@ -2,6 +2,7 @@
 // What waits for the developer, and in which order.
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { hashPlan } from "../scripts/lib/approval.mjs"
 import { describeState } from "../scripts/lib/statusText.mjs"
 import { listEnglishStepLabels } from "../scripts/lib/stepCatalog.mjs"
 import { buildPrFacts } from "./support/githubFixtures.mjs"
@@ -19,6 +20,12 @@ import {
 } from "./support/stackedStory.mjs"
 
 const STEP_LABELS = listEnglishStepLabels({})
+/** The three leaves of the stacked story, none launched. */
+const FACTS_OF_LEAVES_NEVER_LAUNCHED = {
+  2: FACTS_OF_LEAF_NEVER_LAUNCHED,
+  3: FACTS_OF_LEAF_NEVER_LAUNCHED,
+  4: FACTS_OF_LEAF_NEVER_LAUNCHED,
+}
 
 test("merges come before reviews, and among reviews the one that unblocks leaves, then the oldest", () => {
   const stackedPlan = buildStackedPlan()
@@ -275,5 +282,145 @@ test("a leaf alone in its sub-task goes to the main branch, and its merge comes 
   assert.ok(lines.includes("To main: 1 leaf"))
   assert.ok(
     lines.includes("  [@] 5. Merged (merged): yours, observed by github"),
+  )
+})
+
+test("the plan comes first: its questions to decide, then its approval once it breaks no rule; what the inbox holds already does not wait", () => {
+  const draft = buildStackedPlan({
+    approval: undefined,
+    questions: [
+      {
+        id: "p1",
+        about: [],
+        text: "One PR per sub-task?",
+        options: ["Yes", "No"],
+      },
+      {
+        id: "p2",
+        about: [],
+        text: "Keep the legend?",
+        options: ["Yes", "No"],
+        answer: 0,
+      },
+    ],
+  })
+  /** @param {import("../scripts/lib/plan.mjs").Plan} plan */
+  const buildCleanRender = (plan) => ({
+    at: "2026-11-27T08:00:00.000Z",
+    planHash: hashPlan(plan),
+    problems: [],
+    warnings: [],
+    leavesDecidedByDeveloper: [],
+  })
+  /**
+   * @param {Partial<Parameters<typeof computeStateOfPlan>[0]>} facts
+   * @param {import("../scripts/lib/plan.mjs").Plan} [plan]
+   */
+  const listTypes = (facts, plan = draft) =>
+    computeStateOfPlan({
+      plan,
+      factsOfLeaves: FACTS_OF_LEAVES_NEVER_LAUNCHED,
+      ...facts,
+    }).developerQueue.map((item) => item.type)
+  const NOTHING_OF_A_PULL_REQUEST = {
+    node: null,
+    prNumber: null,
+    url: null,
+    unblocks: [],
+    lines: null,
+    isQuick: false,
+    since: null,
+  }
+  const state = computeStateOfPlan({
+    plan: draft,
+    factsOfLeaves: FACTS_OF_LEAVES_NEVER_LAUNCHED,
+    render: buildCleanRender(draft),
+  })
+  assert.deepEqual(state.developerQueue, [
+    {
+      ...NOTHING_OF_A_PULL_REQUEST,
+      type: "decide",
+      planQuestion: {
+        id: "p1",
+        text: "One PR per sub-task?",
+        options: ["Yes", "No"],
+      },
+    },
+    { ...NOTHING_OF_A_PULL_REQUEST, type: "approve" },
+  ])
+  assert.deepEqual(describeState(state, STEP_LABELS).split("\n").slice(3, 6), [
+    "Your move, in this order:",
+    "  1. decide the plan's question p1: One PR per sub-task? (0: Yes; 1: No)",
+    "  2. approve the plan: in the page, or in the chat with your authorization in your own words",
+  ])
+  /** @param {object} given */
+  const buildInboxItem = (given) =>
+    /** @type {import("../scripts/lib/inbox.mjs").InboxItem} */ ({
+      id: "20261127T090000000Z-00-item-0a1b2c",
+      at: "2026-11-27T09:00:00.000Z",
+      via: "page",
+      ...given,
+    })
+  assert.deepEqual(
+    [
+      // Never rendered, rendered as another plan, or breaking a rule: not to approve.
+      listTypes({}),
+      listTypes({
+        render: { ...buildCleanRender(draft), planHash: "another" },
+      }),
+      listTypes({
+        render: {
+          ...buildCleanRender(draft),
+          problems: [
+            { rule: "Q1", leafIds: [], subject: "p1", text: "p1 waits" },
+          ],
+        },
+      }),
+      // The developer's answer and approval wait for the orchestrator.
+      listTypes({
+        render: buildCleanRender(draft),
+        inboxItems: [
+          buildInboxItem({ type: "plan-answer", question: "p1", option: 0 }),
+          buildInboxItem({
+            type: "plan-approved",
+            authorization: "Yes.",
+            planHash: hashPlan(draft),
+          }),
+        ],
+      }),
+    ],
+    [["decide"], ["decide"], ["decide"], []],
+  )
+  // An approved plan is not to approve again.
+  const approved = buildStackedPlan()
+  assert.deepEqual(
+    listTypes({ render: buildCleanRender(approved) }, approved).includes(
+      "approve",
+    ),
+    false,
+  )
+})
+
+test("the wave to pick comes after the answers: the leaves that can be launched, and how many at most", () => {
+  const state = computeStateOfPlan({
+    plan: buildStackedPlan(),
+    factsOfLeaves: FACTS_OF_LEAVES_NEVER_LAUNCHED,
+  })
+  assert.deepEqual(state.developerQueue, [
+    {
+      type: "pick-wave",
+      node: null,
+      prNumber: null,
+      url: null,
+      unblocks: [],
+      lines: null,
+      isQuick: false,
+      since: null,
+      wave: { leaves: ["2"], freeSlots: 2 },
+    },
+  ])
+  assert.equal(
+    describeState(state, STEP_LABELS).split("\n")[4],
+    "  1. pick the leaves to launch, 2 at most: 2",
   )
 })

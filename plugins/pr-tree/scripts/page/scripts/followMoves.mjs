@@ -23,8 +23,8 @@ import { createElement } from "./dom.mjs"
  * @param {string} move what the developer prepares, as followCompose names it
  * @returns {import("./followCompose.mjs").MoveDraft} what they prepared so far
  */
-const findDraft = (view, move) =>
-  (view.moveDrafts[move] ??= { option: null, words: "" })
+export const findDraft = (view, move) =>
+  (view.moveDrafts[move] ??= { option: null, words: "", leaves: null })
 
 /**
  * A field for the developer's own words in a move.
@@ -59,7 +59,7 @@ function drawWordsOfMove(draft, label, whenChanged) {
  * @returns {{ elements: (HTMLElement | null)[], enableWhenPrepared: () => void }}
  *   `enableWhenPrepared`: lets the button be pressed once something is prepared
  */
-function drawHandOverOfMove(view, move, handOver) {
+export function drawHandOverOfMove(view, move, handOver) {
   const { translate } = view
   const outcome = view.moveOutcomes[move]
   const button = createElement("button", {

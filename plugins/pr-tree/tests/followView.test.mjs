@@ -92,7 +92,7 @@ test("a page written as a file says it is not live, sums the plan up and lists w
   )
   assert.equal(
     page.get("follow-summary").textContent,
-    "1 agent au travail · PR mergées : 0 sur 3 · 5 écarts avec le plan",
+    "1 agent au travail sur 2 · PR mergées : 0 sur 3 · 5 écarts avec le plan",
   )
   assert.equal(page.get("follow-banner").hidden, true)
   assert.equal(page.document.title, "(2) Arbre des PRs — NC-1499")
@@ -512,7 +512,7 @@ test("the panel of a feature branch gives its pull request, its steps and the le
   )
   assert.equal(
     toMerge.get("follow-summary").textContent,
-    "0 agent au travail · PR mergées : 3 sur 3 · 5 écarts avec le plan",
+    "0 agent au travail sur 2 · PR mergées : 3 sur 3 · 5 écarts avec le plan",
   )
 })
 

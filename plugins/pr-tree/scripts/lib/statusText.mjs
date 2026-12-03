@@ -305,19 +305,40 @@ const describeGroup = (group) => [
 ]
 
 /**
+ * @param {string[]} options those of a question
+ * @returns {string} "0: Yes; 1: No, 12"
+ */
+const describeOptions = (options) =>
+  options.map((option, position) => `${position}: ${option}`).join("; ")
+
+/**
+ * @param {import("./developerQueue.mjs").QueueItem} item
+ * @returns {string} what the developer does, before what tells its weight
+ */
+function describeMoveOfQueueItem(item) {
+  if (item.planQuestion)
+    return `decide the plan's question ${item.planQuestion.id}: ${item.planQuestion.text} (${describeOptions(item.planQuestion.options)})`
+  if (item.wave)
+    return `pick the leaves to launch, ${item.wave.freeSlots} at most: ${item.wave.leaves.join(", ")}`
+  if (item.question)
+    return `answer the question ${item.question.id} of the leaf ${item.question.leaf}: ${item.question.text} (${describeOptions(item.question.options)})`
+  if (item.node === null)
+    return "approve the plan: in the page, or in the chat with your authorization in your own words"
+  return `${item.type} ${
+    item.node.kind === "leaf"
+      ? `the leaf ${item.node.id}`
+      : `the feature branch ${item.node.branch}`
+  }: #${item.prNumber} ${item.url}`
+}
+
+/**
  * @param {import("./developerQueue.mjs").QueueItem} item
  * @returns {string} "review the leaf 4.2: #2105 https://…; quick, 80 lines; 4.3 waits
  *   for it"
  */
 const describeQueueItem = (item) =>
   [
-    item.question
-      ? `answer the question ${item.question.id} of the leaf ${item.question.leaf}: ${item.question.text} (${item.question.options.map((option, position) => `${position}: ${option}`).join("; ")})`
-      : `${item.type} ${
-          item.node.kind === "leaf"
-            ? `the leaf ${item.node.id}`
-            : `the feature branch ${item.node.branch}`
-        }: #${item.prNumber} ${item.url}`,
+    describeMoveOfQueueItem(item),
     ...(item.isQuick ? [`quick, ${item.lines} lines`] : []),
     ...(item.unblocks.length
       ? [`${item.unblocks.join(", ")} wait(s) for it`]
