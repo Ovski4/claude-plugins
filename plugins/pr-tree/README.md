@@ -177,6 +177,7 @@ every reason.
 | `inbox done <story> <id>`                                                        | orchestrator | marks an inbox item as acted on                                                                                                                                                                                                 |
 | `question answer <story> <question> (--option <n> \| --words "<words>")`         | orchestrator | records the developer's answer to a leaf's question, given in the chat; the page does the same when they answer there                                                                                                           |
 | `question apply <story> <question> --how <how> [--ref <commit>] [--leaf <leaf>]` | orchestrator | says how the answer was applied (`commit`, `no-change`, `new-leaf`, `designer-asked`, `brief-note`) and takes it out of the inbox                                                                                               |
+| `next <story>`                                                                   | orchestrator | prints what waits for the orchestrator, in the order to do it, each item with what to run: the plan's changes and its approval from the inbox, the answers to apply, the reports to check, the cancelled checks to run again    |
 | `run <setup\|checks\|smoke>`                                                     | agent        | runs the commands the settings give for the leaf's package, or the smoke command the plan gives for the leaf, and records the run with its commit                                                                               |
 | `capture before <folder or image>…`                                              | agent        | copies the "before" captures of a `ui` leaf; refused once the leaf changed a file                                                                                                                                               |
 | `lines [--moved <n>]`                                                            | agent        | prints the leaf's size against the plan's target and limit; `--moved` declares the lines the agent only moved, which are taken off the size                                                                                     |
@@ -370,6 +371,7 @@ scripts/
     integrationSteps.mjs    the checklist of a branch several leaves target
     leafStatus.mjs          a leaf's status, from its checklist
     developerQueue.mjs      what waits for the developer, in order
+    orchestratorQueue.mjs   what waits for the orchestrator, in order, with what to run
     drift.mjs, driftText.mjs  what departs from the plan, and its text
     statusText.mjs          the state as text
     gate.mjs                what the gate waits for
@@ -406,8 +408,10 @@ npm run e2e           # the page in Firefox; not part of the coverage figure
 ## Not built yet
 
 - **Starting the agent is not pr-tree's act**: `launch` prepares the leaf and prints the
-  brief's path; the orchestrator starts the agent with its tool. The orchestrator's
-  queue (`next`, `wait`), the inbox, the questions and the orchestrator's check come next.
+  brief's path; the orchestrator starts the agent with its tool.
+- **The orchestrator's queue is partial**: `next` does not tell yet the leaves to
+  launch, the stacked pull requests to retarget, the integration pull request to open
+  or the worktrees to clean up, and `wait` is not built.
 - **Jira is not read**: a plan starts from specs files only, and any ticket is taken for
   a leaf.
 - **The plan is not reviewed by a fresh agent** before the developer reads it (`plan
@@ -419,5 +423,3 @@ review`, rule V1).
   to 100. A report's `lockfileChanges` are not compared with the diff.
 - **The server runs no `git fetch`**: a branch pushed from another machine shows once
   the developer fetched it.
-- **Step 12, the orchestrator's check, always waits.**
-- **A report's questions are not registered** for the developer.
