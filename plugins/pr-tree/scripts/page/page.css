@@ -1,0 +1,553 @@
+/* What only the pr-tree page draws. The look it shares with the other pages of this repo
+   is in pageBase.css, pasted before this file. */
+:root {
+  /* The states of a leaf and of a rule: green for what holds, violet for what waits for a
+     decision of the developer, red for what is broken. */
+  --state-ready: var(--approval-given);
+  --state-to-decide: #7c3aed;
+  --state-problem: #b91c1c;
+}
+/* A plan that changed since its approval: what it stops is said under the header. */
+.page-banner {
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--approval-missing);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--state-problem);
+}
+.page-banner[hidden] {
+  display: none;
+}
+.page-banner button {
+  margin-left: 8px;
+}
+/* The leaves to launch, each with its box, in the card of what waits for the developer. */
+.wave-to-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  cursor: default;
+}
+/* Asking for changes on a leaf's pull request, in the panel of the Follow view. */
+.changes-request {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0;
+}
+/* What became of what the developer just handed over: corrections, approval, an answer. */
+.hand-over-note {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-muted);
+}
+.section-heading {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.section-heading:not(:first-child) {
+  margin-top: 20px;
+}
+.breakdown {
+  flex: 1 1 640px;
+  min-width: 0;
+  padding: 16px;
+}
+.plan-facts {
+  padding: 16px;
+  margin-top: 16px;
+}
+/* A window too narrow for the table scrolls it sideways, not the page. */
+.breakdown-scroll {
+  overflow-x: auto;
+}
+#breakdown {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+#breakdown th,
+#breakdown td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+#breakdown thead th {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+/* The branch a group of leaves targets, and why that branch. */
+#breakdown .target-branch th {
+  padding-top: 14px;
+  background: var(--page-background);
+  font-weight: 600;
+}
+#breakdown code {
+  font:
+    12px ui-monospace,
+    monospace;
+}
+.leaf-detail {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.target-branch .leaf-detail {
+  display: inline;
+  margin-left: 8px;
+}
+/* A leaf is picked by its name: a line of text, filled once picked, as a node of a tree. */
+.leaf-pick {
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.leaf-pick:hover {
+  background: var(--border);
+}
+.leaf-pick[aria-current="true"] {
+  background: var(--text);
+  color: var(--surface);
+}
+.leaf-state {
+  font-weight: 600;
+}
+.leaf-state.ready {
+  color: var(--state-ready);
+}
+.leaf-state.to-decide {
+  color: var(--state-to-decide);
+}
+.leaf-state.problem {
+  color: var(--state-problem);
+}
+.side-panel .panel-leaf {
+  color: var(--text);
+  font-size: 15px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.side-panel p {
+  margin: 4px 0;
+}
+.problems {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--state-problem);
+}
+.leaf-fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 12px;
+  margin: 4px 0;
+}
+.leaf-fields dt {
+  color: var(--text-muted);
+}
+.leaf-fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#brief-read,
+.dialog button:not(.quiet-action) {
+  margin-top: 8px;
+  padding: 4px 12px;
+  border: 1px solid var(--text-muted);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.dialog button:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+/* A field for the developer's own words. */
+.words-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 12px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.words-field textarea,
+.plan-setting input,
+.plan-setting select {
+  padding: 4px 6px;
+  border: 1px solid var(--text-muted);
+  border-radius: 4px;
+  color: var(--text);
+  font: inherit;
+}
+.rule-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rule-groups li {
+  display: flex;
+  flex-direction: column;
+}
+.rule-groups .held span {
+  color: var(--state-ready);
+}
+.rule-groups .broken span {
+  color: var(--state-problem);
+}
+.plan-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: flex-end;
+}
+.plan-setting {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.plan-setting input {
+  width: 7em;
+}
+.plan-setting strong {
+  color: var(--text);
+}
+/* A dialog sits over a veil that covers the page. */
+.dialog-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(15 23 42 / 0.45);
+}
+.dialog-veil[hidden],
+.dialog[hidden] {
+  display: none;
+}
+.dialog {
+  width: min(880px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+#brief-text {
+  margin: 0;
+  font:
+    12px/1.5 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+}
+.dialog-actions {
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+}
+.feedback-lines li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+/* The Follow view. */
+:root {
+  /* The states of a step, of a leaf and of a feature branch. */
+  --state-done: var(--approval-given);
+  --state-running: #0369a1;
+  --state-waiting: #64748b;
+  --state-yours: var(--text);
+  --state-cancelled: #a16207;
+  --state-failed: var(--approval-missing);
+}
+/* The pill that says whether the page is live: a dot, and words that say the same. */
+.live-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 12px;
+}
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--state-waiting);
+}
+.live-pill.live .live-dot {
+  background: var(--state-done);
+}
+.live-pill.stale .live-dot {
+  background: var(--state-cancelled);
+}
+.live-pill.disconnected .live-dot,
+.live-pill.refused .live-dot {
+  background: var(--state-failed);
+}
+.tabs button[aria-selected="true"] {
+  border-color: var(--text);
+}
+.follow-summary {
+  margin: 0 0 16px;
+  font-weight: 600;
+}
+.follow-queue {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+}
+.queue {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.queue-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 220px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--page-background);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.queue-item:hover {
+  border-color: var(--text);
+}
+.queue-item .item-badge {
+  background: var(--text);
+  color: var(--surface);
+}
+.queue-item .blocks {
+  color: var(--state-cancelled);
+  font-weight: 600;
+}
+.follow-tree {
+  width: 100%;
+  border-collapse: collapse;
+}
+.follow-tree td,
+.follow-tree th {
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.follow-tree thead th {
+  border-top: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.follow-tree .target-branch th {
+  background: var(--page-background);
+}
+.follow-tree code,
+.side-panel code {
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}
+/* The display choices of the Follow tree: they fade or remove rows, never change a fact. */
+.follow-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+}
+/* Read by a screen reader, not drawn. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.follow-filters label {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+}
+.follow-tree tr.faded td {
+  opacity: var(--unpicked-opacity);
+}
+/* A row of the Follow tree opens its panel: the name reads as a link, with an arrow
+   towards the panel, and the whole row lights up under the pointer. */
+.node-pick {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.node-pick::after {
+  content: " ›" / "";
+  color: var(--text-muted);
+}
+.follow-tree tbody tr:has(.node-pick) {
+  cursor: pointer;
+}
+.follow-tree tbody tr:has(.node-pick):hover td {
+  background: var(--page-background);
+}
+.node-pick[aria-pressed="true"] {
+  background: var(--page-background);
+  box-shadow: 0 0 0 2px var(--text);
+}
+.integration-row td {
+  background: var(--page-background);
+}
+.drift-tag {
+  color: var(--state-cancelled);
+  font-weight: 600;
+}
+.size.over-target {
+  color: var(--state-cancelled);
+  font-weight: 600;
+}
+.size.over-limit {
+  color: var(--state-failed);
+  font-weight: 600;
+}
+/* The marks of the steps: the agent's, a gap, then what comes after the agent. */
+.step-marks {
+  white-space: nowrap;
+}
+.step-group {
+  display: inline-flex;
+  gap: 2px;
+  margin-right: 10px;
+  vertical-align: middle;
+}
+.step-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--state-waiting);
+  border-radius: 3px;
+  color: var(--state-waiting);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.step-mark.attested {
+  border-radius: 50%;
+}
+.step-mark.done {
+  border-color: var(--state-done);
+  background: var(--state-done);
+  color: var(--surface);
+}
+.step-mark.running {
+  border-color: var(--state-running);
+  color: var(--state-running);
+}
+.step-mark.yours {
+  border-color: var(--state-yours);
+  background: var(--state-yours);
+  color: var(--surface);
+}
+.step-mark.cancelled {
+  border-color: var(--state-cancelled);
+  color: var(--state-cancelled);
+}
+.step-mark.failed {
+  border-color: var(--state-failed);
+  background: var(--state-failed);
+  color: var(--surface);
+}
+.step-mark.not-applicable {
+  border-color: transparent;
+}
+.node-status {
+  font-weight: 600;
+}
+.node-status.merged,
+.node-status.ready {
+  color: var(--state-done);
+}
+.node-status.running {
+  color: var(--state-running);
+}
+.node-status.question {
+  color: var(--state-to-decide);
+}
+.node-status.failed {
+  color: var(--state-problem);
+}
+.node-status.blocked,
+.node-status.planned,
+.node-status.waiting,
+.node-status.reported,
+.node-status.launchable {
+  color: var(--text-muted);
+}
+.developers-move {
+  display: inline-block;
+  margin: 0 0 4px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--surface);
+  font-weight: 600;
+  text-decoration: none;
+}
+.step-list {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.step-list li {
+  margin: 0 0 8px;
+}
+.step-list .step-mark {
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.step-state {
+  margin-left: 6px;
+  color: var(--text-muted);
+}
+.step-state.failed {
+  color: var(--state-problem);
+}
+.side-panel .proof-line {
+  margin: 2px 0 0 22px;
+  color: var(--text-muted);
+  font-size: 12px;
+}

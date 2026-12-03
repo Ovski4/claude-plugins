@@ -1,0 +1,168 @@
+// @ts-check
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { checkReportText } from "../scripts/lib/report.mjs"
+import { buildLeaf } from "./support/planFixtures.mjs"
+import {
+  buildReportOfNc1435,
+  buildReviewFindingsOfNc1435,
+  buildSimplifyFindingsOfNc1435,
+  NC_1435_GIT_FACTS,
+  NC_1435_OWNED_FILES,
+} from "./support/sessionFixtures.mjs"
+
+/** @returns {import("../scripts/lib/report.mjs").FactsToCheckReportAgainst} */
+const buildReportCheckFactsOfNc1435 = () => ({
+  leaf: buildLeaf({ id: "3", kind: "logic", owns: [...NC_1435_OWNED_FILES] }),
+  changedFiles: NC_1435_GIT_FACTS.changedFiles,
+  lineCount: 176,
+  declaredMovedLines: 0,
+  pullRequestUrl: "https://github.com/example-org/navixis/pull/2105",
+  acceptedFindings: {
+    simplify: buildSimplifyFindingsOfNc1435(),
+    review: buildReviewFindingsOfNc1435(),
+  },
+})
+
+/**
+ * @param {object} report
+ * @param {Partial<import("../scripts/lib/report.mjs").FactsToCheckReportAgainst>} [factChanges]
+ */
+const listProblems = (report, factChanges = {}) =>
+  checkReportText(JSON.stringify(report), {
+    ...buildReportCheckFactsOfNc1435(),
+    ...factChanges,
+  }).problems
+
+test("the report of a real leaf is accepted", () => {
+  const report = buildReportOfNc1435()
+  assert.deepEqual(
+    checkReportText(JSON.stringify(report), buildReportCheckFactsOfNc1435()),
+    { problems: [], report },
+  )
+  // A repo that turned the reviews off has no findings file to compare the counts with.
+  assert.deepEqual(listProblems(report, { acceptedFindings: {} }), [])
+})
+
+test("a report of the wrong shape gives its problems and no report", () => {
+  assert.deepEqual(
+    checkReportText(
+      JSON.stringify({
+        ...buildReportOfNc1435(),
+        prUrl: "",
+        questions: [{ id: "q1", text: "Keep it?", options: ["yes"] }],
+        regression: { pairs: 34 },
+        summary: "all good",
+      }),
+      buildReportCheckFactsOfNc1435(),
+    ),
+    {
+      problems: [
+        '"summary" is not a known field',
+        '"prUrl" must be a non-empty text',
+        '"questions[0].options" must hold 2 to 4 item(s), it holds 1',
+        '"regression.differingPixels" is missing',
+      ],
+      report: null,
+    },
+  )
+})
+
+test("what a script can compute is compared with what the report says", () => {
+  const report = buildReportOfNc1435()
+  assert.deepEqual(
+    listProblems(
+      {
+        ...report,
+        prUrl: "https://github.com/example-org/navixis/issues/2105",
+        diffLines: 170,
+        movedLines: 171,
+        findings: {
+          simplify: { kept: 2, skipped: 1 },
+          review: { kept: 3, skipped: 2 },
+        },
+        questions: [
+          { ...report.questions[0], recommended: 3 },
+          { ...report.questions[0], recommended: 2 },
+        ],
+        filesTouched: ["e2e/src/seed/historyLeftovers.ts", "e2e/package.json"],
+      },
+      {
+        changedFiles: [
+          ...NC_1435_GIT_FACTS.changedFiles,
+          { path: "e2e/src/seed/index.ts", change: "modified", addedLines: 2 },
+          { path: "e2e/src/seed/old.ts", change: "deleted", addedLines: 0 },
+        ],
+      },
+    ),
+    [
+      '"prUrl" is https://github.com/example-org/navixis/issues/2105, and the pull request of the leaf\'s branch is https://github.com/example-org/navixis/pull/2105',
+      '"movedLines" is 171, and 0 line(s) were declared as only moved before the gate (pr-tree lines --moved <n>)',
+      '"diffLines" is 170, and the leaf\'s diff counts 176 added or modified lines (pr-tree lines)',
+      '"findings.simplify" says 2 kept and 1 skipped, and the accepted findings file holds 2 kept and 2 skipped',
+      '"findings.review" says 3 kept and 2 skipped, and the accepted findings file holds 2 kept and 2 skipped',
+      'the review finding "countHistoryRowsBySeedSerialNumber has no test." is left to the question "q2", which "questions" does not hold',
+      'two questions share the id "q1"',
+      'the question "q1" recommends the option 3, and its options are numbered from 0 to 2',
+      '"filesTouched" lacks a file of the diff: e2e/tests/guards/historyLeftovers.test.ts',
+      '"filesTouched" lacks a file of the diff: e2e/src/seed/index.ts',
+      '"filesTouched" lacks a file of the diff: e2e/src/seed/old.ts',
+      '"filesTouched" names a file the diff does not change: e2e/package.json',
+      '"sharedFilesTouched" lacks an existing file the plan does not give to the leaf: e2e/src/seed/index.ts',
+      '"sharedFilesTouched" lacks an existing file the plan does not give to the leaf: e2e/src/seed/old.ts',
+    ],
+  )
+})
+
+test("the report names the pull request GitHub has for the leaf's branch", () => {
+  const report = buildReportOfNc1435()
+  assert.deepEqual(listProblems(report, { pullRequestUrl: null }), [
+    "the leaf's branch has no pull request on GitHub: open the draft PR before the report",
+  ])
+  assert.deepEqual(
+    listProblems(report, {
+      pullRequestUrl: "https://github.com/example-org/navixis/pull/2104",
+    }),
+    [
+      '"prUrl" is https://github.com/example-org/navixis/pull/2105, and the pull request of the leaf\'s branch is https://github.com/example-org/navixis/pull/2104',
+    ],
+  )
+})
+
+test("the report waits for the findings files, names the existing files it touched outside the plan, and gives the moved lines the agent declared", () => {
+  const report = buildReportOfNc1435()
+  assert.deepEqual(
+    listProblems(report, {
+      acceptedFindings: { simplify: null, review: null },
+    }),
+    [
+      "no findings file was accepted for simplify: register it first (pr-tree findings simplify <file>)",
+      "no findings file was accepted for review: register it first (pr-tree findings review <file>)",
+    ],
+  )
+  const sharedFile = "e2e/src/seed/index.ts"
+  assert.deepEqual(
+    listProblems(
+      {
+        ...report,
+        filesTouched: [...report.filesTouched, sharedFile],
+        sharedFilesTouched: [
+          { path: sharedFile, why: "Exports the new module." },
+        ],
+        movedLines: 60,
+      },
+      {
+        declaredMovedLines: 60,
+        changedFiles: [
+          ...NC_1435_GIT_FACTS.changedFiles,
+          { path: sharedFile, change: "modified", addedLines: 0 },
+        ],
+      },
+    ),
+    [],
+  )
+  // Lines declared as moved before the gate, and left out of the report.
+  assert.deepEqual(listProblems(report, { declaredMovedLines: 60 }), [
+    '"movedLines" is absent, and 60 line(s) were declared as only moved before the gate (pr-tree lines --moved <n>)',
+  ])
+})

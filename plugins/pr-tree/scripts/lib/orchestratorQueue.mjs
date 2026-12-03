@@ -1,0 +1,239 @@
+// @ts-check
+// What waits for the orchestrator, in the order to do it, each item with what to run:
+// what `pr-tree next` prints. Pure.
+// TODO: missing, with what brings each: `review-plan` and `respond-review` (the review
+// of the plan by a fresh agent); `run-held-back`; `lockfile-uncovered` and
+// `unlinked-thread` (the steps `ci` and `pr` do not tell them yet); `update-stacked`;
+// `sync-jira` (the reading of Jira); `retrospective`.
+import { listItemsOfBranches } from "./orchestratorQueueOfBranches.mjs"
+import { describeAnswer } from "./describeAnswer.mjs"
+import { findStepOfChecklist } from "./stepCatalog.mjs"
+
+/**
+ * @typedef {"apply-correction" | "approve-plan" | "apply-answer" | "check-report" | "rerun-ci" | "launch-follow-up" | "launch" | "offer-wave" | "open-integration-pr" | "cleanup" | "stalled" | "retarget"} OrchestratorItemType
+ * `apply-correction`: the developer asked to change the plan. `approve-plan`: they
+ * approved it. `apply-answer`: they answered a leaf's question. `check-report`: an
+ * agent reported and nobody checked its work. `rerun-ci`: a check of a pull request was
+ * cancelled. `launch-follow-up`: the developer asked for changes on a leaf they read.
+ * `launch`: they picked a leaf to launch and a slot is free. `offer-wave`: a slot is
+ * free, leaves can be launched and none is picked. `open-integration-pr`: every leaf of
+ * a feature branch is merged and the branch has no pull request. `cleanup`: a merged
+ * leaf still has its worktree or its branch in this clone. `stalled`: an agent at work
+ * left no trace for a while. `retarget`: a stacked pull request still targets the
+ * branch of a leaf that is merged.
+ */
+/**
+ * @typedef {object} OrchestratorItem
+ * @property {OrchestratorItemType} type
+ * @property {string | null} leaf the leaf it is about; null when it is about the plan or
+ *   a feature branch
+ * @property {string} reason why it waits, in one line
+ * @property {string} action what the orchestrator does, with the commands to run
+ * @property {WaveToOffer} [wave] for `offer-wave`: what the developer picks from
+ */
+/**
+ * @typedef {object} WaveToOffer
+ * @property {string[]} leaves the leaves that can be launched now, in the plan's order
+ * @property {number} freeSlots how many of them can be launched together
+ * @property {string[]} proposed the first of them, in the plan's order, up to the free
+ *   slots, leaving out a leaf that uses an exclusive resource an agent at work or an
+ *   earlier proposed leaf holds: a pick `pr-tree launch` takes as it is
+ */
+
+// The order of the spec's § 11.1: the plan first, then what holds an agent's work or
+// the developer's review back.
+const TYPES_IN_ORDER = /** @type {OrchestratorItemType[]} */ ([
+  "apply-correction",
+  "approve-plan",
+  "apply-answer",
+  "check-report",
+  "rerun-ci",
+  "launch-follow-up",
+  "launch",
+  "offer-wave",
+  "open-integration-pr",
+  "cleanup",
+  "stalled",
+  "retarget",
+])
+
+// The inbox types that ask for a change of plan.json, which only the orchestrator writes.
+const TYPES_THAT_CHANGE_THE_PLAN = [
+  "plan-correction",
+  "plan-setting",
+  "plan-answer",
+]
+
+/**
+ * @param {import("./inbox.mjs").InboxItem} item one that changes the plan
+ * @returns {string} what the developer asked, in one line
+ */
+function describeChangeOfPlan(item) {
+  if (item.type === "plan-setting")
+    return `the developer set ${item.setting} to ${JSON.stringify(item.value)}`
+  if (item.type === "plan-answer")
+    return `the developer answered the plan's question ${item.question}: ${[
+      item.option !== undefined && `option ${item.option}, from 0`,
+      item.words !== undefined && `« ${item.words} »`,
+    ]
+      .filter(Boolean)
+      .join(", ")}`
+  return `the developer corrects ${item.leaf === undefined ? "the plan" : `the leaf ${item.leaf}`}: « ${item.words} »`
+}
+
+/**
+ * @typedef {object} FactsOfOrchestratorQueue
+ * @property {string} story the story's key, as the commands take it
+ * @property {{ hash: string, isApproved: boolean }} plan the hash of the plan as it is,
+ *   and whether it is the plan the developer approved
+ * @property {import("./computeState.mjs").Group[]} groups
+ * @property {Record<string, string[]>} usesOfLeaves per leaf id, the exclusive
+ *   resources it uses
+ * @property {import("./inbox.mjs").InboxItem[]} inboxItems the items of the plan's
+ *   inbox the orchestrator has not acted on yet
+ * @property {Record<string, import("./leafFacts.mjs").LeafFacts>} factsOfLeaves per leaf id
+ * @property {Record<string, import("./orchestratorQueueOfBranches.mjs").LeftInClone>} leftInCloneOfLeaves
+ *   per leaf id
+ * @property {{ taken: number, total: number }} slots the agents at work, and how many
+ *   the plan lets work together
+ * @property {string} mainBranch the branch the feature branches go to
+ * @property {string} now ISO 8601 in UTC
+ */
+
+/**
+ * @param {FactsOfOrchestratorQueue} facts
+ * @returns {OrchestratorItem[]} by type, in the order to do them; within a type, the
+ *   inbox's order, then the plan's
+ */
+export function buildOrchestratorQueue(facts) {
+  const { story, plan, groups, inboxItems } = facts
+  const items = listItemsOfBranches(facts)
+  for (const item of inboxItems) {
+    if (TYPES_THAT_CHANGE_THE_PLAN.includes(item.type))
+      items.push({
+        type: "apply-correction",
+        leaf: item.leaf ?? null,
+        reason: describeChangeOfPlan(item),
+        action: `change plan.json, then: pr-tree plan render ${story}${item.leaf === undefined ? "" : ` --corrected ${item.leaf}`}; pr-tree inbox done ${story} ${item.id}`,
+      })
+    if (item.type === "plan-approved") {
+      // An approval stands for the plan the developer read: `plan approve` refuses
+      // another one, and a plan approved already needs none.
+      const isOfPlanAsItIs = item.planHash === plan.hash && !plan.isApproved
+      items.push({
+        type: "approve-plan",
+        leaf: null,
+        reason: isOfPlanAsItIs
+          ? "the developer approved the plan"
+          : plan.isApproved
+            ? "the developer's approval in the inbox is of a plan that is approved already"
+            : "the developer approved the plan, which changed since",
+        action: isOfPlanAsItIs
+          ? `pr-tree plan approve ${story} --inbox ${item.id}`
+          : `pr-tree inbox done ${story} ${item.id}${plan.isApproved ? "" : "; then ask the developer to read the plan as it is and approve it again"}`,
+      })
+    }
+  }
+  for (const group of groups) {
+    for (const leaf of group.leaves) {
+      /** @param {string} stepId */
+      const stateOfStep = (stepId) =>
+        findStepOfChecklist(leaf.steps, stepId).state
+      for (const question of leaf.questions)
+        if (question.status === "answered")
+          items.push({
+            type: "apply-answer",
+            leaf: leaf.id,
+            // A questions.json changed by hand may mark a question answered and
+            // hold no answer.
+            reason: `the developer answered the question ${question.id} « ${question.text} »${question.answer ? `: « ${describeAnswer(question)} »` : ""}`,
+            action: `act on the answer, then: pr-tree question apply ${story} ${question.id} --how <commit|no-change|new-leaf|designer-asked|brief-note>`,
+          })
+      if (
+        leaf.pr &&
+        leaf.status !== "merged" &&
+        stateOfStep("report") === "done" &&
+        !["done", "not-applicable"].includes(stateOfStep("orchestrator-check"))
+      )
+        items.push({
+          type: "check-report",
+          leaf: leaf.id,
+          reason: `the agent of the leaf ${leaf.id} reported, and its work is not checked at the last commit of its pull request #${leaf.pr.number}`,
+          action: `pr-tree check ${leaf.id} --story ${story}`,
+        })
+      if (leaf.pr?.state === "open" && stateOfStep("ci") === "cancelled")
+        items.push({
+          type: "rerun-ci",
+          leaf: leaf.id,
+          reason: `a check of the pull request #${leaf.pr.number} of the leaf ${leaf.id} was cancelled`,
+          action: buildRerunAction(leaf.launch.branch),
+        })
+    }
+    const integration = group.integration
+    if (
+      integration?.pr?.state === "open" &&
+      findStepOfChecklist(integration.steps, "ci").state === "cancelled"
+    )
+      items.push({
+        type: "rerun-ci",
+        leaf: null,
+        reason: `a check of the pull request #${integration.pr.number} of ${group.branch} was cancelled`,
+        action: buildRerunAction(group.branch),
+      })
+  }
+  // The sort keeps the order the items were found in within a type.
+  return items.sort(
+    (item, other) =>
+      TYPES_IN_ORDER.indexOf(item.type) - TYPES_IN_ORDER.indexOf(other.type),
+  )
+}
+
+/**
+ * @param {string | null} branch the head of the pull request whose check was cancelled
+ * @returns {string} how to start the cancelled run again: GitHub's answer kept by
+ *   pr-tree names the checks, not their runs
+ */
+const buildRerunAction = (branch) =>
+  `gh run list --branch ${branch} --status cancelled, then for each run: gh run rerun <run>`
+
+/**
+ * @param {string} story the story's key
+ * @param {OrchestratorItem[]} queue
+ * @returns {string} the queue for the orchestrator: each item with why it waits, then
+ *   what to run
+ */
+export const describeOrchestratorQueue = (story, queue) =>
+  queue.length === 0
+    ? `Nothing waits for the orchestrator on ${story}. Run pr-tree wait ${story} to be told when something does.`
+    : [
+        `What waits for the orchestrator on ${story}, in the order to do it:`,
+        ...queue.flatMap(({ type, reason, action }, position) => [
+          `${position + 1}. ${type}: ${reason}`,
+          `   Do: ${action}`,
+        ]),
+      ].join("\n")
+
+// The types the orchestrator cannot end by itself: a wave to offer waits for the
+// developer's pick, an agent that left no trace may only be slow.
+const TYPES_LEFT_WAITING = ["offer-wave", "stalled"]
+
+/**
+ * What ends a `pr-tree wait`: every item the orchestrator can act on, and, of the types
+ * it cannot end by itself, those the queue did not hold when the wait started. An item
+ * that reached the queue just before the wait started is so never missed.
+ * @param {OrchestratorItem[]} queueAtStart the queue when the wait started
+ * @param {OrchestratorItem[]} queue the queue as it is
+ * @returns {OrchestratorItem[]}
+ */
+export function listItemsThatEndWait(queueAtStart, queue) {
+  // Told by its type, its leaf and what to run: a reason may hold a count that changes
+  // while nothing new waits, such as the minutes without a trace.
+  /** @param {OrchestratorItem} item */
+  const nameItem = ({ type, leaf, action }) => [type, leaf, action].join("\n")
+  const namesAtStart = queueAtStart.map(nameItem)
+  return queue.filter(
+    (item) =>
+      !TYPES_LEFT_WAITING.includes(item.type) ||
+      !namesAtStart.includes(nameItem(item)),
+  )
+}

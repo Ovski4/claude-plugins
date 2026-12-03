@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="/*PROJECT_LANGUAGE*/">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title></title>
+    <style>
+      /*PAGE_STYLES*/
+    </style>
+  </head>
+  <body>
+    <!--PAGE_HEADER-->
+    <p
+      class="page-banner"
+      id="banner"
+      data-text="banner.changed-since-approval"
+      hidden
+    ></p>
+    <p class="page-banner" id="plan-outdated" role="status" hidden>
+      <span data-text="banner.outdated"></span>
+      <button type="button" id="plan-reload" data-text="banner.reload"></button>
+    </p>
+    <nav class="tabs" role="tablist" data-text-aria-label="tabs.label">
+      <button
+        type="button"
+        role="tab"
+        id="tab-plan"
+        aria-controls="plan-view"
+        data-text="tabs.plan"
+      ></button>
+      <button
+        type="button"
+        role="tab"
+        id="tab-follow"
+        aria-controls="follow-view"
+        data-text="tabs.follow"
+      ></button>
+    </nav>
+    <main>
+      <div id="follow-view" role="tabpanel" aria-labelledby="tab-follow" hidden>
+        <p class="page-banner" id="follow-banner" hidden></p>
+        <p class="follow-summary" id="follow-summary"></p>
+        <section class="card follow-queue">
+          <h2 class="section-heading" id="queue-title"></h2>
+          <ul class="queue" id="queue"></ul>
+          <p class="page-hint" id="queue-empty" hidden></p>
+        </section>
+        <ul class="legend" id="follow-legend"></ul>
+        <fieldset class="follow-filters" id="follow-filters"></fieldset>
+        <p class="page-hint" data-text="follow.hint"></p>
+        <div class="capture-beside-panel">
+          <section class="card breakdown">
+            <h2 class="section-heading" data-text="tree.title"></h2>
+            <div class="breakdown-scroll">
+              <table class="follow-tree" id="follow-tree"></table>
+            </div>
+          </section>
+          <aside class="side-panel card" id="follow-panel"></aside>
+        </div>
+      </div>
+      <div id="plan-view" role="tabpanel" aria-labelledby="tab-plan">
+        <p class="page-hint" data-text="plan.hint"></p>
+        <div class="capture-beside-panel">
+          <section class="card breakdown">
+            <h2 class="section-heading" data-text="breakdown.title"></h2>
+            <div class="breakdown-scroll">
+              <table id="breakdown"></table>
+            </div>
+          </section>
+          <aside class="side-panel card" id="leaf-panel"></aside>
+        </div>
+        <section class="card plan-facts" id="plan-facts"></section>
+        <div class="dialog-veil" id="dialog-veil" hidden>
+          <div
+            class="dialog card"
+            id="brief-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="brief-title"
+            hidden
+          >
+            <h2 class="section-heading" id="brief-title"></h2>
+            <pre id="brief-text" tabindex="0"></pre>
+            <button
+              type="button"
+              id="brief-close"
+              data-text="panel.brief.close"
+            ></button>
+          </div>
+          <div
+            class="dialog card"
+            id="approval-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="approval-title"
+            hidden
+          >
+            <h2
+              class="section-heading"
+              id="approval-title"
+              data-text="approve.dialog.title"
+            ></h2>
+            <label class="review-check">
+              <input type="checkbox" id="approval-agreed" />
+              <span data-text="approve.sentence"></span>
+            </label>
+            <p
+              class="page-hint"
+              id="approval-hint"
+              data-text="approve.paste"
+            ></p>
+            <div class="dialog-actions">
+              <button
+                type="button"
+                id="approval-confirm"
+                data-text="approve.confirm"
+                disabled
+              ></button>
+              <button
+                type="button"
+                id="approval-cancel"
+                class="quiet-action"
+                data-text="approve.cancel"
+              ></button>
+            </div>
+          </div>
+        </div>
+        <aside class="feedback" id="feedback">
+          <div class="feedback-summary">
+            <p class="review-count" id="review-count"></p>
+            <button
+              type="button"
+              id="review-next"
+              data-text="review.next"
+            ></button>
+            <p class="feedback-count" id="feedback-count"></p>
+            <button
+              type="button"
+              id="feedback-hand-over"
+              data-text="corrections.copy"
+              hidden
+            ></button>
+            <button
+              type="button"
+              id="feedback-reset"
+              class="quiet-action"
+              data-text="corrections.reset"
+              hidden
+            ></button>
+            <p class="approval-invitation" id="approval-status" hidden></p>
+            <button
+              type="button"
+              id="approve-button"
+              data-text="approve.button"
+              hidden
+            ></button>
+            <p
+              class="hand-over-note"
+              id="hand-over-note"
+              role="status"
+              hidden
+            ></p>
+            <ul class="feedback-lines" id="feedback-lines"></ul>
+            <textarea id="feedback-text" rows="4" readonly hidden></textarea>
+          </div>
+        </aside>
+      </div>
+    </main>
+    <!-- Written by pr-tree snapshot, or by the server: everything the page draws, worked
+         out by lib/planPage.mjs. -->
+    <script type="application/json" id="page-data">
+      /*PAGE_DATA*/
+    </script>
+    <script>
+      /*PAGE_SCRIPT*/
+    </script>
+  </body>
+</html>
