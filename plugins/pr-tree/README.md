@@ -5,7 +5,7 @@ draft PR each. `pr-tree` keeps, for each leaf, the checklist of what its agent d
 the proof of each step, so that the developer and the session that orchestrates the agents
 know what happened without rebuilding it by hand.
 
-The full design is in [SPEC.md](SPEC.md). **Its first three steps are built** (SPEC § 18):
+The full design is in [SPEC.md](SPEC.md). **Its first four steps are built** (SPEC § 18):
 
 - **the core** (M1): an agent records its steps from its worktree, a gate refuses the PR
   while a step is missing, and `status` prints each leaf's checklist;
@@ -13,10 +13,14 @@ The full design is in [SPEC.md](SPEC.md). **Its first three steps are built** (S
   rules, shown to the developer in a page, and approved with their own words;
 - **following, read-only** (M3): the pull requests are read from GitHub, each leaf gets
   a status, what waits for the developer is listed in order, what departs from the plan
-  is named, and a page served on the developer's machine shows it all and follows it.
+  is named, and a page served on the developer's machine shows it all and follows it;
+- **the loop** (M4): the page sends the developer's moves (corrections, approval,
+  answers, changes asked, the wave picked) to the plan's inbox; `next` and `wait` tell
+  the orchestrator what to do, and `launch`, `check`, `question apply` and `cleanup` do
+  it. It is accepted on throwaway repos; its run on a real story is still to come.
 
-Launching the agents and the orchestrator's loop are not built yet; the last section
-lists what that means in practice.
+The skills that teach the orchestrator and the agents to use it (M5) are not built yet;
+the last section lists what else is not.
 
 Two rules run through everything:
 
