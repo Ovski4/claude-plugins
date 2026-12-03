@@ -7,6 +7,7 @@ import { CommandFailure, EXIT_CODE_NOT_USABLE } from "./lib/commandFailure.mjs"
 import { branchCommand } from "./commands/branch.mjs"
 import { captureBeforeCommand } from "./commands/captureBefore.mjs"
 import { checkCommand } from "./commands/check.mjs"
+import { cleanupCommand } from "./commands/cleanup.mjs"
 import { findingsCommand } from "./commands/findings.mjs"
 import { gateCommand } from "./commands/gate.mjs"
 import {
@@ -80,6 +81,7 @@ const COMMANDS = {
   "question apply": questionApplyCommand,
   check: checkCommand,
   next: nextCommand,
+  cleanup: cleanupCommand,
   run: runCommand,
   "capture before": captureBeforeCommand,
   lines: linesCommand,

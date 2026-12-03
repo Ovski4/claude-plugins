@@ -338,3 +338,24 @@ export const addWorktree = (repoFolder, worktree, branch, base) =>
     branch,
     base,
   )
+
+/**
+ * @param {string} repoFolder the main checkout
+ * @param {string} worktree the absolute path of a worktree whose folder exists
+ * @throws {Error} when Git refuses: the worktree holds changes that are not committed
+ */
+export const removeWorktree = (repoFolder, worktree) =>
+  runGit(repoFolder, "worktree", "remove", worktree)
+
+/**
+ * Deletes a local branch no worktree is on any more, even when Git does not see it as
+ * merged: a pull request merged by squashing leaves no trace of the branch's commits in
+ * its target.
+ * @param {string} repoFolder the main checkout
+ * @param {string} branch
+ */
+export function deleteLocalBranch(repoFolder, branch) {
+  // A worktree whose folder was deleted by hand still holds its branch until then.
+  runGit(repoFolder, "worktree", "prune")
+  runGit(repoFolder, "branch", "--quiet", "-D", branch)
+}
