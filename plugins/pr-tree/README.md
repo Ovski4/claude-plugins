@@ -68,6 +68,19 @@ plans and approves the same story, writes its first leaf, starts the server, the
 GitHub: the pull request is opened, a check is cancelled, it is marked ready, it is
 merged. After each change it prints what the server shows. No real pull request is opened: GitHub is played by a stand-in. It prints the page's address; with `PAUSE=1` it waits for Enter before each change, so that the page can be watched in a browser.
 
+```
+plugins/pr-tree/tests/demo/loop-demo.sh
+```
+
+plays the loop on the same story, with a folder as the remote: the developer picks the
+wave, `pr-tree wait` ends on it and the orchestrator runs what its `Do:` line says
+(`launch`, then `inbox done`); the leaf's agent asks a question in its report, the
+orchestrator checks the report, the developer answers, and the orchestrator applies the
+answer with `question apply`. A terminal has no button to click: each move of the
+developer is sent with `curl` to `POST /api/plans/NC-1499/inbox`, the same items the
+page's button sends. It prints the page's address; with `PAUSE=1` it waits for Enter
+before each step.
+
 ## Planning a story
 
 ```
