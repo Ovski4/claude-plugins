@@ -17,16 +17,17 @@ export GIT_COMMITTER_NAME=Demo GIT_COMMITTER_EMAIL=demo@example.com
 export PR_TREE_FAKE_GH="$DEMO/github" PATH="$PLUGIN/tests/support/fakeGh:$PATH"
 mkdir -p "$PR_TREE_FAKE_GH"
 # github_has_pull_request <head branch> <number> <base branch> [<changes>]: from now on
-# GitHub has this pull request: a draft reviewed by its author, its checks green, unless
-# <changes> says otherwise, as a JavaScript object of what buildPullRequestNode takes
+# GitHub has this pull request: a draft reviewed by its author, its checks green, at the
+# last commit of <head branch> when $REPO has that branch, unless <changes> says otherwise, as a JavaScript object of what buildPullRequestNode takes
 # (tests/support/githubFixtures.mjs): '{ isDraft: false }'.
 github_has_pull_request() {
-  HEAD_BRANCH=$1 NUMBER=$2 BASE_BRANCH=$3 node --input-type=module --eval "
+  HEAD_COMMIT=$(git -C "$REPO" rev-parse --verify --quiet "$1" || true) \
+    HEAD_BRANCH=$1 NUMBER=$2 BASE_BRANCH=$3 node --input-type=module --eval "
     import fs from 'node:fs'
     import { buildCheckRun, buildPullRequestNode, buildReadyEvent } from '$PLUGIN/tests/support/githubFixtures.mjs'
-    const { HEAD_BRANCH, NUMBER, BASE_BRANCH, PR_TREE_FAKE_GH } = process.env
+    const { HEAD_BRANCH, HEAD_COMMIT, NUMBER, BASE_BRANCH, PR_TREE_FAKE_GH } = process.env
     fs.writeFileSync(PR_TREE_FAKE_GH + '/pullRequests.json', JSON.stringify({
-      [HEAD_BRANCH]: [buildPullRequestNode({ number: Number(NUMBER), base: BASE_BRANCH, ...(${4:-null}) })],
+      [HEAD_BRANCH]: [buildPullRequestNode({ number: Number(NUMBER), base: BASE_BRANCH, ...(HEAD_COMMIT && { headCommit: HEAD_COMMIT }), ...(${4:-null}) })],
     }))"
 }
 

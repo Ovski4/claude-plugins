@@ -14,13 +14,19 @@ export const LEAF_BASE = "feature/NC-1520"
  * The agent of the leaf 4.2 opened its draft pull request: GitHub has it from now on.
  * @param {import("./temporaryRepo.mjs").TemporaryRepo} repo
  * @param {Parameters<typeof buildPullRequestNode>[0]} [changes] what differs from a
- *   draft into the leaf's target branch, reviewed by its author, its checks green
+ *   draft into the leaf's target branch, reviewed by its author, its checks green, at
+ *   the last commit of the leaf's branch
  */
 export const openPullRequestOfLaunchedLeaf = (repo, changes = {}) =>
   writeGithubAnswers(repo, {
     pullRequests: {
       [LEAF_BRANCH]: [
-        buildPullRequestNode({ number: 2105, base: LEAF_BASE, ...changes }),
+        buildPullRequestNode({
+          number: 2105,
+          base: LEAF_BASE,
+          headCommit: repo.git("", "rev-parse", LEAF_BRANCH),
+          ...changes,
+        }),
       ],
     },
   })

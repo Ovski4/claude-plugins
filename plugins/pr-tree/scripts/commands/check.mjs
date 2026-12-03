@@ -61,6 +61,12 @@ export const checkCommand = {
         branch !== undefined && !report && "its agent has not reported",
         branch !== undefined && !pr && "its branch has no pull request",
         branch !== undefined && !git && "its branch is gone from this clone",
+        // The files and the diffs to read are those of this clone's branch: they are
+        // the pull request's only when both are at the same commit.
+        git &&
+          pr &&
+          git.head !== pr.headCommit &&
+          `its branch is at ${git.head} in this clone and its pull request at ${pr.headCommit}: bring both to the same commit (git pull or git push in its worktree)`,
       ]),
       EXIT_CODE_NOT_USABLE,
     )

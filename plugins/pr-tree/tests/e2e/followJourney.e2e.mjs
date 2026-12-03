@@ -70,6 +70,7 @@ test("the page follows a leaf from its agent's last steps to its merge: PR opene
             number: 2105,
             base: "feature/NC-1520",
             body: PULL_REQUEST_BODY,
+            headCommit: repo.git("", "rev-parse", LEAF_BRANCH),
             ...changes,
           }),
         ],

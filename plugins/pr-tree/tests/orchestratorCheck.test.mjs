@@ -53,13 +53,14 @@ test("check prints what the orchestrator has to read, then accepts a check.json 
     { questions: [ASKED_QUESTION] },
     { isChecked: false },
   )
+  const branchHead = repo.git("", "rev-parse", "NC-1520-day-timeline")
   const printed = check("4.2")
   assert.match(
-    printed,
-    /^0 What to check of the leaf 4\.2 « Compact day timeline », beside its report:\nPull request #2105, at 10e7f9c91a7209a0f723fccf607189070c7a786a: https:\/\/github\.com\/example-org\/navixis\/pull\/2105\nExisting files the leaf changed, each to read:\n {2}- services\/frontend\/src\/dayTimeline\.tsx: git -C '\S+' diff -M [0-9a-f]{40}\.\.[0-9a-f]{40} -- 'services\/frontend\/src\/dayTimeline\.tsx'\n/,
+    printed.replaceAll(branchHead, PR_HEAD),
+    /^0 What to check of the leaf 4\.2 « Compact day timeline », beside its report:\nPull request #2105, at 10e7f9c91a7209a0f723fccf607189070c7a786a: https:\/\/github\.com\/example-org\/navixis\/pull\/2105\nExisting files the leaf changed, each to read:\n {2}- services\/frontend\/src\/dayTimeline\.tsx: git -C '\S+' diff -M [0-9a-f]{40}\.\.10e7f9c91a7209a0f723fccf607189070c7a786a -- 'services\/frontend\/src\/dayTimeline\.tsx'\n/,
   )
   assert.match(
-    printed,
+    printed.replaceAll(branchHead, PR_HEAD),
     /\nIts questions for the developer:\n {2}- 4\.2\/1 \(open\): Keep the 24 columns on a phone\?\nNext: write check\.json \(\{ "head": "10e7f9c91a7209a0f723fccf607189070c7a786a", /,
   )
   const readStepStates = () => {
@@ -93,7 +94,7 @@ test("check prints what the orchestrator has to read, then accepts a check.json 
     return check("4.2", "--file", checkFile)
   }
   const goodCheck = {
-    head: PR_HEAD,
+    head: branchHead,
     riskyDiffsRead: ["services/frontend/src/dayTimeline.tsx"],
     drawingDepartures: "none",
   }
@@ -107,7 +108,7 @@ test("check prints what the orchestrator has to read, then accepts a check.json 
       riskyDiffsRead: ["services/frontend/src/week.tsx"],
       drawingDepartures: [{ what: "No empty state", questionId: "4.2/9" }],
     }),
-    `3 ${checkFile} is refused:\n- "head" is 0f3a9c1, and the pull request is at ${PR_HEAD}: check it as it is\n- "riskyDiffsRead" lacks services/frontend/src/dayTimeline.tsx, an existing file the leaf changed\n- "riskyDiffsRead" names services/frontend/src/week.tsx, which is not an existing file the leaf changed\n- the departure "No empty state" names the question 4.2/9, which the leaf did not ask: a choice the design does not draw is the developer's\n`,
+    `3 ${checkFile} is refused:\n- "head" is 0f3a9c1, and the pull request is at ${branchHead}: check it as it is\n- "riskyDiffsRead" lacks services/frontend/src/dayTimeline.tsx, an existing file the leaf changed\n- "riskyDiffsRead" names services/frontend/src/week.tsx, which is not an existing file the leaf changed\n- the departure "No empty state" names the question 4.2/9, which the leaf did not ask: a choice the design does not draw is the developer's\n`,
   )
   assert.equal(
     register({
@@ -115,11 +116,13 @@ test("check prints what the orchestrator has to read, then accepts a check.json 
       drawingDepartures: [{ what: "No empty state", questionId: "4.2/1" }],
       note: "The lockfile is untouched.",
     }),
-    `0 Check accepted for the leaf 4.2, at ${PR_HEAD}. A commit that reaches its pull request asks for a new check.\n`,
+    `0 Check accepted for the leaf 4.2, at ${branchHead}. A commit that reaches its pull request asks for a new check.\n`,
   )
   assert.deepEqual(readStepStates(), ["done", "yours", "to-review"])
   assert.match(
-    repo.runPrTree("", "status", "NC-1499").output,
+    repo
+      .runPrTree("", "status", "NC-1499")
+      .output.replaceAll(branchHead.slice(0, 9), "10e7f9c91"),
     /\n {2}\[x\] 12\. Checked by the orchestrator \(orchestrator-check\): done, attested by file; report and 1 risky diff\(s\) read, 1 departure\(s\) from the design, at 10e7f9c91; The lockfile is untouched\.\n/,
   )
 
@@ -129,9 +132,10 @@ test("check prints what the orchestrator has to read, then accepts a check.json 
     headCommit: "77aa9c91a7209a0f723fccf607189070c7a786a0",
   })
   assert.deepEqual(readStepStates(), ["waiting", "waiting", "reported"])
-  assert.match(
+  // The clone's branch is not at that commit: its diffs are not the pull request's.
+  assert.equal(
     register(goodCheck),
-    /^3 .*check\.json is refused:\n- "head" is 10e7f9c91a7209a0f723fccf607189070c7a786a, and the pull request is at 77aa9c91a7209a0f723fccf607189070c7a786a0: check it as it is\n$/,
+    `2 The leaf 4.2 of NC-1499 cannot be checked now:\n- its branch is at ${branchHead} in this clone and its pull request at 77aa9c91a7209a0f723fccf607189070c7a786a0: bring both to the same commit (git pull or git push in its worktree)\n`,
   )
 
   writeGithubAnswers(repo, { failure: "gh: not logged in" })

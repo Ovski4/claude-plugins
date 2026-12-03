@@ -114,7 +114,7 @@ shown_by_the_server
 pause "the orchestrator checks what the report cannot prove"
 say "The orchestrator reads what the leaf changed and says so: the review is the developer's move"
 run check 2.2
-echo '{ "head": "10e7f9c91a7209a0f723fccf607189070c7a786a", "riskyDiffsRead": [], "drawingDepartures": "none" }' > "$DEMO/check.json"
+echo "{ \"head\": \"$(git -C "$REPO" rev-parse "$BRANCH")\", \"riskyDiffsRead\": [], \"drawingDepartures\": \"none\" }" > "$DEMO/check.json"
 run check 2.2 --file "$DEMO/check.json"
 shown_by_the_server
 

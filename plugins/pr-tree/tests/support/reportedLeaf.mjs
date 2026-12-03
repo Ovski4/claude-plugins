@@ -8,6 +8,7 @@ import path from "node:path"
 import {
   launchLeafInItsWorktree,
   openPullRequestOfLaunchedLeaf,
+  LEAF_BRANCH,
 } from "./launchedLeaf.mjs"
 import { createRepoWithFilledPlan } from "./repoWithPlan.mjs"
 import { buildReportOfNc1435 } from "./sessionFixtures.mjs"
@@ -112,7 +113,7 @@ export function createRepoWithLeafReadyForItsPullRequest(testContext) {
       // The orchestrator reads what the report cannot prove, and says so.
       const checkFile = path.join(path.dirname(repo.root), "check.json")
       repo.write(checkFile, {
-        head: "10e7f9c91a7209a0f723fccf607189070c7a786a",
+        head: repo.git("", "rev-parse", LEAF_BRANCH),
         riskyDiffsRead: ["services/frontend/src/dayTimeline.tsx"],
         drawingDepartures: "none",
       })
