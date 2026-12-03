@@ -117,7 +117,7 @@ const RULE_OF_TYPE = {
         leaves.includes(leafId),
       )
       return [
-        state.waitingInInbox.isWavePickWaiting &&
+        state.waitingInInbox.leavesOfWavePicked.length > 0 &&
           "a pick of leaves to launch already waits for the orchestrator",
         ...listRepeatedValues(leaves).map(
           (leafId) => `the leaf ${leafId} is picked twice`,

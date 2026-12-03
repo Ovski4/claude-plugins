@@ -50,6 +50,7 @@ export const FOLLOW_TEXTS = {
     "queue.wave.slots.several": "{count} emplacements libres",
     "move.wave.send": "Lancer ces feuilles",
     "move.wave.sent": "Vague envoyée : l'orchestrateur lance ces feuilles.",
+    "move.wave.waiting": "Vague envoyée : l'orchestrateur lance {leaves}.",
     "summary.merged": "PR mergées : {merged} sur {leaves}",
     "summary.drift.one": "{count} écart avec le plan",
     "summary.drift.several": "{count} écarts avec le plan",
@@ -157,13 +158,17 @@ export const FOLLOW_TEXTS = {
     "seen.command.skipped": "sautées : {count}",
     "seen.capturesBefore":
       "captures : {count}, prises avant le premier fichier modifié",
-    "seen.code":
-      "commits : {commits} · {lines} lignes sur {target} (limite {limit})",
-    "seen.code.moved": "dont {count} déplacées",
+    "seen.code.one":
+      "commits : {commits} · {count} ligne sur {target} (limite {limit})",
+    "seen.code.several":
+      "commits : {commits} · {count} lignes sur {target} (limite {limit})",
+    "seen.code.moved.one": "dont {count} déplacée",
+    "seen.code.moved.several": "dont {count} déplacées",
     "seen.code.excluded": "sans {globs}",
     "seen.findings":
       "constats retenus : {kept}, un commit chacun · écartés : {skipped} · laissés en question : {questions} · commits recoupés",
-    "seen.report": "questions pour toi : {questions} · {lines} lignes",
+    "seen.report.one": "questions pour toi : {questions} · {count} ligne",
+    "seen.report.several": "questions pour toi : {questions} · {count} lignes",
     "seen.check":
       "rapport et {diffs} diffs à risque lus · écarts avec la maquette : {departures}",
     "seen.check.stale":
@@ -286,6 +291,7 @@ export const FOLLOW_TEXTS = {
     "queue.wave.slots.several": "{count} free slots",
     "move.wave.send": "Launch these leaves",
     "move.wave.sent": "Wave sent: the orchestrator launches these leaves.",
+    "move.wave.waiting": "Wave sent: the orchestrator launches {leaves}.",
     "summary.merged": "Merged PRs: {merged} of {leaves}",
     "summary.drift.one": "{count} drift from the plan",
     "summary.drift.several": "{count} drifts from the plan",
@@ -392,13 +398,17 @@ export const FOLLOW_TEXTS = {
     "seen.command.skipped": "skipped: {count}",
     "seen.capturesBefore":
       "captures: {count}, taken before the first changed file",
-    "seen.code":
-      "commits: {commits} · {lines} lines of {target} (limit {limit})",
-    "seen.code.moved": "of which {count} moved",
+    "seen.code.one":
+      "commits: {commits} · {count} line of {target} (limit {limit})",
+    "seen.code.several":
+      "commits: {commits} · {count} lines of {target} (limit {limit})",
+    "seen.code.moved.one": "of which {count} moved",
+    "seen.code.moved.several": "of which {count} moved",
     "seen.code.excluded": "without {globs}",
     "seen.findings":
       "findings kept: {kept}, one commit each · skipped: {skipped} · left as a question: {questions} · commits cross-checked",
-    "seen.report": "questions for you: {questions} · {lines} lines",
+    "seen.report.one": "questions for you: {questions} · {count} line",
+    "seen.report.several": "questions for you: {questions} · {count} lines",
     "seen.check":
       "report and {diffs} risky diffs read · departures from the design: {departures}",
     "seen.check.stale": "commits reached the PR since: to check again",

@@ -197,20 +197,43 @@ function drawQueueItem(view, item) {
 }
 
 /**
- * Draws the queue's heading with its count, then its cards, or what it says when
- * nothing waits. Nothing while the state is not known.
+ * @param {FollowView} view
+ * @param {string[]} leavesOfWavePicked
+ * @returns {HTMLLIElement} that the leaves picked wait for the orchestrator to launch
+ *   them: the wave's card is gone until it does
+ */
+const drawWaveWaitingNote = ({ translate }, leavesOfWavePicked) =>
+  createElement("li", {}, [
+    createElement("p", {
+      className: "hand-over-note",
+      "data-wave-waiting": leavesOfWavePicked.join(","),
+      text: translate("move.wave.waiting", {
+        leaves: leavesOfWavePicked.join(", "),
+      }),
+    }),
+  ])
+
+/**
+ * Draws the queue's heading with its count, then its cards and the wave picked that
+ * waits for the orchestrator, or what it says when nothing waits. Nothing while the
+ * state is not known.
  * @param {FollowView} view
  */
 export function drawQueue(view) {
   const { translate, state } = view
   const items = state?.developerQueue ?? []
+  const leavesOfWavePicked = state?.waitingInInbox.leavesOfWavePicked ?? []
   getElement("queue-title").textContent = translate("queue.title", {
     count: items.length,
   })
   getElement("queue").replaceChildren(
     ...items.map((item) => drawQueueItem(view, item)),
+    ...(leavesOfWavePicked.length
+      ? [drawWaveWaitingNote(view, leavesOfWavePicked)]
+      : []),
   )
   const emptyText = getElement("queue-empty")
-  emptyText.hidden = !state || items.length > 0
+  // The wave's note stands in for it: the developer's pick is still on its way.
+  emptyText.hidden = !state || items.length > 0 || leavesOfWavePicked.length > 0
   emptyText.textContent = state ? describeEmptyQueue(state, translate) : ""
 }

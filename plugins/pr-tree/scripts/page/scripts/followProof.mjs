@@ -197,7 +197,7 @@ const SEEN_OF_LEAF_STEP = {
     translate("seen.capturesBefore", { count: facts.captures.length }),
   ],
   code: (facts, _state, { translate }) => [
-    translate("seen.code", facts),
+    translate("seen.code", { ...facts, count: facts.lines }),
     ...(facts.movedLines
       ? [translate("seen.code.moved", { count: facts.movedLines })]
       : []),
@@ -224,7 +224,7 @@ const SEEN_OF_LEAF_STEP = {
   report: (facts, _state, { translate }) => [
     translate("seen.report", {
       questions: facts.questions,
-      lines: facts.diffLines,
+      count: facts.diffLines,
     }),
   ],
   "orchestrator-check": (facts, state, { translate }) => [

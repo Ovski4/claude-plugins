@@ -106,7 +106,8 @@ import {
  * @property {boolean} isApprovalWaiting an approval of the plan as it is
  * @property {string[]} leavesWithChangesRequested the leaves the developer asked
  *   changes on
- * @property {boolean} isWavePickWaiting leaves the developer picked to launch
+ * @property {string[]} leavesOfWavePicked the leaves the developer picked to launch,
+ *   in the order picked; empty when no pick waits
  */
 
 /**
@@ -131,7 +132,9 @@ function summarizeWaitingInInbox(inboxItems, planHash) {
     leavesWithChangesRequested: listOfTypes("changes-requested").map(
       (item) => /** @type {string} */ (item.leaf),
     ),
-    isWavePickWaiting: listOfTypes("wave-picked").length > 0,
+    leavesOfWavePicked: listOfTypes("wave-picked").flatMap(
+      (item) => /** @type {string[]} */ (item.leaves),
+    ),
   }
 }
 

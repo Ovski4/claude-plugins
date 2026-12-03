@@ -190,7 +190,7 @@ test("an item is checked against the plan as it is: its leaves, its questions, i
           total: 2,
         },
         waitingInInbox: {
-          isWavePickWaiting: false,
+          leavesOfWavePicked: [],
           leavesWithChangesRequested: [],
           ...waitingInInbox,
         },
@@ -360,7 +360,7 @@ test("an item is checked against the plan as it is: its leaves, its questions, i
       ["1", "launchable", false, false],
       ["4", "to-review", false, true],
     ],
-    { isWavePickWaiting: true, leavesWithChangesRequested: ["4"] },
+    { leavesOfWavePicked: ["1"], leavesWithChangesRequested: ["4"] },
   )
   assert.deepEqual(
     [

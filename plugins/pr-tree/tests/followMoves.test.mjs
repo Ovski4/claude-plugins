@@ -479,3 +479,30 @@ test("a page written as a file gives the wave picked as a text to paste", async 
 Keep it with pr-tree inbox add NC-1499 --type wave-picked --leaves 4`,
   )
 })
+
+test("a wave picked that waits for the orchestrator shows as a lasting note in the queue, in place of the empty queue's sentence", async () => {
+  const stateWithPickWaiting = buildStateWithQuestions([], {
+    inboxItems: [
+      {
+        id: "20261127T090000000Z-00-wave-picked-0a1b2c",
+        at: "2026-11-27T09:00:00.000Z",
+        via: "page",
+        type: "wave-picked",
+        leaves: ["3", "4"],
+      },
+    ],
+  })
+  const page = await openPage({
+    pageData: buildFollowPageData({
+      state: { ...stateWithPickWaiting, developerQueue: [] },
+    }),
+  })
+  assert.deepEqual(
+    [
+      page.find("#queue [data-wave-waiting]").textContent,
+      page.find("#queue [data-wave-waiting]").getAttribute("data-wave-waiting"),
+      page.get("queue-empty").hidden,
+    ],
+    ["Vague envoyée : l'orchestrateur lance 3, 4.", "3,4", true],
+  )
+})

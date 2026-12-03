@@ -156,6 +156,49 @@ test("the steps an agent proves by its files and its branch say what was counted
   )
 })
 
+test("one line of code is counted in the singular, in both languages", () => {
+  /** @param {import("../scripts/page/pageTexts.mjs").Translate} translate */
+  const describeOneLine = (translate) =>
+    [
+      {
+        id: "code",
+        facts: {
+          commits: 1,
+          lines: 1,
+          movedLines: 1,
+          target: 300,
+          limit: 400,
+          excluded: [],
+        },
+      },
+      { id: "report", facts: { questions: 0, diffLines: 1 } },
+    ].map(({ id, facts }) =>
+      describeProofLine(
+        {
+          id,
+          state: "done",
+          proof: "github",
+          level: "observed",
+          at: null,
+          facts: /** @type {any} */ (facts),
+        },
+        {
+          checklist: "leaf",
+          doneBy: "agent",
+          words: { translate, formatTime: (isoTime) => isoTime },
+        },
+      ).replace(/^[^·]+· /, ""),
+    )
+  assert.deepEqual(describeOneLine(FRENCH), [
+    "commits : 1 · 1 ligne sur 300 (limite 400) · dont 1 déplacée",
+    "questions pour toi : 0 · 1 ligne",
+  ])
+  assert.deepEqual(describeOneLine(ENGLISH), [
+    "commits: 1 · 1 line of 300 (limit 400) · of which 1 moved",
+    "questions for you: 0 · 1 line",
+  ])
+})
+
 test("the pull request step says where the pull request stands, and what keeps it from being done", () => {
   const draft = {
     number: 2105,
