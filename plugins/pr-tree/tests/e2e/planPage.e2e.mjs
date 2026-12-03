@@ -7,7 +7,8 @@ import { openSnapshotInBrowser } from "./snapshotPage.mjs"
 
 test("the snapshot of a draft opens without a server and without a script error, in the repo's language then in the one picked", async (testContext) => {
   const { page, scriptErrors } = await openSnapshotInBrowser(testContext)
-  assert.equal(await page.title(), "PR tree — NC-1499")
+  // The draft breaks no rule: its approval is the one move that waits for the developer.
+  assert.equal(await page.title(), "(1) PR tree — NC-1499")
   assert.equal(await page.locator("h1").textContent(), "PR tree")
   assert.equal(await page.locator("#approval").textContent(), "Draft")
 
