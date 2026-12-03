@@ -180,7 +180,7 @@ function drawQueueItem(view, item) {
             : translate("queue.context", { number: String(item.prNumber) }),
           ...(item.lines === null || item.question
             ? []
-            : [translate("queue.lines", { lines: item.lines })]),
+            : [translate("queue.lines", { count: item.lines })]),
           ...(item.isQuick ? [translate("queue.quick")] : []),
         ].join(" · "),
       }),
