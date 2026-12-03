@@ -4,8 +4,7 @@
 // the developer. Pure: facts in, state out. Everything that shows a leaf or decides on
 // it reads this state: `status` for a person or an orchestrator, `gate` for the agent.
 // TODO: the state stops short of what the spec describes. Missing, with what brings
-// each: the orchestrator's queue, the agents' slots and the leaves' questions (the
-// orchestrator's loop); what Jira says (the reading of Jira); the review of the plan.
+// each: what Jira says (the reading of Jira); the review of the plan.
 import { findApprovalState } from "./approval.mjs"
 import { measureLeaf } from "./countLeafLines.mjs"
 import { buildDeveloperQueue } from "./developerQueue.mjs"
@@ -14,6 +13,7 @@ import { computeIntegrationSteps } from "./integrationSteps.mjs"
 import { findBranchOfLaunchedLeaf, isLaunchLive } from "./launches.mjs"
 import { findLeafPlace } from "./leafPlace.mjs"
 import { findLeafStatus } from "./leafStatus.mjs"
+import { buildOrchestratorQueue } from "./orchestratorQueue.mjs"
 import { findWhoQuestionsWaitFor } from "./questions.mjs"
 import {
   isSelfReviewRequired,
@@ -109,6 +109,8 @@ import {
  * @property {Group[]} groups feature branches first, the main branch last
  * @property {import("./developerQueue.mjs").QueueItem[]} developerQueue what waits for
  *   the developer, in the order to do it
+ * @property {import("./orchestratorQueue.mjs").OrchestratorItem[]} orchestratorQueue
+ *   what waits for the orchestrator, in the order to do it
  * @property {import("./drift.mjs").DriftItem[]} drift where the leaves depart from the
  *   approved plan
  * @property {{ leaves: number, merged: number, running: number, yours: number }} counts
@@ -291,6 +293,8 @@ export const findLeafState = (state, leafId) =>
  * @param {Record<string, import("./integrationSteps.mjs").FeatureBranchFacts>} facts.factsOfFeatureBranches
  *   per feature branch of the plan
  * @param {import("./githubCache.mjs").SourceHealth} facts.githubHealth
+ * @param {import("./inbox.mjs").InboxItem[]} facts.inboxItems every item of the plan's
+ *   inbox, consumed or not
  * @param {string} facts.now ISO 8601 in UTC
  * @returns {State}
  */
@@ -301,6 +305,7 @@ export function computeState({
   factsOfLeaves,
   factsOfFeatureBranches,
   githubHealth,
+  inboxItems,
   now,
 }) {
   const approvalState = findApprovalState(plan)
@@ -410,6 +415,11 @@ export function computeState({
     sources: { github: githubHealth },
     groups,
     developerQueue: buildDeveloperQueue(groups, plan),
+    orchestratorQueue: buildOrchestratorQueue({
+      story: plan.story.key,
+      groups,
+      inboxItems,
+    }),
     drift: leaves.flatMap((leafState) =>
       findDriftOfLeaf({
         leaf: /** @type {import("./plan.mjs").Leaf} */ (

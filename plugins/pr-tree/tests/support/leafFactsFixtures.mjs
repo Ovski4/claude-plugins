@@ -198,8 +198,8 @@ export const computeLeafOfNc1435 = (
 
 /**
  * The state of a plan on 2026-11-27 at 9:00, GitHub just read: by default in a repo
- * with the default settings, whose approval kept no copy of the plan and whose feature
- * branches are not pushed.
+ * with the default settings, whose approval kept no copy of the plan, whose feature
+ * branches are not pushed and whose inbox is empty.
  * @param {Pick<Parameters<typeof computeState>[0], "plan" | "factsOfLeaves"> & Partial<Parameters<typeof computeState>[0]>} facts
  */
 export const computeStateOfPlan = (facts) =>
@@ -211,6 +211,7 @@ export const computeStateOfPlan = (facts) =>
       "feature/NC-1520": { isPushed: false, pr: null },
     },
     githubHealth: GITHUB_JUST_READ,
+    inboxItems: [],
     now: "2026-11-27T09:00:00.000Z",
     ...facts,
   })

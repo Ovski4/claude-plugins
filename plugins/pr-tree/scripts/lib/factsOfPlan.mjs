@@ -5,6 +5,7 @@
 import { computeState } from "./computeState.mjs"
 import { hasRemoteBranch } from "./gitFacts.mjs"
 import { readGithubFacts } from "./githubCache.mjs"
+import { readInboxItems } from "./inbox.mjs"
 import { readQuestions } from "./questions.mjs"
 import { findBranchOfLaunchedLeaf, readLaunches } from "./launches.mjs"
 import { readLeafFacts } from "./leafFacts.mjs"
@@ -20,6 +21,8 @@ import { findTargetBranches } from "./targetBranches.mjs"
  *   per feature branch of the plan
  * @property {import("./githubCache.mjs").SourceHealth} githubHealth how far what the
  *   facts say of GitHub can be trusted
+ * @property {import("./inbox.mjs").InboxItem[]} inboxItems every item of the plan's
+ *   inbox, consumed or not
  */
 
 /**
@@ -86,6 +89,7 @@ export function readFactsOfPlan({
       ]),
     ),
     githubHealth: health,
+    inboxItems: readInboxItems(planFolder),
   }
 }
 

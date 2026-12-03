@@ -17,6 +17,7 @@ import {
 import { initCommand } from "./commands/init.mjs"
 import { launchCommand } from "./commands/launch.mjs"
 import { linesCommand } from "./commands/lines.mjs"
+import { nextCommand } from "./commands/next.mjs"
 import { planApproveCommand } from "./commands/planApprove.mjs"
 import { planInitCommand } from "./commands/planInit.mjs"
 import {
@@ -78,6 +79,7 @@ const COMMANDS = {
   "question answer": questionAnswerCommand,
   "question apply": questionApplyCommand,
   check: checkCommand,
+  next: nextCommand,
   run: runCommand,
   "capture before": captureBeforeCommand,
   lines: linesCommand,
