@@ -53,3 +53,22 @@ export function writeNamedTexts(translate) {
       ),
     )
 }
+
+/**
+ * Selects a text the developer pastes in the conversation, and copies it when the
+ * browser lets a page do so.
+ * @param {HTMLTextAreaElement} field the field that shows the text
+ * @param {string} text
+ * @returns {Promise<boolean>} whether the text was copied
+ */
+export async function selectAndCopy(field, text) {
+  field.select()
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    // The browser keeps the clipboard from a page opened from a file: the text stays
+    // selected in its field, for the developer to copy.
+    return false
+  }
+}

@@ -6,6 +6,7 @@ import { test } from "node:test"
 import { buildTranslate } from "../scripts/page/pageTexts.mjs"
 import {
   describeLeafPlanState,
+  findWhatWaitsForOrchestrator,
   findWhyApprovalIsNotOffered,
   listChecksLeftToTick,
   listLeafChecks,
@@ -23,6 +24,7 @@ import {
   QUESTION_ABOUT_DAY_TIMELINE as QUESTION,
 } from "./support/pageDataFixtures.mjs"
 import { buildPlan } from "./support/planFixtures.mjs"
+import { isKeptInState } from "../scripts/page/scripts/sendToInbox.mjs"
 
 const translate = buildTranslate("fr")
 
@@ -217,24 +219,36 @@ My authorization, in my own words: « Pour ce plan seulement, j'autorise les age
   )
 })
 
-test("the approval is offered for a draft that breaks no rule and has no correction waiting", () => {
+test("the approval is offered for a draft that breaks no rule, with no correction waiting here or in the inbox", () => {
   const draft = buildPlan({ approval: undefined })
   /** @type {import("../scripts/page/scripts/corrections.mjs").Correction[]} */
   const oneCorrection = [{ type: "plan-correction", leaf: null, words: "No." }]
+  const NOTHING_WAITS = { isPlanChangeWaiting: false, isApprovalWaiting: false }
   assert.deepEqual(
     [
-      findWhyApprovalIsNotOffered(buildPageData({ plan: draft }), [], false),
+      findWhyApprovalIsNotOffered(
+        buildPageData({ plan: draft }),
+        [],
+        NOTHING_WAITS,
+      ),
       findWhyApprovalIsNotOffered(
         buildPageData({ plan: draft }),
         oneCorrection,
-        false,
+        NOTHING_WAITS,
       ),
-      // Sent from the page, it waits for the orchestrator.
-      findWhyApprovalIsNotOffered(buildPageData({ plan: draft }), [], true),
+      // Sent, they wait for the orchestrator.
+      findWhyApprovalIsNotOffered(buildPageData({ plan: draft }), [], {
+        ...NOTHING_WAITS,
+        isApprovalWaiting: true,
+      }),
+      findWhyApprovalIsNotOffered(buildPageData({ plan: draft }), [], {
+        ...NOTHING_WAITS,
+        isPlanChangeWaiting: true,
+      }),
       findWhyApprovalIsNotOffered(
         buildPageData({ plan: draft, problems: [PROBLEM_OF_DAY_TIMELINE] }),
         oneCorrection,
-        false,
+        NOTHING_WAITS,
       ),
       findWhyApprovalIsNotOffered(
         buildPageData({
@@ -242,7 +256,7 @@ test("the approval is offered for a draft that breaks no rule and has no correct
           problems: [{ ...PROBLEM_OF_DAY_TIMELINE, rule: "T1", leafIds: [] }],
         }),
         [],
-        false,
+        NOTHING_WAITS,
       ),
       findWhyApprovalIsNotOffered(
         buildPageData({
@@ -257,10 +271,51 @@ test("the approval is offered for a draft that breaks no rule and has no correct
           ],
         }),
         [],
-        false,
+        NOTHING_WAITS,
       ),
-      findWhyApprovalIsNotOffered(buildPageData(), [], true),
+      findWhyApprovalIsNotOffered(buildPageData(), [], {
+        ...NOTHING_WAITS,
+        isApprovalWaiting: true,
+      }),
     ],
-    [null, "corrections", "sent", "problems", "problems", "questions", "done"],
+    [
+      null,
+      "corrections",
+      "sent",
+      "correctionsSent",
+      "problems",
+      "problems",
+      "questions",
+      "done",
+    ],
+  )
+})
+
+test("what this page sent counts as waiting until a state computed after it holds it", () => {
+  const state = /** @type {import("../scripts/lib/computeState.mjs").State} */ (
+    /** @type {unknown} */ ({
+      generatedAt: "2026-11-27T09:00:00.000Z",
+      waitingInInbox: { isPlanChangeWaiting: false, isApprovalWaiting: true },
+    })
+  )
+  assert.deepEqual(
+    [
+      findWhatWaitsForOrchestrator(null, null),
+      findWhatWaitsForOrchestrator(null, "corrections"),
+      findWhatWaitsForOrchestrator(state, null),
+      isKeptInState({ keptAt: "2026-11-27T08:59:59.000Z" }, state),
+      isKeptInState({ keptAt: "2026-11-27T09:00:01.000Z" }, state),
+      isKeptInState({ keptAt: null }, state),
+      isKeptInState({ keptAt: "2026-11-27T08:59:59.000Z" }, null),
+    ],
+    [
+      { isPlanChangeWaiting: false, isApprovalWaiting: false },
+      { isPlanChangeWaiting: true, isApprovalWaiting: false },
+      { isPlanChangeWaiting: false, isApprovalWaiting: true },
+      true,
+      false,
+      false,
+      false,
+    ],
   )
 })

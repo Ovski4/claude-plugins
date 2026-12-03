@@ -40,6 +40,7 @@ function countMinutesWithoutTrace({ launches, git, runs }, nowMs) {
 export function listItemsOfBranches({
   story,
   groups,
+  usesOfLeaves,
   inboxItems,
   factsOfLeaves,
   leftInCloneOfLeaves,
@@ -108,14 +109,28 @@ export function listItemsOfBranches({
   const launchableLeafIds = leaves
     .filter((leaf) => leaf.status === "launchable")
     .map((leaf) => leaf.id)
-  if (picks.length === 0 && freeSlots > 0 && launchableLeafIds.length > 0)
+  if (picks.length === 0 && freeSlots > 0 && launchableLeafIds.length > 0) {
+    // One agent at a time uses an exclusive resource: `launch` refuses the second.
+    const resourcesHeld = leaves
+      .filter((leaf) => leaf.launch.live)
+      .flatMap((leaf) => usesOfLeaves[leaf.id] ?? [])
+    /** @type {string[]} */
+    const proposed = []
+    for (const leafId of launchableLeafIds) {
+      const uses = usesOfLeaves[leafId] ?? []
+      if (proposed.length === freeSlots) break
+      if (uses.some((resource) => resourcesHeld.includes(resource))) continue
+      proposed.push(leafId)
+      resourcesHeld.push(...uses)
+    }
     items.push({
       type: "offer-wave",
       leaf: null,
       reason: `free slots: ${freeSlots} of ${slots.total}, and nothing is picked; leaves that can be launched: ${launchableLeafIds.join(", ")}`,
       action: `ask the developer which to launch, ${freeSlots} at most, or wait for their pick in the page; for a pick given in the chat: pr-tree inbox add ${story} --type wave-picked --leaves <leaf>,<leaf>`,
-      wave: { leaves: launchableLeafIds, freeSlots },
+      wave: { leaves: launchableLeafIds, freeSlots, proposed },
     })
+  }
 
   for (const group of groups) {
     const integrationPr = group.integration?.pr

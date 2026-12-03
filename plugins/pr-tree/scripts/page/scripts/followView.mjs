@@ -14,8 +14,8 @@ import {
   TREE_FILTERS,
   wireTreeArrows,
 } from "./followTree.mjs"
-import { getElement } from "./dom.mjs"
-import { sendToInbox } from "./sendToInbox.mjs"
+import { getElement, selectAndCopy } from "./dom.mjs"
+import { createInboxHandOver, isKeptInState } from "./sendToInbox.mjs"
 
 /** @typedef {import("../../lib/computeState.mjs").State} State */
 /** @typedef {import("./followCompose.mjs").FollowNode} FollowNode */
@@ -26,11 +26,16 @@ import { sendToInbox } from "./sendToInbox.mjs"
  * @property {string} story the story's key
  * @property {boolean} isGivenByServer whether a server gave the page, and takes what
  *   the developer hands over; false for a page written as a file
- * @property {Record<string, import("./followCompose.mjs").MoveDraft>} moveDrafts what
- *   the developer prepared and has not handed over, per move as followCompose names it
- * @property {Record<string, MoveOutcome>} moveOutcomes what became of the last
- *   hand-over of each move
- * @property {(move: string, handOver: { item: import("../../lib/inbox.mjs").GivenItem, noteWhenKept: string, textToPaste: string }) => Promise<void>} handOverMove
+ * @property {Record<string, import("./followCompose.mjs").AnswerDraft>} answerDrafts
+ *   per question of a leaf, the answer the developer prepares and has not handed over
+ * @property {Record<string, string>} changesDrafts per leaf id, the changes the
+ *   developer is writing and has not asked for
+ * @property {import("./followCompose.mjs").WavePick | null} wavePick the leaves the
+ *   developer ticked to launch; null while they left the wave's proposal as it is
+ * @property {Record<string, import("./sendToInbox.mjs").HandOverOutcome>} handOverOutcomes
+ *   per move, by the key it is handed over under ("answer:4.2/1", "changes:4.2",
+ *   "wave"), what became of its last hand-over
+ * @property {(handOverKey: string, items: import("../../lib/inbox.mjs").GivenItem[], texts: { noteWhenKept: string, textToPaste: string }, whenKept: () => void) => Promise<void>} handOver
  *   sends a move to the inbox, or shows the text to paste in the conversation when no
  *   server takes it
  * @property {import("./followProof.mjs").ProofWords} words
@@ -62,15 +67,6 @@ import { sendToInbox } from "./sendToInbox.mjs"
  * @property {() => void} showCut the stream was cut; the page listens again
  * @property {() => void} showRefusal the server no longer knows the page's token: it
  *   was started again, and this page cannot listen to it
- */
-
-/**
- * @typedef {object} MoveOutcome
- * @property {boolean} isKept whether the inbox holds the move; it then shows as sent
- *   until the server's next state says what became of it
- * @property {string} note what the panel says of the hand-over
- * @property {string | null} textToPaste the text for the conversation, when no server
- *   took the move
  */
 
 /**
@@ -118,12 +114,7 @@ export function showFollowView(pageData, language, translate) {
   const listControlsOfView = () => [
     ...followView.querySelectorAll("button, a, input, textarea"),
   ]
-  const serverInbox =
-    follow.token === null
-      ? null
-      : { story: pageData.story.key, token: follow.token }
-  // One hand-over at a time: a second click while the server answers sends nothing.
-  let isHandingOver = false
+  const inboxHandOver = createInboxHandOver(pageData, translate)
 
   /** Draws what frames the view: the pill, what is wrong, the summary, the title. */
   function drawFrame() {
@@ -146,9 +137,11 @@ export function showFollowView(pageData, language, translate) {
 
   function draw() {
     drawFrame()
-    // What the keyboard is on is drawn again: the keyboard stays at the same place,
-    // and the caret where it was in a field being typed in.
+    // What the keyboard is on is drawn again: the keyboard stays on it, and the caret
+    // where it was in a field being typed in. A control that carries a key is found by
+    // it, whatever was added above it; another by its place among the controls.
     const focused = /** @type {HTMLTextAreaElement} */ (document.activeElement)
+    const focusKey = focused.getAttribute("data-focus-key")
     const focusedPosition = listControlsOfView().indexOf(focused)
     const caret = focused.matches("textarea")
       ? /** @type {const} */ ([focused.selectionStart, focused.selectionEnd])
@@ -157,68 +150,44 @@ export function showFollowView(pageData, language, translate) {
     drawFollowTree(view)
     drawNodePanel(view)
     const controlDrawnAgain = /** @type {HTMLTextAreaElement | undefined} */ (
-      listControlsOfView()[focusedPosition]
+      focusKey === null
+        ? listControlsOfView()[focusedPosition]
+        : [...followView.querySelectorAll("[data-focus-key]")].find(
+            (control) => control.getAttribute("data-focus-key") === focusKey,
+          )
     )
     controlDrawnAgain?.focus()
     if (caret && controlDrawnAgain?.matches("textarea"))
       controlDrawnAgain.setSelectionRange(...caret)
   }
 
-  /**
-   * Shows the text of a move for the developer to paste in the conversation, selected,
-   * and copies it when the browser lets a page do so.
-   * @param {string} move
-   * @param {string} note
-   * @param {string} textToPaste
-   */
-  async function offerMoveToPaste(move, note, textToPaste) {
-    view.moveOutcomes[move] = { isKept: false, note, textToPaste }
-    draw()
-    const fieldOfText = /** @type {HTMLTextAreaElement} */ (
-      [...followView.querySelectorAll("textarea[data-text-of-move]")].find(
-        (field) => field.getAttribute("data-text-of-move") === move,
-      )
-    )
-    fieldOfText.select()
-    try {
-      await navigator.clipboard.writeText(textToPaste)
-    } catch {
-      // The browser keeps the clipboard from a page opened from a file: the text stays
-      // selected in its field, for the developer to copy.
-    }
-  }
-
   /** @type {FollowView} */
   const view = {
     translate,
     story: pageData.story.key,
-    isGivenByServer: serverInbox !== null,
-    moveDrafts: {},
-    moveOutcomes: {},
-    async handOverMove(move, { item, noteWhenKept, textToPaste }) {
-      if (!serverInbox)
-        return offerMoveToPaste(move, translate("move.paste"), textToPaste)
-      if (isHandingOver) return
-      isHandingOver = true
-      const outcome = await sendToInbox(serverInbox, [item])
-      isHandingOver = false
-      if (!outcome.isKept && outcome.refusal === null)
-        return offerMoveToPaste(
-          move,
-          translate("handOver.unreachable"),
+    isGivenByServer: inboxHandOver.isGivenByServer,
+    answerDrafts: {},
+    changesDrafts: {},
+    wavePick: null,
+    handOverOutcomes: {},
+    async handOver(handOverKey, items, texts, whenKept) {
+      const outcome = await inboxHandOver.handOver(items, texts)
+      if (!outcome) return
+      if (outcome.keptAt !== null) whenKept()
+      view.handOverOutcomes[handOverKey] = outcome
+      draw()
+      const { textToPaste } = outcome
+      // The developer may have picked another node meanwhile: its field is not drawn.
+      const fieldOfText = [
+        ...followView.querySelectorAll("textarea[data-text-of-hand-over]"),
+      ].find(
+        (field) => field.getAttribute("data-text-of-hand-over") === handOverKey,
+      )
+      if (textToPaste !== null && fieldOfText)
+        await selectAndCopy(
+          /** @type {HTMLTextAreaElement} */ (fieldOfText),
           textToPaste,
         )
-      if (outcome.isKept) delete view.moveDrafts[move]
-      view.moveOutcomes[move] = {
-        isKept: outcome.isKept,
-        note: outcome.isKept
-          ? noteWhenKept
-          : translate("handOver.refused", {
-              reason: /** @type {string} */ (outcome.refusal),
-            }),
-        textToPaste: null,
-      }
-      draw()
     },
     words: {
       translate,
@@ -267,10 +236,10 @@ export function showFollowView(pageData, language, translate) {
       if (eventName === "state") {
         view.state = data
         view.problem = null
-        // The state says what became of the moves the inbox holds.
-        view.moveOutcomes = Object.fromEntries(
-          Object.entries(view.moveOutcomes).filter(
-            ([, outcome]) => !outcome.isKept,
+        // A state that holds what the inbox kept says itself what became of it.
+        view.handOverOutcomes = Object.fromEntries(
+          Object.entries(view.handOverOutcomes).filter(
+            ([, outcome]) => !isKeptInState(outcome, data),
           ),
         )
       } else view.problem = data.problem

@@ -9,6 +9,7 @@ import {
   buildFollowPageData,
 } from "./support/followPageFixtures.mjs"
 import { buildQuestion } from "./support/questionFixtures.mjs"
+import { NOTHING_OF_A_PULL_REQUEST } from "../scripts/lib/developerQueue.mjs"
 import { buildServerStandIn, letThePageRead } from "./support/serverStandIn.mjs"
 import { openPage } from "./support/pageDom.mjs"
 import { buildFactsOfReportedLeaf } from "./support/stackedStory.mjs"
@@ -74,7 +75,7 @@ const readHandOver = (page, move) => {
     note: parent.querySelector(".hand-over-note")?.textContent ?? null,
     textToPaste:
       /** @type {HTMLTextAreaElement | null} */ (
-        parent.querySelector("[data-text-of-move]")
+        parent.querySelector("[data-text-of-hand-over]")
       )?.value ?? null,
   }
 }
@@ -239,22 +240,21 @@ Keep it with pr-tree inbox add NC-1499 --type changes-requested, my words unchan
   assert.deepEqual(server.inboxRequests.at(-1)?.items, [
     { type: "changes-requested", leaf: "3", words: "Rename the helper." },
   ])
+  // Kept: the request shows as sent, until a state holds it, and cannot be sent again.
   assert.deepEqual(
-    [readHandOver(page, "changes:3"), findWords().value],
     [
-      {
-        button: "Demander ces changements",
-        isDisabled: true,
-        note: "Demande envoyée : l'orchestrateur relance un agent sur cette feuille.",
-        textToPaste: null,
-      },
-      "",
+      page.findAll("#follow-panel .changes-request").length,
+      page.find("#follow-panel .hand-over-note").textContent,
+    ],
+    [
+      0,
+      "Demande envoyée : l'orchestrateur relance un agent sur cette feuille.",
     ],
   )
 })
 
-test("a state the server sends says what became of the moves the inbox holds, and keeps the caret of a field being typed in", async () => {
-  const requested = buildStateWithQuestions([OPEN_QUESTION], {
+test("a state the server sends says what waits in the inbox, and keeps the keyboard in the field being typed in, whatever it adds above", async () => {
+  const stateWithRequest = buildStateWithQuestions([OPEN_QUESTION], {
     inboxItems: [
       {
         id: "20261127T090000000Z-00-changes-requested-0a1b2c",
@@ -266,6 +266,14 @@ test("a state the server sends says what became of the moves the inbox holds, an
       },
     ],
   })
+  // A card comes first in the queue: every control of the panel moves down by one.
+  const requested = {
+    ...stateWithRequest,
+    developerQueue: [
+      { ...NOTHING_OF_A_PULL_REQUEST, type: /** @type {const} */ ("approve") },
+      ...stateWithRequest.developerQueue,
+    ],
+  }
   const server = buildServerStandIn({ inboxAnswers: [], states: [requested] })
   const page = await openPage({
     pageData: buildFollowPageData({
@@ -286,6 +294,8 @@ test("a state the server sends says what became of the moves the inbox holds, an
   assert.deepEqual(
     [
       page.find("#follow-panel [data-changes-waiting]").textContent,
+      // A second request cannot be written while the first waits.
+      page.findAll("#follow-panel .changes-request").length,
       page.document.activeElement === findWords(),
       findWords().value,
       findWords().selectionStart,
@@ -293,6 +303,7 @@ test("a state the server sends says what became of the moves the inbox holds, an
     ],
     [
       "Des changements sont demandés : l'orchestrateur relance un agent sur cette feuille.",
+      0,
       true,
       "On phones only.",
       3,
@@ -341,15 +352,6 @@ Keep it with pr-tree inbox add NC-1499 --type answer, my words unchanged.`,
   )
 })
 
-const NOTHING_OF_A_PULL_REQUEST = {
-  node: null,
-  prNumber: null,
-  url: null,
-  unblocks: [],
-  lines: null,
-  isQuick: false,
-  since: null,
-}
 /** The followed story, with the plan's own items and a wave to pick in the queue. */
 const buildStateWithPlanItems = () => {
   const state = buildStateWithQuestions([])
@@ -365,13 +367,13 @@ const buildStateWithPlanItems = () => {
       {
         ...NOTHING_OF_A_PULL_REQUEST,
         type: /** @type {const} */ ("pick-wave"),
-        wave: { leaves: ["3", "4", "9"], freeSlots: 1 },
+        wave: { leaves: ["3", "4", "9"], freeSlots: 1, proposed: ["3"] },
       },
     ],
   }
 }
 
-test("what waits in the Plan view is a card that shows it; the wave is picked in its card, the first leaves ticked up to the free slots", async () => {
+test("what waits in the Plan view is a card that shows it; the wave is picked in its card, from its proposal, no more leaves than the free slots", async () => {
   const server = buildServerStandIn({ inboxAnswers: [201] })
   const page = await openPage({
     pageData: buildFollowPageData({
@@ -418,6 +420,13 @@ test("what waits in the Plan view is a card that shows it; the wave is picked in
     // A leaf the state does not hold is named by its id alone.
     ["9", false, "9 · "],
   ])
+  // One free slot: once one leaf is ticked, the others cannot be.
+  const readDisabledBoxes = () =>
+    page
+      .findAll("#queue [data-wave-leaf]")
+      .filter((box) => /** @type {HTMLInputElement} */ (box).disabled)
+      .map((box) => box.getAttribute("data-wave-leaf"))
+  assert.deepEqual(readDisabledBoxes(), ["4", "9"])
   // Nothing ticked: nothing to send. Then the developer's own pick.
   page.find('#queue [data-wave-leaf="3"]').click()
   assert.equal(readHandOver(page, "wave").isDisabled, true)
@@ -434,6 +443,7 @@ test("what waits in the Plan view is a card that shows it; the wave is picked in
       [false, true, false],
     ],
   )
+  assert.deepEqual(readDisabledBoxes(), ["3", "9"])
   page.find('[data-hand-over="wave"]').click()
   await letThePageRead(page)
   assert.deepEqual(server.inboxRequests.at(-1)?.items, [
@@ -459,12 +469,13 @@ test("a page written as a file gives the wave picked as a text to paste", async 
   const page = await openPage({
     pageData: buildFollowPageData({ state: buildStateWithPlanItems() }),
   })
+  page.find('#queue [data-wave-leaf="3"]').click()
   page.find('#queue [data-wave-leaf="4"]').click()
   page.find('[data-hand-over="wave"]').click()
   await page.settle()
   assert.equal(
     readHandOver(page, "wave").textToPaste,
-    `Leaves to launch now on NC-1499: 3, 4
-Keep it with pr-tree inbox add NC-1499 --type wave-picked --leaves 3,4`,
+    `Leaves to launch now on NC-1499: 4
+Keep it with pr-tree inbox add NC-1499 --type wave-picked --leaves 4`,
   )
 })

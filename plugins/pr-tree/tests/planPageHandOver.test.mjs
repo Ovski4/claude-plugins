@@ -130,6 +130,17 @@ Apply them to plan.json. My words go to developerDecisions unchanged; a leaf I c
     ),
     "[]",
   )
+  // Sent but not applied: approving now would approve another plan.
+  assert.deepEqual(
+    [
+      page.get("approve-button").hidden,
+      page.get("approval-status").textContent,
+    ],
+    [
+      true,
+      "Tes corrections sont envoyées : l'approbation sera proposée une fois que l'orchestrateur les aura appliquées.",
+    ],
+  )
   // The next correction is about what follows: the note goes.
   page.fill(page.find('textarea[data-correction="plan"]'), "Fewer leaves.")
   assert.equal(readBar(page).note, null)
@@ -223,27 +234,35 @@ test("a page given by a server says when an approval waits in the inbox, and whe
     [true, false],
   )
 
-  // The approval was sent from another page, or before this one was loaded again.
-  const approvalSent = await openPageThatReceives(
-    /** @type {any} */ ({
-      ...stateOfPlanShown,
-      orchestratorQueue: [
-        {
-          type: "approve-plan",
-          leaf: null,
-          reason: "the developer approved the plan",
-          action: "pr-tree plan approve NC-1499 --inbox an-item",
-        },
-      ],
-    }),
-  )
-  assert.deepEqual(
+  // Sent from another page, or before this one was loaded again: an approval, or
+  // corrections the orchestrator has not applied yet.
+  for (const [waitingInInbox, status] of /** @type {[object, string][]} */ ([
     [
-      approvalSent.get("approve-button").hidden,
-      approvalSent.get("approval-status").textContent,
+      { isApprovalWaiting: true },
+      "Ton approbation est envoyée : l'orchestrateur l'enregistre.",
     ],
-    [true, "Ton approbation est envoyée : l'orchestrateur l'enregistre."],
-  )
+    [
+      { isPlanChangeWaiting: true },
+      "Tes corrections sont envoyées : l'approbation sera proposée une fois que l'orchestrateur les aura appliquées.",
+    ],
+  ])) {
+    const sentElsewhere = await openPageThatReceives(
+      /** @type {any} */ ({
+        ...stateOfPlanShown,
+        waitingInInbox: {
+          ...stateOfPlanShown.waitingInInbox,
+          ...waitingInInbox,
+        },
+      }),
+    )
+    assert.deepEqual(
+      [
+        sentElsewhere.get("approve-button").hidden,
+        sentElsewhere.get("approval-status").textContent,
+      ],
+      [true, status],
+    )
+  }
 
   // The orchestrator applied a correction, or recorded the approval: the page shows
   // the earlier plan until it is loaded again.
@@ -272,4 +291,29 @@ test("a page given by a server says when an approval waits in the inbox, and whe
     outdated.get("plan-reload").click()
     assert.equal(outdated.reloads.count, 1)
   }
+})
+
+test("corrections written while the server answers are not sent, and stay in the bar once the others are kept", async () => {
+  const pageData = buildPageData({ plan: DRAFT, token: "the-token" })
+  const server = buildServerStandIn({ inboxAnswers: [201] })
+  const page = await openPage({ pageData, fetch: server.fetch })
+  page.fill(
+    page.find('textarea[data-correction="plan"]'),
+    "One leaf per screen.",
+  )
+  page.get("feedback-hand-over").click()
+  // Before the server answers: the plan's words change, and a setting is added.
+  page.fill(
+    page.find('textarea[data-correction="plan"]'),
+    "Two leaves per screen.",
+  )
+  page.fill(page.find('[data-setting="agentsPerWave"]'), "3", "change")
+  await letThePageRead(page)
+  assert.deepEqual(server.inboxRequests[0].items, [
+    { type: "plan-correction", words: "One leaf per screen." },
+  ])
+  assert.deepEqual(readBar(page).lines, [
+    "Plan : Two leaves per screen.",
+    "Agents par vague : 3",
+  ])
 })

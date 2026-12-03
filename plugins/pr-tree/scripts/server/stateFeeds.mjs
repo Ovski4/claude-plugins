@@ -141,6 +141,21 @@ export function createStateFeeds({
       }
     },
     /**
+     * The inbox of a story was written: the pages listening to it are sent the state
+     * that holds what was written, without waiting for the next refresh. A computation
+     * under way may have read the inbox before the write: the new one starts once it
+     * ended.
+     * @param {string} story
+     * @returns {Promise<void>}
+     */
+    async refreshAfterWrite(story) {
+      const feed = findFeed(story)
+      await feed.computing
+      // Nobody listens: what was computed before the write is not reused.
+      if (feed.listeners.size === 0) feed.last = null
+      else await refresh(story)
+    },
+    /**
      * Stops every timer: the server is closing.
      * @returns {Promise<unknown>} settled once no computation is under way: until then
      *   a process still reads the repo and may write what GitHub answered

@@ -59,22 +59,19 @@ export const listChecksLeftToTick = (leafChecks, tickedHashes) =>
  * Why the page does not offer to approve the plan.
  * @param {PlanPageData} pageData
  * @param {import("./corrections.mjs").Correction[]} corrections
- * @param {boolean} isApprovalInInbox whether the developer's approval waits in the inbox
- *   for the orchestrator
- * @returns {"done" | "sent" | "problems" | "questions" | "briefs" | "corrections" | null}
+ * @param {WaitingForOrchestrator} waiting what the developer sent and the orchestrator
+ *   has not acted on yet
+ * @returns {"done" | "sent" | "problems" | "questions" | "briefs" | "corrections" | "correctionsSent" | null}
  *   `done`: the plan is approved as it is. `sent`: the developer approved it, and the
  *   orchestrator has not recorded it yet. `problems`: it breaks a rule the page lists.
  *   `questions`: the only rule it breaks is that a question waits for an answer.
  *   `briefs`: a brief was edited by hand since the last render. `corrections`: some wait
- *   to be sent. null: the approval is offered.
+ *   to be sent. `correctionsSent`: some were sent, and the plan approved now would be
+ *   another plan once they are applied. null: the approval is offered.
  */
-export function findWhyApprovalIsNotOffered(
-  pageData,
-  corrections,
-  isApprovalInInbox,
-) {
+export function findWhyApprovalIsNotOffered(pageData, corrections, waiting) {
   if (pageData.approval.state === "approved") return "done"
-  if (isApprovalInInbox) return "sent"
+  if (waiting.isApprovalWaiting) return "sent"
   if (pageData.breaksRule) {
     const listsProblem =
       pageData.planProblems.length > 0 ||
@@ -83,15 +80,31 @@ export function findWhyApprovalIsNotOffered(
   }
   if (pageData.leaves.some((leaf) => leaf.planState.state === "brief-edited"))
     return "briefs"
-  return corrections.length ? "corrections" : null
+  if (corrections.length) return "corrections"
+  return waiting.isPlanChangeWaiting ? "correctionsSent" : null
 }
 
 /**
- * @param {State | null} state the state of the plan as last known; null when none is
- * @returns {boolean} whether an approval of the developer waits in the inbox
+ * @typedef {object} WaitingForOrchestrator
+ * @property {boolean} isPlanChangeWaiting corrections of the plan
+ * @property {boolean} isApprovalWaiting an approval of the plan as it is
  */
-export const isApprovalWaitingForOrchestrator = (state) =>
-  state?.orchestratorQueue.some((item) => item.type === "approve-plan") ?? false
+
+/**
+ * @param {State | null} state the state of the plan as last known; null when none is
+ * @param {"corrections" | "approval" | null} keptSinceState what this page handed over
+ *   that the state does not hold yet
+ * @returns {WaitingForOrchestrator} what the developer sent from this page or another,
+ *   and the orchestrator has not acted on yet
+ */
+export const findWhatWaitsForOrchestrator = (state, keptSinceState) => ({
+  isPlanChangeWaiting:
+    keptSinceState === "corrections" ||
+    (state?.waitingInInbox.isPlanChangeWaiting ?? false),
+  isApprovalWaiting:
+    keptSinceState === "approval" ||
+    (state?.waitingInInbox.isApprovalWaiting ?? false),
+})
 
 /**
  * @param {PlanPageData} pageData what the page was drawn from

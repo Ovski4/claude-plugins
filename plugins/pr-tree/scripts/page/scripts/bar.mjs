@@ -2,12 +2,12 @@
 // The bar at the bottom of the window: how far the developer is in reading the leaves,
 // the corrections that wait to be handed over to the orchestrator, and the approval.
 import {
+  findWhatWaitsForOrchestrator,
   findWhyApprovalIsNotOffered,
-  isApprovalWaitingForOrchestrator,
   listChecksLeftToTick,
 } from "./compose.mjs"
 import { findCorrectionSubject, findPickedOptionText } from "./corrections.mjs"
-import { createElement, getElement } from "./dom.mjs"
+import { createElement, getElement, selectAndCopy } from "./dom.mjs"
 
 /** @typedef {import("./planView.mjs").PlanView} PlanView */
 
@@ -92,8 +92,10 @@ export function drawBar(view) {
   const whyNoApproval = findWhyApprovalIsNotOffered(
     pageData,
     corrections,
-    view.hasSentApproval ||
-      isApprovalWaitingForOrchestrator(view.followedState),
+    findWhatWaitsForOrchestrator(
+      view.followedState,
+      view.keptSinceState?.what ?? null,
+    ),
   )
   const approvalStatus = getElement("approval-status")
   approvalStatus.hidden = whyNoApproval === null
@@ -121,18 +123,12 @@ export function drawBar(view) {
  */
 export async function offerTextToPaste(view, text, buttonToMark) {
   view.showTextToPaste(text)
-  const textToPaste = /** @type {HTMLTextAreaElement} */ (
-    getElement("feedback-text")
+  const isCopied = await selectAndCopy(
+    /** @type {HTMLTextAreaElement} */ (getElement("feedback-text")),
+    text,
   )
-  textToPaste.select()
-  try {
-    await navigator.clipboard.writeText(text)
-    if (buttonToMark)
-      buttonToMark.textContent = view.translate("corrections.copied")
-  } catch {
-    // The browser keeps the clipboard from a page opened from a file: the text stays
-    // selected in its field, for the developer to copy.
-  }
+  if (isCopied && buttonToMark)
+    buttonToMark.textContent = view.translate("corrections.copied")
 }
 
 /**

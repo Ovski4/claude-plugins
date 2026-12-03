@@ -15,8 +15,8 @@ import { findStepOfChecklist } from "./stepCatalog.mjs"
  *   main branch; null when it is about the plan
  * @property {{ id: string, text: string, options: string[] }} [planQuestion] the
  *   question of the plan to decide
- * @property {{ leaves: string[], freeSlots: number }} [wave] the leaves that can be
- *   launched now, in the plan's order, and how many of them at most
+ * @property {import("./orchestratorQueue.mjs").WaveToOffer} [wave] what to pick the
+ *   leaves to launch from
  * @property {number | null} prNumber the pull request's; null for a question of a leaf
  *   that has none
  * @property {string | null} url the pull request's, where the developer acts on a merge
@@ -44,7 +44,7 @@ const TYPES_IN_ORDER = [
 ]
 
 /** What an item about the plan leaves empty: it has no pull request and no size. */
-const NOTHING_OF_A_PULL_REQUEST = {
+export const NOTHING_OF_A_PULL_REQUEST = {
   node: null,
   prNumber: null,
   url: null,
@@ -60,12 +60,10 @@ const NOTHING_OF_A_PULL_REQUEST = {
  * @property {import("./plan.mjs").Plan} plan
  * @property {boolean} canPlanBeApproved whether the plan is a draft that was rendered
  *   as it is and breaks no rule
- * @property {import("./inbox.mjs").InboxItem[]} inboxItems the items of the plan's
- *   inbox the orchestrator has not acted on yet: what the developer decided already
- *   does not wait for them
- * @property {{ leaves: string[], freeSlots: number } | undefined} waveToOffer the
- *   leaves that can be launched now and how many at most; undefined when none can, no
- *   slot is free, or a pick waits already
+ * @property {import("./computeState.mjs").WaitingInInbox} waitingInInbox what the
+ *   developer decided already: it does not wait for them
+ * @property {import("./orchestratorQueue.mjs").WaveToOffer | undefined} waveToOffer
+ *   undefined when no leaf can be launched, no slot is free, or a pick waits already
  */
 
 // What an item no step dates is sorted by: compared character by character, it comes
@@ -84,7 +82,7 @@ export function buildDeveloperQueue({
   groups,
   plan,
   canPlanBeApproved,
-  inboxItems,
+  waitingInInbox,
   waveToOffer,
 }) {
   const leaves = groups.flatMap((group) => group.leaves)
@@ -96,19 +94,18 @@ export function buildDeveloperQueue({
     .filter(
       (question) =>
         question.answer === undefined &&
-        !inboxItems.some(
-          (item) =>
-            item.type === "plan-answer" && item.question === question.id,
-        ),
+        !waitingInInbox.planQuestionsAnswered.includes(question.id),
     )
     .map(({ id, text, options }) => ({
       ...NOTHING_OF_A_PULL_REQUEST,
       type: /** @type {const} */ ("decide"),
       planQuestion: { id, text, options },
     }))
+  // A change of the plan that waits would make an approval given now stand for nothing.
   if (
     canPlanBeApproved &&
-    !inboxItems.some((item) => item.type === "plan-approved")
+    !waitingInInbox.isPlanChangeWaiting &&
+    !waitingInInbox.isApprovalWaiting
   )
     items.push({ ...NOTHING_OF_A_PULL_REQUEST, type: "approve" })
   if (waveToOffer)

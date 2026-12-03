@@ -108,6 +108,34 @@ test("a state that did not change is not sent again", async (testContext) => {
   page.leave()
 })
 
+test("a page listening to a story is sent the state that holds what the inbox was just given, without waiting for the next refresh", async (testContext) => {
+  const { repo } = createRepoWithLaunchedLeaf(testContext)
+  const server = await startServerOfRepo(testContext, repo, {
+    // No refresh during the test: only the write starts a computation.
+    refreshMs: 600_000,
+    heartbeatMs: 600_000,
+  })
+  const page = server.listenToEvents("NC-1499")
+  assert.equal(
+    (await page.readNextEvent("state")).waitingInInbox.isPlanChangeWaiting,
+    false,
+  )
+  const { status, body } = await server.ask("/api/plans/NC-1499/inbox", {
+    method: "POST",
+    sent: JSON.stringify({ type: "plan-correction", words: "Fewer leaves." }),
+  })
+  assert.equal(status, 201)
+  const stateAfterWrite = await page.readNextEvent("state")
+  assert.deepEqual(
+    [
+      stateAfterWrite.waitingInInbox.isPlanChangeWaiting,
+      stateAfterWrite.generatedAt >= JSON.parse(body).at,
+    ],
+    [true, true],
+  )
+  page.leave()
+})
+
 test("what the status command gave is a state, or the reason there is none", () => {
   assert.deepEqual(
     [

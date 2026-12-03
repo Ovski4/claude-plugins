@@ -113,11 +113,12 @@ test("an item given in the chat is kept as a file, listed until it is consumed, 
     /inbox\/damaged\.json is refused:\n- "at" is missing\n- "via" is missing\n- "type" must be one of /,
   )
   fs.rmSync(damagedFile)
-  // What the plan contradicts is refused, as what has the wrong shape.
+  // What the plan contradicts is refused, as what has the wrong shape; and a second
+  // pick while the first waits.
   assert.equal(
     runInbox("add", "NC-1499", "--type", "wave-picked", "--leaves", "4.2,9.9")
       .errorOutput,
-    'The item is refused:\n- the leaf 4.2 cannot be launched now: its status is "blocked"\n- the plan has no leaf "9.9"\n',
+    'The item is refused:\n- a pick of leaves to launch already waits for the orchestrator\n- the leaf 4.2 cannot be launched now: its status is "blocked"\n- the plan has no leaf "9.9"\n',
   )
   assert.match(
     runInbox("list", "NC-1499", "--all").output,
@@ -167,8 +168,11 @@ test("an item is checked against the plan as it is: its leaves, its questions, i
     questions: [question, { ...question, id: "p2", answer: 0 }],
   })
   const approved = buildPlan()
-  /** @param {[id: string, status: string, isLive: boolean, hasPullRequest: boolean][]} leaves */
-  const buildState = (leaves) =>
+  /**
+   * @param {[id: string, status: string, isLive: boolean, hasPullRequest: boolean][]} leaves
+   * @param {Partial<import("../scripts/lib/computeState.mjs").WaitingInInbox>} [waitingInInbox]
+   */
+  const buildState = (leaves, waitingInInbox) =>
     /** @type {import("../scripts/lib/computeState.mjs").State} */ (
       /** @type {unknown} */ ({
         groups: [
@@ -184,6 +188,11 @@ test("an item is checked against the plan as it is: its leaves, its questions, i
         slots: {
           taken: leaves.filter(([, , isLive]) => isLive).length,
           total: 2,
+        },
+        waitingInInbox: {
+          isWavePickWaiting: false,
+          leavesWithChangesRequested: [],
+          ...waitingInInbox,
         },
       })
     )
@@ -226,7 +235,8 @@ test("an item is checked against the plan as it is: its leaves, its questions, i
       check({ type: "plan-answer", question: "p1", words: "Twelve." }),
       check({ type: "plan-answer", question: "p1" }),
       check({ type: "plan-answer", question: "p1", option: 2 }),
-      check({ type: "plan-answer", question: "p2", option: 0 }),
+      // A new answer to a question answered already replaces it.
+      check({ type: "plan-answer", question: "p2", option: 1 }),
       check({ type: "plan-answer", question: "p9", option: 0 }),
     ],
     [
@@ -240,7 +250,7 @@ test("an item is checked against the plan as it is: its leaves, its questions, i
       [],
       ["an answer is an option, the developer's own words, or both"],
       ["the question p1 has 2 options, counted from 0: none is at 2"],
-      ["the question p2 is answered already"],
+      [],
       ['the plan has no question "p9"'],
     ],
   )
@@ -342,6 +352,30 @@ test("an item is checked against the plan as it is: its leaves, its questions, i
         "the pull request of the leaf 5 is merged: what is left goes to another leaf",
       ],
       ['the plan has no leaf "9"'],
+    ],
+  )
+  // What waits for the orchestrator already is not asked a second time.
+  const stateWithMovesWaiting = buildState(
+    [
+      ["1", "launchable", false, false],
+      ["4", "to-review", false, true],
+    ],
+    { isWavePickWaiting: true, leavesWithChangesRequested: ["4"] },
+  )
+  assert.deepEqual(
+    [
+      check(
+        { type: "wave-picked", leaves: ["1"] },
+        { state: stateWithMovesWaiting },
+      ),
+      check(
+        { type: "changes-requested", leaf: "4", words: "Rename it." },
+        { state: stateWithMovesWaiting },
+      ),
+    ],
+    [
+      ["a pick of leaves to launch already waits for the orchestrator"],
+      ["changes asked on the leaf 4 already wait for the orchestrator"],
     ],
   )
 })

@@ -29,8 +29,15 @@ import { findStepOfChecklist } from "./stepCatalog.mjs"
  *   a feature branch
  * @property {string} reason why it waits, in one line
  * @property {string} action what the orchestrator does, with the commands to run
- * @property {{ leaves: string[], freeSlots: number }} [wave] for `offer-wave`: the
- *   leaves that can be launched now, in the plan's order, and how many of them at most
+ * @property {WaveToOffer} [wave] for `offer-wave`: what the developer picks from
+ */
+/**
+ * @typedef {object} WaveToOffer
+ * @property {string[]} leaves the leaves that can be launched now, in the plan's order
+ * @property {number} freeSlots how many of them can be launched together
+ * @property {string[]} proposed the first of them, in the plan's order, up to the free
+ *   slots, leaving out a leaf that uses an exclusive resource an agent at work or an
+ *   earlier proposed leaf holds: a pick `pr-tree launch` takes as it is
  */
 
 // The order of the spec's § 11.1: the plan first, then what holds an agent's work or
@@ -80,6 +87,8 @@ function describeChangeOfPlan(item) {
  * @property {{ hash: string, isApproved: boolean }} plan the hash of the plan as it is,
  *   and whether it is the plan the developer approved
  * @property {import("./computeState.mjs").Group[]} groups
+ * @property {Record<string, string[]>} usesOfLeaves per leaf id, the exclusive
+ *   resources it uses
  * @property {import("./inbox.mjs").InboxItem[]} inboxItems the items of the plan's
  *   inbox the orchestrator has not acted on yet
  * @property {Record<string, import("./leafFacts.mjs").LeafFacts>} factsOfLeaves per leaf id

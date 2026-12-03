@@ -3,6 +3,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { hashPlan } from "../scripts/lib/approval.mjs"
+import { NOTHING_OF_A_PULL_REQUEST } from "../scripts/lib/developerQueue.mjs"
 import { describeState } from "../scripts/lib/statusText.mjs"
 import { listEnglishStepLabels } from "../scripts/lib/stepCatalog.mjs"
 import { buildPrFacts } from "./support/githubFixtures.mjs"
@@ -322,15 +323,6 @@ test("the plan comes first: its questions to decide, then its approval once it b
       factsOfLeaves: FACTS_OF_LEAVES_NEVER_LAUNCHED,
       ...facts,
     }).developerQueue.map((item) => item.type)
-  const NOTHING_OF_A_PULL_REQUEST = {
-    node: null,
-    prNumber: null,
-    url: null,
-    unblocks: [],
-    lines: null,
-    isQuick: false,
-    since: null,
-  }
   const state = computeStateOfPlan({
     plan: draft,
     factsOfLeaves: FACTS_OF_LEAVES_NEVER_LAUNCHED,
@@ -416,7 +408,7 @@ test("the wave to pick comes after the answers: the leaves that can be launched,
       lines: null,
       isQuick: false,
       since: null,
-      wave: { leaves: ["2"], freeSlots: 2 },
+      wave: { leaves: ["2"], freeSlots: 2, proposed: ["2"] },
     },
   ])
   assert.equal(

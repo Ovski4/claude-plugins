@@ -143,6 +143,7 @@ export const PAGE_TEXTS = {
       "{count} correction envoyée : l'orchestrateur l'applique au plan.",
     "corrections.sent.several":
       "{count} corrections envoyées : l'orchestrateur les applique au plan.",
+    "handOver.paste": "Colle ce texte dans la conversation.",
     "handOver.refused": "Le serveur a refusé l'envoi : {reason}",
     "handOver.unreachable":
       "Le serveur ne répond pas : colle ce texte dans la conversation.",
@@ -163,6 +164,8 @@ export const PAGE_TEXTS = {
       "Un brief a été modifié à la main depuis le dernier rendu : relance pr-tree plan render.",
     "approve.notOffered.corrections":
       "Des corrections attendent : les envoyer d'abord.",
+    "approve.notOffered.correctionsSent":
+      "Tes corrections sont envoyées : l'approbation sera proposée une fois que l'orchestrateur les aura appliquées.",
     "approve.notOffered.sent":
       "Ton approbation est envoyée : l'orchestrateur l'enregistre.",
     "approve.sent": "Approbation envoyée.",
@@ -373,6 +376,7 @@ export const PAGE_TEXTS = {
       "{count} correction sent: the orchestrator applies it to the plan.",
     "corrections.sent.several":
       "{count} corrections sent: the orchestrator applies them to the plan.",
+    "handOver.paste": "Paste this text in the conversation.",
     "handOver.refused": "The server refused what was sent: {reason}",
     "handOver.unreachable":
       "The server does not answer: paste this text in the conversation.",
@@ -393,6 +397,8 @@ export const PAGE_TEXTS = {
       "A brief was edited by hand since the last render: run pr-tree plan render again.",
     "approve.notOffered.corrections":
       "Corrections are waiting: send them first.",
+    "approve.notOffered.correctionsSent":
+      "Your corrections are sent: approval is offered once the orchestrator has applied them.",
     "approve.notOffered.sent":
       "Your approval is sent: the orchestrator records it.",
     "approve.sent": "Approval sent.",

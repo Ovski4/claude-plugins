@@ -190,44 +190,21 @@ export const describeSummary = ({ counts, drift, slots }, translate) =>
   ].join(" · ")
 
 /**
- * @typedef {object} MoveDraft what the developer prepared and has not handed over: an
- *   answer to a question of a leaf, or changes to ask for on a leaf
+ * @typedef {object} AnswerDraft the answer to a question of a leaf, as the developer
+ *   prepares it
  * @property {number | null} option the option they picked, from 0; null when none is
  * @property {string} words their own words, as typed
- * @property {string[] | null} leaves the leaves they ticked to launch; null while they
- *   left what the page proposes as it is
  */
-
-/** What the developer picks leaves to launch under, among their moves. */
-export const MOVE_OF_WAVE = "wave"
-
 /**
- * @param {{ leaves: string[], freeSlots: number }} wave the leaves that can be
- *   launched now, in the plan's order, and how many of them at most
- * @param {MoveDraft} draft
- * @returns {string[]} the leaves ticked: the developer's pick among those that can
- *   still be launched, or the first ones up to the free slots while they picked none
+ * @typedef {object} WavePick the leaves the developer ticked in a wave offered to them
+ * @property {string[]} offered the leaves of the wave they ticked in: a wave offered
+ *   later, with other leaves, starts from its own proposal
+ * @property {string[]} picked
  */
-export const listLeavesTickedOfWave = (wave, { leaves }) =>
-  leaves === null
-    ? wave.leaves.slice(0, wave.freeSlots)
-    : wave.leaves.filter((leafId) => leaves.includes(leafId))
 
 /**
  * @param {string} questionId
- * @returns {string} what the answer to a leaf's question is filed under: "answer:4.2/1"
- */
-export const nameMoveOfAnswer = (questionId) => `answer:${questionId}`
-
-/**
- * @param {string} leafId
- * @returns {string} what the changes asked on a leaf are filed under: "changes:4.2"
- */
-export const nameMoveOfChanges = (leafId) => `changes:${leafId}`
-
-/**
- * @param {string} questionId
- * @param {MoveDraft} draft
+ * @param {AnswerDraft} draft
  * @returns {import("../../lib/inbox.mjs").GivenItem | null} the answer as the inbox takes
  *   it; null while the developer picked no option and wrote nothing
  */
@@ -244,11 +221,11 @@ export function buildAnswerItem(questionId, { option, words }) {
 
 /**
  * @param {string} leafId
- * @param {MoveDraft} draft
+ * @param {string} words as typed
  * @returns {import("../../lib/inbox.mjs").GivenItem | null} the request for changes as
  *   the inbox takes it; null while the developer wrote nothing
  */
-export function buildChangesItem(leafId, { words }) {
+export function buildChangesItem(leafId, words) {
   const ownWords = words.trim()
   return ownWords === ""
     ? null
@@ -256,29 +233,53 @@ export function buildChangesItem(leafId, { words }) {
 }
 
 /**
- * The text the developer pastes in the conversation for the orchestrator when no
- * server takes their move, in English whatever the page's language. Their own words
- * are carried unchanged.
+ * @param {import("../../lib/orchestratorQueue.mjs").WaveToOffer} wave
+ * @param {WavePick | null} pick
+ * @returns {string[]} the leaves ticked: the developer's pick in this wave, else the
+ *   one the wave proposes
+ */
+export const listLeavesTickedOfWave = (wave, pick) =>
+  pick && pick.offered.join() === wave.leaves.join()
+    ? pick.picked
+    : wave.proposed
+
+// The texts below are what the developer pastes in the conversation when no server
+// takes their move: in English whatever the page's language, for the orchestrator, with
+// their own words unchanged.
+
+/**
  * @param {string} story the story's key
- * @param {import("../../lib/inbox.mjs").GivenItem} item an answer to a leaf's question,
- *   a request for changes, or the leaves to launch
- * @param {string[]} [options] those of the question answered
+ * @param {{ question?: string, option?: number, words?: string }} answerItem
+ * @param {string[]} options those of the question answered
  * @returns {string}
  */
-export function buildTextOfMoveToPaste(story, item, options = []) {
-  if (item.leaves)
-    return `Leaves to launch now on ${story}: ${item.leaves.join(", ")}\nKeep it with pr-tree inbox add ${story} --type wave-picked --leaves ${item.leaves.join(",")}`
-  const whatIsGiven =
-    item.type === "answer"
-      ? `Answer to the question ${item.question} of ${story}: ${[
-          ...(item.option === undefined
-            ? []
-            : [`option ${item.option}, "${options[item.option]}"`]),
-          ...(item.words === undefined ? [] : [`« ${item.words} »`]),
-        ].join(" — ")}`
-      : `Changes requested on the leaf ${item.leaf} of ${story}: « ${item.words} »`
-  return `${whatIsGiven}\nKeep it with pr-tree inbox add ${story} --type ${item.type}, my words unchanged.`
-}
+export const buildTextOfAnswerToPaste = (
+  story,
+  { question, option, words },
+  options,
+) =>
+  `Answer to the question ${question} of ${story}: ${[
+    ...(option === undefined ? [] : [`option ${option}, "${options[option]}"`]),
+    ...(words === undefined ? [] : [`« ${words} »`]),
+  ].join(
+    " — ",
+  )}\nKeep it with pr-tree inbox add ${story} --type answer, my words unchanged.`
+
+/**
+ * @param {string} story the story's key
+ * @param {{ leaf?: string, words?: string }} changesItem
+ * @returns {string}
+ */
+export const buildTextOfChangesToPaste = (story, { leaf, words }) =>
+  `Changes requested on the leaf ${leaf} of ${story}: « ${words} »\nKeep it with pr-tree inbox add ${story} --type changes-requested, my words unchanged.`
+
+/**
+ * @param {string} story the story's key
+ * @param {string[]} leaves the leaves picked
+ * @returns {string}
+ */
+export const buildTextOfWaveToPaste = (story, leaves) =>
+  `Leaves to launch now on ${story}: ${leaves.join(", ")}\nKeep it with pr-tree inbox add ${story} --type wave-picked --leaves ${leaves.join(",")}`
 
 /**
  * @param {LeafState} leaf
@@ -287,14 +288,3 @@ export function buildTextOfMoveToPaste(story, item, options = []) {
  */
 export const canChangesBeAsked = (leaf) =>
   leaf.pr?.state === "open" && !leaf.launch.live
-
-/**
- * @param {State} state
- * @param {string} leafId
- * @returns {boolean} whether changes the developer asked on the leaf wait for the
- *   orchestrator to launch an agent
- */
-export const areChangesWaitingForOrchestrator = (state, leafId) =>
-  state.orchestratorQueue.some(
-    (item) => item.type === "launch-follow-up" && item.leaf === leafId,
-  )

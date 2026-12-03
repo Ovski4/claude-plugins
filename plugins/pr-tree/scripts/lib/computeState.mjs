@@ -97,6 +97,45 @@ import {
  * @property {LeafState[]} leaves in the plan's order
  */
 /**
+ * @typedef {object} WaitingInInbox what the inbox holds that the orchestrator has not
+ *   acted on yet: what the developer gave already, and is not asked for again
+ * @property {boolean} isPlanChangeWaiting a correction, a setting or an answer of the
+ *   plan: the plan is about to change
+ * @property {string[]} planQuestionsAnswered the questions of the plan the developer
+ *   answered
+ * @property {boolean} isApprovalWaiting an approval of the plan as it is
+ * @property {string[]} leavesWithChangesRequested the leaves the developer asked
+ *   changes on
+ * @property {boolean} isWavePickWaiting leaves the developer picked to launch
+ */
+
+/**
+ * @param {import("./inbox.mjs").InboxItem[]} inboxItems those not acted on yet
+ * @param {string} planHash the hash of the plan as it is
+ * @returns {WaitingInInbox}
+ */
+function summarizeWaitingInInbox(inboxItems, planHash) {
+  /** @param {import("./inbox.mjs").InboxType[]} types */
+  const listOfTypes = (...types) =>
+    inboxItems.filter((item) => types.includes(item.type))
+  return {
+    isPlanChangeWaiting:
+      listOfTypes("plan-correction", "plan-setting", "plan-answer").length > 0,
+    planQuestionsAnswered: listOfTypes("plan-answer").map(
+      (item) => /** @type {string} */ (item.question),
+    ),
+    // An approval of an earlier version of the plan stands for nothing.
+    isApprovalWaiting: listOfTypes("plan-approved").some(
+      (item) => item.planHash === planHash,
+    ),
+    leavesWithChangesRequested: listOfTypes("changes-requested").map(
+      (item) => /** @type {string} */ (item.leaf),
+    ),
+    isWavePickWaiting: listOfTypes("wave-picked").length > 0,
+  }
+}
+
+/**
  * @typedef {object} State
  * @property {{ key: string, title: string }} story
  * @property {string} generatedAt
@@ -113,6 +152,8 @@ import {
  *   the developer, in the order to do it
  * @property {import("./orchestratorQueue.mjs").OrchestratorItem[]} orchestratorQueue
  *   what waits for the orchestrator, in the order to do it
+ * @property {WaitingInInbox} waitingInInbox what the developer decided and the
+ *   orchestrator has not acted on yet
  * @property {import("./drift.mjs").DriftItem[]} drift where the leaves depart from the
  *   approved plan
  * @property {{ leaves: number, merged: number, running: number, yours: number }} counts
@@ -416,10 +457,14 @@ export function computeState({
   const countLeavesWithStatus = (...statuses) =>
     leaves.filter((leaf) => statuses.includes(leaf.status)).length
   const planHash = hashPlan(plan)
+  const waitingInInbox = summarizeWaitingInInbox(inboxItems, planHash)
   const orchestratorQueue = buildOrchestratorQueue({
     story: plan.story.key,
     plan: { hash: planHash, isApproved: approvalState === "approved" },
     groups,
+    usesOfLeaves: Object.fromEntries(
+      plan.leaves.map((leaf) => [leaf.id, leaf.uses]),
+    ),
     inboxItems,
     factsOfLeaves,
     leftInCloneOfLeaves,
@@ -446,12 +491,13 @@ export function computeState({
         approvalState !== "approved" &&
         render?.planHash === planHash &&
         render.problems.length === 0,
-      inboxItems,
+      waitingInInbox,
       // What the orchestrator has to offer is what the developer has to pick.
       waveToOffer: orchestratorQueue.find((item) => item.type === "offer-wave")
         ?.wave,
     }),
     orchestratorQueue,
+    waitingInInbox,
     drift: leaves.flatMap((leafState) =>
       findDriftOfLeaf({
         leaf: /** @type {import("./plan.mjs").Leaf} */ (

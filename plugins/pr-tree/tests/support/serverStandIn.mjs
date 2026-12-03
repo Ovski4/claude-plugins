@@ -3,6 +3,12 @@
 // the answers a test makes it give.
 
 /**
+ * When the stand-in says it kept what it was sent: after the fixtures' states were
+ * computed, which so do not hold it.
+ */
+export const KEPT_AT = "2026-11-27T09:00:05.000Z"
+
+/**
  * A stand-in for the server. Its stream of events gives the states it was told to give,
  * then stays open and silent.
  * @param {object} input
@@ -45,7 +51,7 @@ export function buildServerStandIn({ inboxAnswers, states = [] }) {
       throw new TypeError("fetch failed")
     if (answer === "not-json") return new Response("<html>", { status: 502 })
     return typeof answer === "number"
-      ? Response.json({ ids: [] }, { status: answer })
+      ? Response.json({ ids: [], at: KEPT_AT }, { status: answer })
       : Response.json(answer, { status: 409 })
   }
   return { inboxRequests, fetch: fetchOfPage }

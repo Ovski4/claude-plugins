@@ -3,15 +3,19 @@
 // the order to do it. One card per item: a click picks its node in the tree, or shows
 // the Plan view for what is done there; the wave to pick is picked in its card.
 import {
+  buildTextOfWaveToPaste,
   describeEmptyQueue,
+  findNodeInState,
   listLeavesTickedOfWave,
-  MOVE_OF_WAVE,
-  buildTextOfMoveToPaste,
 } from "./followCompose.mjs"
-import { drawHandOverOfMove, findDraft } from "./followMoves.mjs"
+import { drawHandOver, drawHandOverNote } from "./followMoves.mjs"
 import { createElement, getElement } from "./dom.mjs"
 
 /** @typedef {import("./followView.mjs").FollowView} FollowView */
+/** @typedef {import("../../lib/computeState.mjs").State} State */
+
+// The key the wave picked is handed over under, among the developer's moves.
+const HAND_OVER_OF_WAVE = "wave"
 
 /**
  * @param {FollowView} view
@@ -26,12 +30,16 @@ const drawTagOfItem = ({ translate }, type) =>
 
 /**
  * @param {FollowView} view
- * @returns {import("../../lib/computeState.mjs").LeafState[]} the leaves of the state
+ * @param {string} leafId
+ * @returns {import("../../lib/computeState.mjs").LeafState | undefined}
  */
-const listLeavesOfView = (view) =>
-  /** @type {import("../../lib/computeState.mjs").State} */ (
-    view.state
-  ).groups.flatMap((group) => group.leaves)
+const findLeafOfView = (view, leafId) => {
+  const found = findNodeInState(/** @type {State} */ (view.state), {
+    kind: "leaf",
+    id: leafId,
+  })
+  return found && "leaf" in found ? found.leaf : undefined
+}
 
 /**
  * What the developer does in the Plan view: a question of the plan to decide, or the
@@ -56,26 +64,55 @@ function drawItemOfPlan(view, item) {
 }
 
 /**
- * The leaves that can be launched now, each with its box, ticked up to the free slots
- * until the developer picks their own, and what sends the pick.
+ * The leaves that can be launched now, each with its box, and what sends the pick. The
+ * wave's proposal is ticked until the developer ticks their own; no more boxes than the
+ * free slots can be ticked.
  * @param {FollowView} view
- * @param {{ leaves: string[], freeSlots: number }} wave
+ * @param {import("../../lib/orchestratorQueue.mjs").WaveToOffer} wave
  * @returns {HTMLLIElement}
  */
 function drawWaveToPick(view, wave) {
   const { translate } = view
-  const draft = findDraft(view, MOVE_OF_WAVE)
-  const outcome = view.moveOutcomes[MOVE_OF_WAVE]
-  const handOver = drawHandOverOfMove(view, MOVE_OF_WAVE, {
+  const outcome = view.handOverOutcomes[HAND_OVER_OF_WAVE]
+  const listTicked = () => listLeavesTickedOfWave(wave, view.wavePick)
+  const handOver = drawHandOver(view, HAND_OVER_OF_WAVE, {
     buttonText: translate("move.wave.send"),
     noteWhenKept: translate("move.wave.sent"),
-    buildItem() {
-      const leaves = listLeavesTickedOfWave(wave, draft)
-      return leaves.length ? { type: "wave-picked", leaves } : null
-    },
-    buildTextToPaste: (item) => buildTextOfMoveToPaste(view.story, item),
+    buildItem: () =>
+      listTicked().length
+        ? { type: "wave-picked", leaves: listTicked() }
+        : null,
+    buildTextToPaste: (item) =>
+      buildTextOfWaveToPaste(view.story, /** @type {string[]} */ (item.leaves)),
+    whenKept: () => (view.wavePick = null),
   })
-  const leavesOfView = listLeavesOfView(view)
+  const ticked = listTicked()
+  const boxes = wave.leaves.map((leafId) => {
+    const box = createElement("input", {
+      type: "checkbox",
+      "data-wave-leaf": leafId,
+      "data-focus-key": `wave:${leafId}`,
+    })
+    box.checked = ticked.includes(leafId)
+    return box
+  })
+  const limitTicksToFreeSlots = () => {
+    const tickedCount = listTicked().length
+    for (const box of boxes)
+      box.disabled = !box.checked && tickedCount >= wave.freeSlots
+  }
+  limitTicksToFreeSlots()
+  for (const box of boxes)
+    box.addEventListener("change", () => {
+      view.wavePick = {
+        offered: wave.leaves,
+        picked: boxes
+          .filter((each) => each.checked)
+          .map((each) => /** @type {string} */ (each.dataset.waveLeaf)),
+      }
+      limitTicksToFreeSlots()
+      handOver.enableWhenPrepared()
+    })
   return createElement("li", {}, [
     createElement(
       "div",
@@ -86,39 +123,18 @@ function drawWaveToPick(view, wave) {
           className: "leaf-detail",
           text: translate("queue.wave.slots", { count: wave.freeSlots }),
         }),
-        // The inbox holds the pick: it shows as sent until the server's next state.
-        ...(outcome?.isKept
-          ? [
-              createElement("p", {
-                className: "hand-over-note",
-                role: "status",
-                text: outcome.note,
-              }),
-            ]
+        // Kept by the inbox: the pick shows as sent until a state holds it.
+        ...(outcome?.keptAt
+          ? [drawHandOverNote(outcome)]
           : [
-              ...wave.leaves.map((leafId) => {
-                const box = createElement("input", {
-                  type: "checkbox",
-                  "data-wave-leaf": leafId,
-                })
-                box.checked = listLeavesTickedOfWave(wave, draft).includes(
-                  leafId,
-                )
-                box.addEventListener("change", () => {
-                  const tickedBefore = listLeavesTickedOfWave(wave, draft)
-                  draft.leaves = box.checked
-                    ? [...tickedBefore, leafId]
-                    : tickedBefore.filter((ticked) => ticked !== leafId)
-                  handOver.enableWhenPrepared()
-                })
-                const leaf = leavesOfView.find((each) => each.id === leafId)
-                return createElement("label", { className: "review-check" }, [
+              ...boxes.map((box, position) =>
+                createElement("label", { className: "review-check" }, [
                   box,
                   createElement("span", {
-                    text: `${leafId} · ${leaf?.title ?? ""}`,
+                    text: `${wave.leaves[position]} · ${findLeafOfView(view, wave.leaves[position])?.title ?? ""}`,
                   }),
-                ])
-              }),
+                ]),
+              ),
               ...handOver.elements,
             ]),
       ],
@@ -133,13 +149,19 @@ function drawWaveToPick(view, wave) {
  */
 function drawQueueItem(view, item) {
   const { translate } = view
-  const { node } = item
-  if (item.wave) return drawWaveToPick(view, item.wave)
-  if (node === null) return drawItemOfPlan(view, item)
-  const leaf =
-    node.kind === "leaf"
-      ? listLeavesOfView(view).find((leafOfState) => leafOfState.id === node.id)
-      : undefined
+  switch (item.type) {
+    case "pick-wave":
+      return drawWaveToPick(
+        view,
+        /** @type {NonNullable<typeof item.wave>} */ (item.wave),
+      )
+    case "decide":
+    case "approve":
+      return drawItemOfPlan(view, item)
+  }
+  // Every other item is about a leaf or a feature branch.
+  const node = /** @type {NonNullable<typeof item.node>} */ (item.node)
+  const leaf = node.kind === "leaf" ? findLeafOfView(view, node.id) : undefined
   const card = createElement(
     "button",
     { type: "button", className: "queue-item", "data-queue": item.type },

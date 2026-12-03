@@ -26,6 +26,9 @@ const WINDOW_SIZE = { width: 1500, height: 900 }
 const REFRESH_MS = 200
 const LAST_PUSHED_AT = "2026-11-26T09:40:00Z"
 const MARKED_READY_AT = "2026-11-26T14:28:02Z"
+// The card that offers to launch the leaf 4.1, around its count of free slots.
+const WAVE_OF_4_1 = "Pick the wave"
+const LAUNCH_OF_4_1 = "4.1 · Planning typesLaunch these leaves"
 
 test("the page follows a leaf from its agent's last steps to its merge: PR opened, CI cancelled, marked ready, merged; then GitHub unreachable and the server stopped", async (testContext) => {
   const { repo, openPullRequestAndReport } =
@@ -95,23 +98,26 @@ test("the page follows a leaf from its agent's last steps to its merge: PR opene
     await page.locator("#follow-summary").textContent(),
     "1 of 2 agents at work · Merged PRs: 0 of 2",
   )
-  assert.equal(
-    await page.locator("#queue-empty").textContent(),
-    "Nothing waits for you. 1 agent is at work.",
-  )
+  // The leaf 4.1 needs no other leaf: the developer is offered to launch it beside.
+  assert.equal(await page.title(), "(1) PR tree — NC-1499")
+  assert.deepEqual(await page.locator("#queue .queue-item").allTextContents(), [
+    `${WAVE_OF_4_1}1 free slot${LAUNCH_OF_4_1}`,
+  ])
 
   // The agent opens its draft PR and reports: the review is the developer's move.
   openPullRequestAndReport()
   await expectPageToShow(`${leafRow} .node-status`, "To review")
-  assert.equal(await page.title(), "(1) PR tree — NC-1499")
+  assert.equal(await page.title(), "(2) PR tree — NC-1499")
   assert.equal(
     await page.locator(`${leafRow} a`).getAttribute("href"),
     "https://github.com/example-org/navixis/pull/2105",
   )
+  // Its agent no longer works: both slots are free.
   assert.deepEqual(await page.locator("#queue .queue-item").allTextContents(), [
+    `${WAVE_OF_4_1}2 free slots${LAUNCH_OF_4_1}`,
     "Review4.2 · Compact day timeline#2105 · 3 lines",
   ])
-  await page.locator("#queue .queue-item").click()
+  await page.locator('#queue [data-queue="review"]').click()
   await expectPageToShow(
     '#follow-panel li[data-step="pr"] .proof-line',
     "Proof by GitHub · #2105 draft, into feature/NC-1520 · self-reviews: 1 · threads resolved: 0, open: 0",
@@ -152,11 +158,10 @@ test("the page follows a leaf from its agent's last steps to its merge: PR opene
       .textContent()) ?? "",
     /^Proof by GitHub · marked ready [^·]+$/,
   )
-  assert.equal(await page.title(), "PR tree — NC-1499")
-  assert.equal(
-    await page.locator("#queue-empty").textContent(),
-    "Nothing waits for you.",
-  )
+  assert.equal(await page.title(), "(1) PR tree — NC-1499")
+  assert.deepEqual(await page.locator("#queue .queue-item").allTextContents(), [
+    `${WAVE_OF_4_1}2 free slots${LAUNCH_OF_4_1}`,
+  ])
 
   // The PR is merged.
   changePullRequest({

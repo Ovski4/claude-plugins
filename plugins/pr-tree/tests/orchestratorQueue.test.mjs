@@ -298,6 +298,31 @@ test("picked leaves are launched as far as slots are free, a pick with nothing l
       [],
     ],
   )
+
+  // The wave offered proposes the first leaves, as many as the free slots, and one
+  // leaf per exclusive resource.
+  /**
+   * @param {number} agentsPerWave
+   * @param {string[]} usesOf2And4 the exclusive resources the leaves 2 and 4 use
+   */
+  const proposeWave = (agentsPerWave, usesOf2And4) =>
+    computeStateOfPlan({
+      plan: buildStackedPlan({
+        leaves: planWithSlots(agentsPerWave).leaves.map((leaf) =>
+          ["2", "4"].includes(leaf.id) ? { ...leaf, uses: usesOf2And4 } : leaf,
+        ),
+        settings: { ...stackedPlan.settings, agentsPerWave },
+      }),
+      factsOfLeaves: neverLaunched,
+    }).orchestratorQueue[0].wave
+  assert.deepEqual(
+    [proposeWave(2, []), proposeWave(1, []), proposeWave(2, ["e2e-stack"])],
+    [
+      { leaves: ["2", "4"], freeSlots: 2, proposed: ["2", "4"] },
+      { leaves: ["2", "4"], freeSlots: 1, proposed: ["2"] },
+      { leaves: ["2", "4"], freeSlots: 2, proposed: ["2"] },
+    ],
+  )
 })
 
 test("a feature branch whose leaves are all merged asks for its pull request, until it has one", () => {

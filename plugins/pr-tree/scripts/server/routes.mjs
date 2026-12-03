@@ -143,7 +143,14 @@ const ANSWER_OF_STORY_ROUTE = {
         return stateOrProblem.state
       },
     })
-    return answerJson({ ids: items.map((item) => item.id) }, 201)
+    // Not awaited: the page is answered at once, and told the new state when it is
+    // computed.
+    void context.stateFeeds.refreshAfterWrite(story)
+    // `at`: a state computed from that moment on holds the items.
+    return answerJson(
+      { ids: items.map((item) => item.id), at: items[0].at },
+      201,
+    )
   },
   async state(words, { story, context }) {
     if (words.length) return NOT_FOUND

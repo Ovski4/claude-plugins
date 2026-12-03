@@ -316,19 +316,33 @@ const describeOptions = (options) =>
  * @returns {string} what the developer does, before what tells its weight
  */
 function describeMoveOfQueueItem(item) {
-  if (item.planQuestion)
-    return `decide the plan's question ${item.planQuestion.id}: ${item.planQuestion.text} (${describeOptions(item.planQuestion.options)})`
-  if (item.wave)
-    return `pick the leaves to launch, ${item.wave.freeSlots} at most: ${item.wave.leaves.join(", ")}`
-  if (item.question)
-    return `answer the question ${item.question.id} of the leaf ${item.question.leaf}: ${item.question.text} (${describeOptions(item.question.options)})`
-  if (item.node === null)
-    return "approve the plan: in the page, or in the chat with your authorization in your own words"
-  return `${item.type} ${
-    item.node.kind === "leaf"
-      ? `the leaf ${item.node.id}`
-      : `the feature branch ${item.node.branch}`
-  }: #${item.prNumber} ${item.url}`
+  switch (item.type) {
+    case "decide": {
+      const { id, text, options } =
+        /** @type {NonNullable<typeof item.planQuestion>} */ (item.planQuestion)
+      return `decide the plan's question ${id}: ${text} (${describeOptions(options)})`
+    }
+    case "approve":
+      return "approve the plan: in the page, or in the chat with your authorization in your own words"
+    case "answer": {
+      const { id, leaf, text, options } =
+        /** @type {NonNullable<typeof item.question>} */ (item.question)
+      return `answer the question ${id} of the leaf ${leaf}: ${text} (${describeOptions(options)})`
+    }
+    case "pick-wave": {
+      const { freeSlots, leaves } =
+        /** @type {NonNullable<typeof item.wave>} */ (item.wave)
+      return `pick the leaves to launch, ${freeSlots} at most: ${leaves.join(", ")}`
+    }
+    default: {
+      const node = /** @type {NonNullable<typeof item.node>} */ (item.node)
+      return `${item.type} ${
+        node.kind === "leaf"
+          ? `the leaf ${node.id}`
+          : `the feature branch ${node.branch}`
+      }: #${item.prNumber} ${item.url}`
+    }
+  }
 }
 
 /**

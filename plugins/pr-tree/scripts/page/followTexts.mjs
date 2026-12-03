@@ -26,7 +26,6 @@ export const FOLLOW_TEXTS = {
     "follow.githubNeverRead":
       "GitHub n'a pas pu être lu ({error}) : rien n'est connu des PR. Nouvel essai le {retryAt}.",
     "move.copy": "Copier pour la conversation",
-    "move.paste": "Colle ce texte dans la conversation.",
     "move.option.recommended": "{option} (recommandée par l'agent)",
     "move.designerDraft": "Brouillon de commentaire pour le designer :",
     "move.answer.words": "Avec tes mots",
@@ -263,7 +262,6 @@ export const FOLLOW_TEXTS = {
     "follow.githubNeverRead":
       "GitHub could not be read ({error}): nothing is known of the PRs. Next try {retryAt}.",
     "move.copy": "Copy for the conversation",
-    "move.paste": "Paste this text in the conversation.",
     "move.option.recommended": "{option} (recommended by the agent)",
     "move.designerDraft": "Draft of a comment for the designer:",
     "move.answer.words": "In your own words",

@@ -66,8 +66,6 @@ const RULE_OF_TYPE = {
       const asked = plan.questions.find((each) => each.id === question)
       return [
         !asked && `the plan has no question "${question}"`,
-        asked?.answer !== undefined &&
-          `the question ${question} is answered already`,
         ...listAnswerProblems({ option, words }, question, asked?.options),
       ]
     },
@@ -119,6 +117,8 @@ const RULE_OF_TYPE = {
         leaves.includes(leafId),
       )
       return [
+        state.waitingInInbox.isWavePickWaiting &&
+          "a pick of leaves to launch already waits for the orchestrator",
         ...listRepeatedValues(leaves).map(
           (leafId) => `the leaf ${leafId} is picked twice`,
         ),
@@ -152,6 +152,8 @@ const RULE_OF_TYPE = {
       const leaf = listLeavesOfState(state).find((each) => each.id === leafId)
       if (!leaf) return [`the plan has no leaf "${leafId}"`]
       return [
+        state.waitingInInbox.leavesWithChangesRequested.includes(leafId) &&
+          `changes asked on the leaf ${leafId} already wait for the orchestrator`,
         leaf.pr === null && `the leaf ${leafId} has no pull request to change`,
         leaf.launch.live &&
           `an agent is still at work on the leaf ${leafId}: ask once it finished`,
