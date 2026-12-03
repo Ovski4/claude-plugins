@@ -247,21 +247,6 @@ export const applyAnswer = (planFolder, questionId, applied) =>
   )
 
 /**
- * @param {Question} question an answered question
- * @returns {string} the developer's answer in words: the option they picked, then
- *   their own words
- */
-export function describeAnswer({ options, answer }) {
-  const { option, words } = /** @type {NonNullable<Question["answer"]>} */ (
-    answer
-  )
-  return [
-    ...(option === undefined ? [] : [options[option]]),
-    ...(words === undefined ? [] : [words]),
-  ].join(" — ")
-}
-
-/**
  * @param {Question[]} questions of a plan
  * @param {string} leafId a leaf about to be launched
  * @returns {Question[]} the questions other leaves asked whose answer the orchestrator

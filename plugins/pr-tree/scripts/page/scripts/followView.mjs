@@ -15,6 +15,7 @@ import {
   wireTreeArrows,
 } from "./followTree.mjs"
 import { getElement } from "./dom.mjs"
+import { sendToInbox } from "./sendToInbox.mjs"
 
 /** @typedef {import("../../lib/computeState.mjs").State} State */
 /** @typedef {import("./followCompose.mjs").FollowNode} FollowNode */
@@ -22,6 +23,16 @@ import { getElement } from "./dom.mjs"
 /**
  * @typedef {object} FollowView
  * @property {import("../pageTexts.mjs").Translate} translate
+ * @property {string} story the story's key
+ * @property {boolean} isGivenByServer whether a server gave the page, and takes what
+ *   the developer hands over; false for a page written as a file
+ * @property {Record<string, import("./followCompose.mjs").MoveDraft>} moveDrafts what
+ *   the developer prepared and has not handed over, per move as followCompose names it
+ * @property {Record<string, MoveOutcome>} moveOutcomes what became of the last
+ *   hand-over of each move
+ * @property {(move: string, handOver: { item: import("../../lib/inbox.mjs").GivenItem, noteWhenKept: string, textToPaste: string }) => Promise<void>} handOverMove
+ *   sends a move to the inbox, or shows the text to paste in the conversation when no
+ *   server takes it
  * @property {import("./followProof.mjs").ProofWords} words
  * @property {string} mainBranch
  * @property {Record<string, string>} labelOfStep per step id of a leaf, its name in the
@@ -51,6 +62,15 @@ import { getElement } from "./dom.mjs"
  * @property {() => void} showCut the stream was cut; the page listens again
  * @property {() => void} showRefusal the server no longer knows the page's token: it
  *   was started again, and this page cannot listen to it
+ */
+
+/**
+ * @typedef {object} MoveOutcome
+ * @property {boolean} isKept whether the inbox holds the move; it then shows as sent
+ *   until the server's next state says what became of it
+ * @property {string} note what the panel says of the hand-over
+ * @property {string | null} textToPaste the text for the conversation, when no server
+ *   took the move
  */
 
 /**
@@ -95,7 +115,15 @@ export function showFollowView(pageData, language, translate) {
   const filtersKey = `pr-tree.followFilters.${pageData.story.key}`
   const followView = getElement("follow-view")
   /** @returns {Element[]} what the keyboard can reach in the view */
-  const listControlsOfView = () => [...followView.querySelectorAll("button, a")]
+  const listControlsOfView = () => [
+    ...followView.querySelectorAll("button, a, input, textarea"),
+  ]
+  const serverInbox =
+    follow.token === null
+      ? null
+      : { story: pageData.story.key, token: follow.token }
+  // One hand-over at a time: a second click while the server answers sends nothing.
+  let isHandingOver = false
 
   /** Draws what frames the view: the pill, what is wrong, the summary, the title. */
   function drawFrame() {
@@ -118,22 +146,80 @@ export function showFollowView(pageData, language, translate) {
 
   function draw() {
     drawFrame()
-    // What the keyboard is on is drawn again: the keyboard stays at the same place.
-    const focusedPosition = listControlsOfView().indexOf(
-      /** @type {Element} */ (document.activeElement),
-    )
+    // What the keyboard is on is drawn again: the keyboard stays at the same place,
+    // and the caret where it was in a field being typed in.
+    const focused = /** @type {HTMLTextAreaElement} */ (document.activeElement)
+    const focusedPosition = listControlsOfView().indexOf(focused)
+    const caret = focused.matches("textarea")
+      ? /** @type {const} */ ([focused.selectionStart, focused.selectionEnd])
+      : null
     drawQueue(view)
     drawFollowTree(view)
     drawNodePanel(view)
-    const controlDrawnAgain = /** @type {HTMLElement | undefined} */ (
+    const controlDrawnAgain = /** @type {HTMLTextAreaElement | undefined} */ (
       listControlsOfView()[focusedPosition]
     )
     controlDrawnAgain?.focus()
+    if (caret && controlDrawnAgain?.matches("textarea"))
+      controlDrawnAgain.setSelectionRange(...caret)
+  }
+
+  /**
+   * Shows the text of a move for the developer to paste in the conversation, selected,
+   * and copies it when the browser lets a page do so.
+   * @param {string} move
+   * @param {string} note
+   * @param {string} textToPaste
+   */
+  async function offerMoveToPaste(move, note, textToPaste) {
+    view.moveOutcomes[move] = { isKept: false, note, textToPaste }
+    draw()
+    const fieldOfText = /** @type {HTMLTextAreaElement} */ (
+      [...followView.querySelectorAll("textarea[data-text-of-move]")].find(
+        (field) => field.getAttribute("data-text-of-move") === move,
+      )
+    )
+    fieldOfText.select()
+    try {
+      await navigator.clipboard.writeText(textToPaste)
+    } catch {
+      // The browser keeps the clipboard from a page opened from a file: the text stays
+      // selected in its field, for the developer to copy.
+    }
   }
 
   /** @type {FollowView} */
   const view = {
     translate,
+    story: pageData.story.key,
+    isGivenByServer: serverInbox !== null,
+    moveDrafts: {},
+    moveOutcomes: {},
+    async handOverMove(move, { item, noteWhenKept, textToPaste }) {
+      if (!serverInbox)
+        return offerMoveToPaste(move, translate("move.paste"), textToPaste)
+      if (isHandingOver) return
+      isHandingOver = true
+      const outcome = await sendToInbox(serverInbox, [item])
+      isHandingOver = false
+      if (!outcome.isKept && outcome.refusal === null)
+        return offerMoveToPaste(
+          move,
+          translate("handOver.unreachable"),
+          textToPaste,
+        )
+      if (outcome.isKept) delete view.moveDrafts[move]
+      view.moveOutcomes[move] = {
+        isKept: outcome.isKept,
+        note: outcome.isKept
+          ? noteWhenKept
+          : translate("handOver.refused", {
+              reason: /** @type {string} */ (outcome.refusal),
+            }),
+        textToPaste: null,
+      }
+      draw()
+    },
     words: {
       translate,
       formatTime: (isoTime) => formatTimeForReader(isoTime, language),
@@ -181,6 +267,12 @@ export function showFollowView(pageData, language, translate) {
       if (eventName === "state") {
         view.state = data
         view.problem = null
+        // The state says what became of the moves the inbox holds.
+        view.moveOutcomes = Object.fromEntries(
+          Object.entries(view.moveOutcomes).filter(
+            ([, outcome]) => !outcome.isKept,
+          ),
+        )
       } else view.problem = data.problem
       draw()
     },

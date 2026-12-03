@@ -10,7 +10,7 @@ import path from "node:path"
 import { findApprovalState } from "./approval.mjs"
 import { fillBriefSlots } from "./briefFixed.mjs"
 import { locatePlanFolder } from "./plan.mjs"
-import { describeAnswer } from "./questions.mjs"
+import { describeAnswer } from "./describeAnswer.mjs"
 import { PROMPTS_FOLDER } from "./settings.mjs"
 import { isSelfReviewRequired, listStepsOfLeaf } from "./stepCatalog.mjs"
 import {

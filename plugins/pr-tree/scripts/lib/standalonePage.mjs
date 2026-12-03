@@ -17,6 +17,7 @@ export const readPageFile = (file) =>
  */
 const PAGE_SCRIPTS = [
   "../lib/planRules/ruleCatalog.mjs",
+  "../lib/describeAnswer.mjs",
   "followTexts.mjs",
   "pageTexts.mjs",
   "scripts/browserMemory.mjs",
@@ -37,6 +38,7 @@ const PAGE_SCRIPTS = [
   "scripts/followCompose.mjs",
   "scripts/followMarks.mjs",
   "scripts/followTree.mjs",
+  "scripts/followMoves.mjs",
   "scripts/followNodePanel.mjs",
   "scripts/followQueue.mjs",
   "scripts/followView.mjs",

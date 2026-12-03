@@ -25,6 +25,21 @@ export const FOLLOW_TEXTS = {
       "GitHub n'a pas pu être lu ({error}). Ce qui est montré des PR a été lu le {readAt} ; nouvel essai le {retryAt}.",
     "follow.githubNeverRead":
       "GitHub n'a pas pu être lu ({error}) : rien n'est connu des PR. Nouvel essai le {retryAt}.",
+    "move.copy": "Copier pour la conversation",
+    "move.paste": "Colle ce texte dans la conversation.",
+    "move.option.recommended": "{option} (recommandée par l'agent)",
+    "move.designerDraft": "Brouillon de commentaire pour le designer :",
+    "move.answer.words": "Avec tes mots",
+    "move.answer.send": "Envoyer la réponse",
+    "move.answer.sent": "Réponse envoyée : l'orchestrateur l'applique.",
+    "move.answered":
+      "{question} Ta réponse : « {answer} ». L'orchestrateur l'applique.",
+    "move.changes.words": "Demander des changements sur cette feuille",
+    "move.changes.send": "Demander ces changements",
+    "move.changes.sent":
+      "Demande envoyée : l'orchestrateur relance un agent sur cette feuille.",
+    "move.changes.waiting":
+      "Des changements sont demandés : l'orchestrateur relance un agent sur cette feuille.",
     "summary.agents.one": "{count} agent au travail",
     "summary.agents.several": "{count} agents au travail",
     "summary.merged": "PR mergées : {merged} sur {leaves}",
@@ -238,6 +253,21 @@ export const FOLLOW_TEXTS = {
       "GitHub could not be read ({error}). What is shown of the PRs was read {readAt}; next try {retryAt}.",
     "follow.githubNeverRead":
       "GitHub could not be read ({error}): nothing is known of the PRs. Next try {retryAt}.",
+    "move.copy": "Copy for the conversation",
+    "move.paste": "Paste this text in the conversation.",
+    "move.option.recommended": "{option} (recommended by the agent)",
+    "move.designerDraft": "Draft of a comment for the designer:",
+    "move.answer.words": "In your own words",
+    "move.answer.send": "Send the answer",
+    "move.answer.sent": "Answer sent: the orchestrator applies it.",
+    "move.answered":
+      "{question} Your answer: « {answer} ». The orchestrator applies it.",
+    "move.changes.words": "Ask for changes on this leaf",
+    "move.changes.send": "Ask for these changes",
+    "move.changes.sent":
+      "Request sent: the orchestrator launches an agent on this leaf again.",
+    "move.changes.waiting":
+      "Changes are requested: the orchestrator launches an agent on this leaf again.",
     "summary.agents.one": "{count} agent at work",
     "summary.agents.several": "{count} agents at work",
     "summary.merged": "Merged PRs: {merged} of {leaves}",

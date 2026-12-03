@@ -22,7 +22,15 @@
 .page-banner button {
   margin-left: 8px;
 }
-/* What became of the corrections or of the approval the developer just handed over. */
+/* Asking for changes on a leaf's pull request, in the panel of the Follow view. */
+.changes-request {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0;
+}
+/* What became of what the developer just handed over: corrections, approval, an answer. */
 .hand-over-note {
   flex-basis: 100%;
   margin: 0;

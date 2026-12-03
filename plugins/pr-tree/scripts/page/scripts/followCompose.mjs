@@ -188,3 +188,94 @@ export const describeSummary = ({ counts, drift }, translate) =>
       ? [translate("summary.drift", { count: drift.length })]
       : []),
   ].join(" · ")
+
+/**
+ * @typedef {object} MoveDraft what the developer prepared and has not handed over: an
+ *   answer to a question of a leaf, or changes to ask for on a leaf
+ * @property {number | null} option the option they picked, from 0; null when none is
+ * @property {string} words their own words, as typed
+ */
+
+/**
+ * @param {string} questionId
+ * @returns {string} what the answer to a leaf's question is filed under: "answer:4.2/1"
+ */
+export const nameMoveOfAnswer = (questionId) => `answer:${questionId}`
+
+/**
+ * @param {string} leafId
+ * @returns {string} what the changes asked on a leaf are filed under: "changes:4.2"
+ */
+export const nameMoveOfChanges = (leafId) => `changes:${leafId}`
+
+/**
+ * @param {string} questionId
+ * @param {MoveDraft} draft
+ * @returns {import("../../lib/inbox.mjs").GivenItem | null} the answer as the inbox takes
+ *   it; null while the developer picked no option and wrote nothing
+ */
+export function buildAnswerItem(questionId, { option, words }) {
+  const ownWords = words.trim()
+  if (option === null && ownWords === "") return null
+  return {
+    type: "answer",
+    question: questionId,
+    ...(option !== null && { option }),
+    ...(ownWords !== "" && { words: ownWords }),
+  }
+}
+
+/**
+ * @param {string} leafId
+ * @param {MoveDraft} draft
+ * @returns {import("../../lib/inbox.mjs").GivenItem | null} the request for changes as
+ *   the inbox takes it; null while the developer wrote nothing
+ */
+export function buildChangesItem(leafId, { words }) {
+  const ownWords = words.trim()
+  return ownWords === ""
+    ? null
+    : { type: "changes-requested", leaf: leafId, words: ownWords }
+}
+
+/**
+ * The text the developer pastes in the conversation for the orchestrator when no
+ * server takes their move, in English whatever the page's language. Their own words
+ * are carried unchanged.
+ * @param {string} story the story's key
+ * @param {import("../../lib/inbox.mjs").GivenItem} item an answer to a leaf's question,
+ *   or a request for changes
+ * @param {string[]} [options] those of the question answered
+ * @returns {string}
+ */
+export function buildTextOfMoveToPaste(story, item, options = []) {
+  const whatIsGiven =
+    item.type === "answer"
+      ? `Answer to the question ${item.question} of ${story}: ${[
+          ...(item.option === undefined
+            ? []
+            : [`option ${item.option}, "${options[item.option]}"`]),
+          ...(item.words === undefined ? [] : [`« ${item.words} »`]),
+        ].join(" — ")}`
+      : `Changes requested on the leaf ${item.leaf} of ${story}: « ${item.words} »`
+  return `${whatIsGiven}\nKeep it with pr-tree inbox add ${story} --type ${item.type}, my words unchanged.`
+}
+
+/**
+ * @param {LeafState} leaf
+ * @returns {boolean} whether the developer can ask for changes on the leaf: its pull
+ *   request is open and no agent works on it
+ */
+export const canChangesBeAsked = (leaf) =>
+  leaf.pr?.state === "open" && !leaf.launch.live
+
+/**
+ * @param {State} state
+ * @param {string} leafId
+ * @returns {boolean} whether changes the developer asked on the leaf wait for the
+ *   orchestrator to launch an agent
+ */
+export const areChangesWaitingForOrchestrator = (state, leafId) =>
+  state.orchestratorQueue.some(
+    (item) => item.type === "launch-follow-up" && item.leaf === leafId,
+  )

@@ -1,0 +1,342 @@
+// @ts-check
+// The developer's moves in the panel of the Follow view: answering a question a leaf's
+// agent asked, and asking for changes on a leaf's pull request.
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { buildCheckRun } from "./support/githubFixtures.mjs"
+import {
+  buildFollowedState,
+  buildFollowPageData,
+} from "./support/followPageFixtures.mjs"
+import { buildQuestion } from "./support/questionFixtures.mjs"
+import { buildServerStandIn, letThePageRead } from "./support/serverStandIn.mjs"
+import { openPage } from "./support/pageDom.mjs"
+import { buildFactsOfReportedLeaf } from "./support/stackedStory.mjs"
+
+process.env.TZ = "UTC"
+
+const OPEN_QUESTION = {
+  ...buildQuestion("3/1", "open"),
+  context: "The drawing shows the desktop only.",
+  designerDraft: "Which grid on a phone?",
+}
+/** @type {import("../scripts/lib/questions.mjs").Question} */
+const ANSWERED_QUESTION = {
+  ...buildQuestion("3/2", "answered"),
+  text: "Keep the legend?",
+  answer: {
+    option: 0,
+    words: "Under the grid.",
+    at: "2026-11-27T08:40:00.000Z",
+    via: "page",
+    inboxItem: "an-item",
+  },
+}
+
+/**
+ * The followed story, its leaf 3 reported with questions.
+ * @param {import("../scripts/lib/questions.mjs").Question[]} questions
+ * @param {Partial<Parameters<typeof buildFollowedState>[0]>} [facts]
+ */
+const buildStateWithQuestions = (questions, facts = {}) =>
+  buildFollowedState({
+    factsOfLeaves: {
+      2: buildFactsOfReportedLeaf("2", { isDraft: false }),
+      3: buildFactsOfReportedLeaf(
+        "3",
+        { checks: [buildCheckRun("lint", "SUCCESS")] },
+        { questions },
+      ),
+      4: buildFactsOfReportedLeaf("4", null, { report: null }),
+    },
+    ...facts,
+  })
+
+/**
+ * @param {import("./support/pageDom.mjs").OpenedPage} page
+ * @param {string} leafId
+ */
+const pickLeaf = (page, leafId) =>
+  page.find(`tr[data-followed-leaf="${leafId}"] .node-pick`).click()
+
+/**
+ * @param {import("./support/pageDom.mjs").OpenedPage} page
+ * @param {string} move
+ */
+const readHandOver = (page, move) => {
+  const button = /** @type {HTMLButtonElement} */ (
+    page.find(`[data-hand-over="${move}"]`)
+  )
+  const parent = /** @type {HTMLElement} */ (button.parentElement)
+  return {
+    button: button.textContent,
+    isDisabled: button.disabled,
+    note: parent.querySelector(".hand-over-note")?.textContent ?? null,
+    textToPaste:
+      /** @type {HTMLTextAreaElement | null} */ (
+        parent.querySelector("[data-text-of-move]")
+      )?.value ?? null,
+  }
+}
+
+test("a question of a leaf is answered in its panel: an option, the developer's words or both go to the inbox, and the answer shows as sent", async () => {
+  const state = buildStateWithQuestions([OPEN_QUESTION, ANSWERED_QUESTION])
+  const server = buildServerStandIn({
+    inboxAnswers: [{ error: "the question 3/1 is answered already" }, 201],
+  })
+  const page = await openPage({
+    pageData: buildFollowPageData({ state, token: "the-token" }),
+    fetch: server.fetch,
+  })
+  pickLeaf(page, "3")
+  const question = page.find('#follow-panel fieldset[data-question="3/1"]')
+  assert.deepEqual(
+    [
+      question.querySelector("legend")?.textContent,
+      question.querySelector("legend + p")?.textContent,
+      [...question.querySelectorAll("label:not(.words-field) span")].map(
+        (option) => option.textContent,
+      ),
+      question.querySelector(".words-field span")?.textContent,
+      question.querySelector("pre")?.textContent,
+      readHandOver(page, "answer:3/1"),
+      // The question answered already waits for the orchestrator.
+      page.find('#follow-panel p[data-question="3/2"]').textContent,
+    ],
+    [
+      "Keep the 24 columns on a phone?",
+      "The drawing shows the desktop only.",
+      ["Yes", "No, 12 (recommandée par l'agent)"],
+      "Avec tes mots",
+      "Which grid on a phone?",
+      {
+        button: "Envoyer la réponse",
+        isDisabled: true,
+        note: null,
+        textToPaste: null,
+      },
+      "Keep the legend? Ta réponse : « Yes — Under the grid. ». L'orchestrateur l'applique.",
+    ],
+  )
+
+  // Words alone, then an option with them: the button waits for one of the two.
+  const findWords = () =>
+    /** @type {HTMLTextAreaElement} */ (
+      page.find('fieldset[data-question="3/1"] textarea')
+    )
+  page.fill(findWords(), "  ")
+  assert.equal(readHandOver(page, "answer:3/1").isDisabled, true)
+  page.fill(findWords(), " On phones only. ")
+  assert.equal(readHandOver(page, "answer:3/1").isDisabled, false)
+  page.findAll('fieldset[data-question="3/1"] input[type="radio"]')[1].click()
+
+  // Another leaf is looked at meanwhile: what was prepared is found again.
+  pickLeaf(page, "2")
+  pickLeaf(page, "3")
+  assert.deepEqual(
+    [
+      findWords().value,
+      /** @type {HTMLInputElement} */ (
+        page.findAll('fieldset[data-question="3/1"] input[type="radio"]')[1]
+      ).checked,
+    ],
+    [" On phones only. ", true],
+  )
+
+  // Refused: the server's reason, and the answer stays prepared.
+  page.find('[data-hand-over="answer:3/1"]').click()
+  page.find('[data-hand-over="answer:3/1"]').click()
+  await letThePageRead(page)
+  assert.deepEqual(server.inboxRequests, [
+    {
+      address: "/api/plans/NC-1499/inbox",
+      method: "POST",
+      token: "the-token",
+      contentType: "application/json",
+      items: [
+        {
+          type: "answer",
+          question: "3/1",
+          option: 1,
+          words: "On phones only.",
+        },
+      ],
+    },
+  ])
+  assert.deepEqual(readHandOver(page, "answer:3/1"), {
+    button: "Envoyer la réponse",
+    isDisabled: false,
+    note: "Le serveur a refusé l'envoi : the question 3/1 is answered already",
+    textToPaste: null,
+  })
+
+  // Kept: the question stops asking, until the server's state says the same.
+  page.find('[data-hand-over="answer:3/1"]').click()
+  await letThePageRead(page)
+  assert.deepEqual(
+    [
+      page.findAll('#follow-panel fieldset[data-question="3/1"]').length,
+      page.find('#follow-panel p[data-question="3/1"]').textContent,
+    ],
+    [0, "Réponse envoyée : l'orchestrateur l'applique."],
+  )
+})
+
+test("changes are asked on a leaf whose pull request is open and that no agent works on; a server that does not answer leaves the text to paste", async () => {
+  const state = buildStateWithQuestions([])
+  const server = buildServerStandIn({ inboxAnswers: ["unreachable", 201] })
+  const page = await openPage({
+    pageData: buildFollowPageData({ state, token: "the-token" }),
+    fetch: server.fetch,
+  })
+  // The agent of the leaf 4 is at work: nothing to ask yet.
+  pickLeaf(page, "4")
+  assert.equal(page.findAll("#follow-panel .changes-request").length, 0)
+
+  pickLeaf(page, "3")
+  assert.deepEqual(
+    [
+      page.find("#follow-panel .changes-request .words-field span").textContent,
+      readHandOver(page, "changes:3"),
+    ],
+    [
+      "Demander des changements sur cette feuille",
+      {
+        button: "Demander ces changements",
+        isDisabled: true,
+        note: null,
+        textToPaste: null,
+      },
+    ],
+  )
+  const findWords = () =>
+    /** @type {HTMLTextAreaElement} */ (
+      page.find("#follow-panel .changes-request .words-field textarea")
+    )
+  page.fill(findWords(), "Rename the helper.")
+  findWords().focus()
+  findWords().setSelectionRange(2, 4)
+  page.find('[data-hand-over="changes:3"]').click()
+  await letThePageRead(page)
+  const expectedText = `Changes requested on the leaf 3 of NC-1499: « Rename the helper. »
+Keep it with pr-tree inbox add NC-1499 --type changes-requested, my words unchanged.`
+  assert.deepEqual(
+    [readHandOver(page, "changes:3"), page.copiedTexts, findWords().value],
+    [
+      {
+        button: "Demander ces changements",
+        isDisabled: false,
+        note: "Le serveur ne répond pas : colle ce texte dans la conversation.",
+        textToPaste: expectedText,
+      },
+      [expectedText],
+      "Rename the helper.",
+    ],
+  )
+
+  page.find('[data-hand-over="changes:3"]').click()
+  await letThePageRead(page)
+  assert.deepEqual(server.inboxRequests.at(-1)?.items, [
+    { type: "changes-requested", leaf: "3", words: "Rename the helper." },
+  ])
+  assert.deepEqual(
+    [readHandOver(page, "changes:3"), findWords().value],
+    [
+      {
+        button: "Demander ces changements",
+        isDisabled: true,
+        note: "Demande envoyée : l'orchestrateur relance un agent sur cette feuille.",
+        textToPaste: null,
+      },
+      "",
+    ],
+  )
+})
+
+test("a state the server sends says what became of the moves the inbox holds, and keeps the caret of a field being typed in", async () => {
+  const requested = buildStateWithQuestions([OPEN_QUESTION], {
+    inboxItems: [
+      {
+        id: "20261127T090000000Z-00-changes-requested-0a1b2c",
+        at: "2026-11-27T09:00:00.000Z",
+        via: "page",
+        type: "changes-requested",
+        leaf: "3",
+        words: "Rename the helper.",
+      },
+    ],
+  })
+  const server = buildServerStandIn({ inboxAnswers: [], states: [requested] })
+  const page = await openPage({
+    pageData: buildFollowPageData({
+      state: buildStateWithQuestions([OPEN_QUESTION]),
+      token: "the-token",
+    }),
+    fetch: server.fetch,
+  })
+  pickLeaf(page, "3")
+  const findWords = () =>
+    /** @type {HTMLTextAreaElement} */ (
+      page.find('fieldset[data-question="3/1"] textarea')
+    )
+  page.fill(findWords(), "On phones only.")
+  findWords().focus()
+  findWords().setSelectionRange(3, 5)
+  await letThePageRead(page)
+  assert.deepEqual(
+    [
+      page.find("#follow-panel [data-changes-waiting]").textContent,
+      page.document.activeElement === findWords(),
+      findWords().value,
+      findWords().selectionStart,
+      findWords().selectionEnd,
+    ],
+    [
+      "Des changements sont demandés : l'orchestrateur relance un agent sur cette feuille.",
+      true,
+      "On phones only.",
+      3,
+      5,
+    ],
+  )
+})
+
+test("a page written as a file gives each move as a text to paste in the conversation", async () => {
+  const page = await openPage({
+    pageData: buildFollowPageData({
+      state: buildStateWithQuestions([OPEN_QUESTION]),
+    }),
+    clipboard: "refuses",
+  })
+  pickLeaf(page, "3")
+  assert.equal(
+    readHandOver(page, "answer:3/1").button,
+    "Copier pour la conversation",
+  )
+  // In their own words only.
+  page.fill(
+    page.find('fieldset[data-question="3/1"] textarea'),
+    "Ask the designer.",
+  )
+  page.find('[data-hand-over="answer:3/1"]').click()
+  await page.settle()
+  assert.deepEqual(readHandOver(page, "answer:3/1"), {
+    button: "Copier pour la conversation",
+    isDisabled: false,
+    note: "Colle ce texte dans la conversation.",
+    textToPaste: `Answer to the question 3/1 of NC-1499: « Ask the designer. »
+Keep it with pr-tree inbox add NC-1499 --type answer, my words unchanged.`,
+  })
+  // An option alone.
+  page.fill(
+    page.find('fieldset[data-question="3/1"] textarea:not([readonly])'),
+    "",
+  )
+  page.findAll('fieldset[data-question="3/1"] input[type="radio"]')[0].click()
+  page.find('[data-hand-over="answer:3/1"]').click()
+  await page.settle()
+  assert.match(
+    /** @type {string} */ (readHandOver(page, "answer:3/1").textToPaste),
+    /^Answer to the question 3\/1 of NC-1499: option 0, "Yes"\n/,
+  )
+})

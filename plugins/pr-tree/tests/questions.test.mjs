@@ -9,8 +9,8 @@ import { test } from "node:test"
 import { buildBrief, buildFollowUpBrief } from "../scripts/lib/brief.mjs"
 import { readDefaultBriefFixed } from "../scripts/lib/briefFixed.mjs"
 import { listLeavesOfState } from "../scripts/lib/computeState.mjs"
+import { describeAnswer } from "../scripts/lib/describeAnswer.mjs"
 import {
-  describeAnswer,
   openQuestionsOfReport,
   readQuestions,
 } from "../scripts/lib/questions.mjs"

@@ -9,6 +9,7 @@ import {
   findNodeInState,
 } from "./followCompose.mjs"
 import { drawPullRequestLink, drawStepMark } from "./followMarks.mjs"
+import { drawChangesRequest, drawQuestionsOfLeaf } from "./followMoves.mjs"
 import { describeProofLine, findPullRequestStateName } from "./followProof.mjs"
 import { createElement, getElement, replaceContent } from "./dom.mjs"
 
@@ -150,7 +151,9 @@ function drawLeafNode(view, leaf) {
       className: `node-status ${leaf.status}`,
       text: describeLeafStatus(leaf, labelOfStep, translate),
     }),
+    ...drawQuestionsOfLeaf(view, leaf),
     ...drawDevelopersMove(view, move, leaf.pr),
+    ...drawChangesRequest(view, leaf),
     drawFacts([
       [translate("node.ticket"), [text(leaf.ticket)]],
       [translate("node.pr"), [drawPullRequestFact(view, leaf.pr)]],
