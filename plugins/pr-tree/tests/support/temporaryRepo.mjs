@@ -37,7 +37,8 @@ export const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
  *   runs the pr-tree command from a folder
  * @property {(folder: string, ...words: string[]) => Promise<{ exitCode: number | null, output: string, errorOutput: string }>} startPrTree
  *   starts the pr-tree command from a folder and gives its outcome once it ended: for a
- *   command that waits while the test changes the repo
+ *   command that waits while the test changes the repo. Killed when the test ends, so
+ *   that a test failing before it ended leaves no command running
  */
 
 /**
@@ -114,6 +115,7 @@ export function createTemporaryRepo(testContext) {
         cwd: path.resolve(root, folder),
         env: environment,
       })
+      testContext.after(() => command.kill())
       let output = ""
       let errorOutput = ""
       command.stdout.on("data", (text) => (output += text))

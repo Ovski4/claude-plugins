@@ -5,7 +5,6 @@
 // page is loaded once. Run with `npm run e2e`.
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { firefox } from "playwright"
 import {
   buildCheckRun,
   buildPullRequestNode,
@@ -17,13 +16,8 @@ import {
   createRepoWithLeafReadyForItsPullRequest,
   PULL_REQUEST_BODY,
 } from "../support/reportedLeaf.mjs"
-import { startServerOfRepo } from "../support/runningServer.mjs"
+import { openFollowViewInBrowser } from "./followPage.mjs"
 
-// Wide enough for the tree beside the panel of the picked leaf.
-const WINDOW_SIZE = { width: 1500, height: 900 }
-// The server reads the state again this often while the page listens: short, so that
-// the test does not wait the 10 seconds of a real server.
-const REFRESH_MS = 200
 const LAST_PUSHED_AT = "2026-11-26T09:40:00Z"
 const MARKED_READY_AT = "2026-11-26T14:28:02Z"
 // The card that offers to launch the leaf 4.1, around its count of free slots.
@@ -33,32 +27,9 @@ const LAUNCH_OF_4_1 = "4.1 · Planning typesLaunch these leaves"
 test("the page follows a leaf from its agent's last steps to its merge: PR opened, CI cancelled, marked ready, merged; then GitHub unreachable and the server stopped", async (testContext) => {
   const { repo, openPullRequestAndReport } =
     createRepoWithLeafReadyForItsPullRequest(testContext)
-  const server = await startServerOfRepo(testContext, repo, {
-    refreshMs: REFRESH_MS,
-    reuseMs: 0,
-  })
-  const browser = await firefox.launch()
-  testContext.after(() => browser.close())
-  const page = await browser.newPage({ viewport: WINDOW_SIZE })
-  /** @type {string[]} */
-  const scriptErrors = []
-  page.on("pageerror", (error) => scriptErrors.push(error.message))
-
-  /**
-   * Waits until the page shows a text, as a developer who watches it would.
-   * @param {string} selector
-   * @param {string | RegExp} expected the whole text of the element
-   */
-  const expectPageToShow = async (selector, expected) => {
-    const shown = page.locator(selector)
-    await shown
-      .filter({ hasText: expected })
-      .waitFor({ timeout: 10_000 })
-      .catch(() => {})
-    const text = (await shown.textContent()) ?? ""
-    if (typeof expected === "string") assert.equal(text, expected)
-    else assert.match(text, expected)
-  }
+  // The page opens on the Follow view; the agent has every step before its PR done.
+  const { page, server, scriptErrors, expectPageToShow, assertLoadedOnce } =
+    await openFollowViewInBrowser(testContext, repo)
   const leafRow = 'tr[data-followed-leaf="4.2"]'
   /**
    * @param {object} changes what differs from the draft the agent opened
@@ -85,10 +56,6 @@ test("the page follows a leaf from its agent's last steps to its merge: PR opene
       }),
     })
 
-  // The page opens on the Follow view; the agent has every step before its PR done.
-  await page.goto(`${server.origin}/?t=${server.token}&story=NC-1499#follow`)
-  // Lost if the page were loaded again.
-  await page.evaluate(() => document.body.setAttribute("data-loaded-once", ""))
   await expectPageToShow("#live-text", /^Live · read /)
   await expectPageToShow(
     `${leafRow} .node-status`,
@@ -201,6 +168,6 @@ test("the page follows a leaf from its agent's last steps to its merge: PR opene
     await page.locator(`${leafRow} .node-status`).textContent(),
     "Merged",
   )
-  assert.equal(await page.locator("body[data-loaded-once]").count(), 1)
+  await assertLoadedOnce()
   assert.deepEqual(scriptErrors, [])
 })

@@ -47,5 +47,5 @@ export function createRepoWithApprovedStory(testContext) {
     ),
   )
   mustPass(repo.runPrTree("", "branch", "NC-1499"))
-  return { ...repoWithPlan, remote, mustPass }
+  return { ...repoWithPlan, mustPass }
 }

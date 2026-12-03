@@ -13,35 +13,12 @@
 set -euo pipefail
 
 source "$(dirname "$0")/demoCommands.sh"
-FIXTURE="$PLUGIN/tests/fixtures/week-planning"
 export HOME="$DEMO/home"
 REPO="$DEMO/repo"; PLAN="$REPO/.pr-tree/local/plans/NC-1499"
 BRANCH=NC-1518-day-schedule-types; BASE=feature/NC-1518; WORKTREE="$DEMO/NC-1499-day-schedule-types"
-# quietly <words of the command>: a command of pr-tree whose answer another demo shows.
-quietly() { "${PR_TREE[@]}" "$@" > /dev/null; }
-# pause "<what is about to change>": with PAUSE=1, waits for Enter.
-pause() {
-  [ "${PAUSE:-0}" = 1 ] || return 0
-  read -r -p "Enter for: $1 " _
-}
 
 say "The story is planned and approved, and its first leaf written up to the gate (see plan-demo.sh and core-demo.sh)"
-mkdir -p "$HOME"
-create_repo_of_week_planning
-quietly init
-# The fixture's settings, plus a check to run, and GitHub asked again at every reading:
-# a real repo keeps an answer of GitHub for a minute.
-SETTINGS="$FIXTURE/settings.json" node --input-type=module --eval "
-  import fs from 'node:fs'
-  const settings = JSON.parse(fs.readFileSync(process.env.SETTINGS, 'utf8'))
-  settings.packages.frontend.checks = ['test -f services/frontend/src/helpers/planning/planningTypes.ts']
-  settings.github = { pollSeconds: 0 }
-  fs.writeFileSync('.pr-tree/settings.json', JSON.stringify(settings, null, 2))"
-git add --all && git commit --quiet --message "chore: pr-tree settings"
-quietly plan init NC-1499 --title "Planning editor: see the week's planning day by day" --specs "$FIXTURE/specs/week-planning/specs.md"
-cp "$FIXTURE/plan.json" "$PLAN/plan.json"
-quietly plan render NC-1499
-quietly plan approve NC-1499 --authorization "For this plan only, I authorize the agents to commit, push and open draft PRs for its leaves."
+create_approved_story_of_week_planning
 # The launch is written by hand: the command that writes it (launch) is not built yet.
 git branch "$BASE"
 git worktree add --quiet "$WORKTREE" -b "$BRANCH" "$BASE"
@@ -61,28 +38,15 @@ run gate
 
 say "The developer starts the server from the main checkout; it reads, and changes nothing"
 cd "$REPO"
-"${PR_TREE[@]}" serve --port 0 > "$DEMO/server.log" &
-SERVER=$!
-# The server is waited for before the folder goes: it may be reading the repo.
-trap 'kill "$SERVER" 2> /dev/null; wait "$SERVER" 2> /dev/null; [ "${KEEP:-0}" = 1 ] || rm -rf "$DEMO" || true' EXIT
-TENTHS_OF_SECOND_WAITED=0
-until [ -s "$DEMO/server.log" ]; do
-  TENTHS_OF_SECOND_WAITED=$((TENTHS_OF_SECOND_WAITED + 1))
-  if ! kill -0 "$SERVER" 2> /dev/null || [ "$TENTHS_OF_SECOND_WAITED" -gt 100 ]; then
-    echo "The server did not start within 10 seconds." >&2; exit 1
-  fi
-  sleep 0.1
-done
-cat "$DEMO/server.log"
+start_server
 # shown_by_the_server: what the page of the story draws now, asked to the server as the
 # page asks it: whose move it is, then the leaf 2.2 and the steps GitHub proves. The
 # server answers with a state it read less than a second ago when it has one: the demo
 # lets that second pass, so that what it prints was read after the change.
 shown_by_the_server() {
   sleep 1.1
-  SERVER_FILE="$REPO/.pr-tree/local/server.json" node --input-type=module --eval "
-    import fs from 'node:fs'
-    const { port, token } = JSON.parse(fs.readFileSync(process.env.SERVER_FILE, 'utf8'))
+  PORT=$PORT TOKEN=$TOKEN node --input-type=module --eval "
+    const { PORT: port, TOKEN: token } = process.env
     const answer = await fetch('http://127.0.0.1:' + port + '/api/plans/NC-1499/state', {
       headers: { 'x-pr-tree-token': token },
     })

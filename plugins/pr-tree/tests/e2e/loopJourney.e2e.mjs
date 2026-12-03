@@ -8,19 +8,13 @@
 import assert from "node:assert/strict"
 import path from "node:path"
 import { test } from "node:test"
-import { firefox } from "playwright"
 import { createRepoWithApprovedStory } from "../support/approvedStory.mjs"
 import {
   buildPullRequestNode,
   writeGithubAnswers,
 } from "../support/githubFixtures.mjs"
-import { startServerOfRepo } from "../support/runningServer.mjs"
+import { openFollowViewInBrowser } from "./followPage.mjs"
 
-// Wide enough for the tree beside the panel of the picked leaf.
-const WINDOW_SIZE = { width: 1500, height: 900 }
-// The server reads the state again this often while the page listens: short, so that
-// the test does not wait the 10 seconds of a real server.
-const REFRESH_MS = 200
 const LEAF_BRANCH = "NC-1520-planning-types"
 const QUESTION_ID = "4.1/1"
 const QUESTION_TEXT = "Does a slot that ends the day end at 24:00 or at 23:59?"
@@ -45,37 +39,24 @@ function listCommandsOfItem(waitOutput, itemType) {
   )
 }
 
+/**
+ * @param {string[]} commandWords a command of a `Do:` line
+ * @param {string} how what the orchestrator did of the answer
+ * @returns {string[]} the command, its `--how <…>` placeholder replaced by `how`
+ */
+const replaceHowPlaceholder = (commandWords, how) =>
+  commandWords.map((word, position) =>
+    commandWords[position - 1] === "--how" ? how : word,
+  )
+
 test("a wave picked in the page is launched by the orchestrator through wait, and a question answered in the page is applied, the page following each change by itself", async (testContext) => {
   const { repo, mustPass } = createRepoWithApprovedStory(testContext)
-  const server = await startServerOfRepo(testContext, repo, {
-    refreshMs: REFRESH_MS,
-    reuseMs: 0,
-  })
-  const browser = await firefox.launch()
-  testContext.after(() => browser.close())
-  const page = await browser.newPage({ viewport: WINDOW_SIZE })
-  /** @type {string[]} */
-  const scriptErrors = []
-  page.on("pageerror", (error) => scriptErrors.push(error.message))
-
-  /**
-   * Waits until the page shows a text, as a developer who watches it would.
-   * @param {string} selector
-   * @param {string | RegExp} expected the whole text of the element
-   */
-  const expectPageToShow = async (selector, expected) => {
-    const shown = page.locator(selector)
-    await shown
-      .filter({ hasText: expected })
-      .waitFor({ timeout: 10_000 })
-      .catch(() => {})
-    const text = (await shown.textContent()) ?? ""
-    if (typeof expected === "string") assert.equal(text, expected)
-    else assert.match(text, expected)
-  }
-  /** Started before the developer's move: it must end because of it. */
+  // The page opens on the Follow view: the plan is approved, no agent is at work.
+  const { page, scriptErrors, expectPageToShow, assertLoadedOnce } =
+    await openFollowViewInBrowser(testContext, repo)
+  /** The orchestrator's wait: what it prints is how the orchestrator learns of a move. */
   const startWaiting = () =>
-    repo.startPrTree("", "wait", "NC-1499", "--timeout", "30", "--poll", "1")
+    repo.startPrTree("", "wait", "NC-1499", "--timeout", "30", "--poll", "0.2")
   /** @param {string[]} words what follows "pr-tree", run from the main checkout */
   const runAsOrchestrator = (...words) => {
     const outcome = repo.runPrTree("", ...words)
@@ -84,10 +65,6 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
   }
   const leafRow = 'tr[data-followed-leaf="4.1"]'
 
-  // The page opens on the Follow view: the plan is approved, no agent is at work.
-  await page.goto(`${server.origin}/?t=${server.token}&story=NC-1499#follow`)
-  // Lost if the page were loaded again.
-  await page.evaluate(() => document.body.setAttribute("data-loaded-once", ""))
   await expectPageToShow("#live-text", /^Live · read /)
   await expectPageToShow(`${leafRow} .node-status`, "Ready to launch")
   assert.deepEqual(await page.locator("#queue .queue-item").allTextContents(), [
@@ -101,18 +78,22 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
     await page.locator(`${waveCard} [data-wave-leaf="4.1"]`).isChecked(),
     true,
   )
-  // The note "Wave sent" lasts only until the server's next state, a few hundred
-  // milliseconds: the end of the wait is what proves the pick reached the inbox.
   await page.locator(`${waveCard} [data-hand-over="wave"]`).click()
+  // The pick shows as sent until the orchestrator has launched it.
+  const waveWaitingNote = "#queue [data-wave-waiting]"
+  await expectPageToShow(
+    waveWaitingNote,
+    "Wave sent: the orchestrator launches 4.1.",
+  )
 
   // The wait ends on the pick; the orchestrator runs what it says, and nothing else.
-  const pickWaited = await waitingForThePick
-  assert.equal(pickWaited.exitCode, 0, pickWaited.errorOutput)
+  const waitEndedOnPick = await waitingForThePick
+  assert.equal(waitEndedOnPick.exitCode, 0, waitEndedOnPick.errorOutput)
   assert.match(
-    pickWaited.output,
+    waitEndedOnPick.output,
     /^What waits for the orchestrator on NC-1499, in the order to do it:\n1\. launch: the developer picked the leaf 4\.1 to launch, and a slot is free\n {3}Do: pr-tree launch 4\.1 --story NC-1499; start the agent on the brief the command prints; pr-tree inbox done NC-1499 \S+\n$/,
   )
-  const launchCommands = listCommandsOfItem(pickWaited.output, "launch")
+  const launchCommands = listCommandsOfItem(waitEndedOnPick.output, "launch")
   assert.deepEqual(
     launchCommands.map((words) => words.slice(0, 2)),
     [
@@ -131,6 +112,9 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
     "1 of 2 agents at work · Merged PRs: 0 of 2",
   )
   assert.equal(await page.locator(waveCard).count(), 0)
+  await page
+    .locator(waveWaitingNote)
+    .waitFor({ state: "detached", timeout: 10_000 })
 
   // The leaf's agent does its steps, opens its draft pull request, and asks a question
   // in its report.
@@ -146,9 +130,9 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
     "feat(frontend): planning types | NC-1520",
   )
   runAsAgent("run", "checks")
-  const besideRepo = path.dirname(repo.root)
+  const folderBesideRepo = path.dirname(repo.root)
   for (const step of ["simplify", "review"]) {
-    repo.write(path.join(besideRepo, `${step}.json`), {
+    repo.write(path.join(folderBesideRepo, `${step}.json`), {
       step,
       target: {
         base: repo.git("", "rev-parse", "origin/feature/NC-1520"),
@@ -156,7 +140,7 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
       },
       findings: [],
     })
-    runAsAgent("findings", step, path.join(besideRepo, `${step}.json`))
+    runAsAgent("findings", step, path.join(folderBesideRepo, `${step}.json`))
   }
   runAsAgent("gate")
   writeGithubAnswers(repo, {
@@ -170,7 +154,7 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
       ],
     },
   })
-  repo.write(path.join(besideRepo, "report.json"), {
+  repo.write(path.join(folderBesideRepo, "report.json"), {
     prUrl: "https://github.com/example-org/navixis/pull/2104",
     diffLines: 1,
     exports: [
@@ -205,13 +189,16 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
     unsettledChoices: [],
     briefProblems: [],
   })
-  runAsAgent("report", path.join(besideRepo, "report.json"))
+  runAsAgent("report", path.join(folderBesideRepo, "report.json"))
 
   // The orchestrator is told the report waits for its check, and checks it.
-  const reportWaited = await startWaiting()
-  const [checkCommand] = listCommandsOfItem(reportWaited.output, "check-report")
+  const waitEndedOnReport = await startWaiting()
+  const [checkCommand] = listCommandsOfItem(
+    waitEndedOnReport.output,
+    "check-report",
+  )
   assert.deepEqual(checkCommand, ["check", "4.1", "--story", "NC-1499"])
-  repo.write(path.join(besideRepo, "check.json"), {
+  repo.write(path.join(folderBesideRepo, "check.json"), {
     head: leafCommit,
     riskyDiffsRead: [],
     drawingDepartures: "none",
@@ -219,7 +206,7 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
   runAsOrchestrator(
     ...checkCommand,
     "--file",
-    path.join(besideRepo, "check.json"),
+    path.join(folderBesideRepo, "check.json"),
   )
 
   // The question is the developer's move: they answer it in the leaf's panel.
@@ -233,15 +220,15 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
   await page.locator(answerCard).click()
   const questionFields = `#follow-panel fieldset[data-question="${QUESTION_ID}"]`
   await expectPageToShow(`${questionFields} legend`, QUESTION_TEXT)
-  // The option's label is what takes the click: the box itself is drawn under it.
+  // The radio is visually hidden: its label is what takes the click.
   await page
     .locator(questionFields)
     .getByText("At 24:00 (recommended by the agent)", { exact: true })
     .click()
   assert.equal(
     await page
-      .locator(`${questionFields} input[type="radio"]`)
-      .first()
+      .locator(questionFields)
+      .getByRole("radio", { name: "At 24:00 (recommended by the agent)" })
       .isChecked(),
     true,
   )
@@ -257,19 +244,18 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
   assert.equal(await page.locator(answerCard).count(), 0)
 
   // The wait ends on the answer; the orchestrator acts on it: it asks for no change.
-  const answerWaited = await waitingForTheAnswer
-  assert.equal(answerWaited.exitCode, 0, answerWaited.errorOutput)
+  const waitEndedOnAnswer = await waitingForTheAnswer
+  assert.equal(waitEndedOnAnswer.exitCode, 0, waitEndedOnAnswer.errorOutput)
   assert.equal(
-    answerWaited.output,
+    waitEndedOnAnswer.output,
     `What waits for the orchestrator on NC-1499, in the order to do it:\n1. apply-answer: the developer answered the question ${QUESTION_ID} « ${QUESTION_TEXT} »: « At 24:00 — ${ANSWER_WORDS} »\n   Do: act on the answer, then: pr-tree question apply NC-1499 ${QUESTION_ID} --how <commit|no-change|new-leaf|designer-asked|brief-note>\n`,
   )
-  const [applyCommand] = listCommandsOfItem(answerWaited.output, "apply-answer")
+  const [applyCommand] = listCommandsOfItem(
+    waitEndedOnAnswer.output,
+    "apply-answer",
+  )
   assert.equal(
-    runAsOrchestrator(
-      ...applyCommand.map((word) =>
-        word.startsWith("<commit|") ? "no-change" : word,
-      ),
-    ),
+    runAsOrchestrator(...replaceHowPlaceholder(applyCommand, "no-change")),
     `The answer to the question ${QUESTION_ID} is applied: it asks for no change.\n`,
   )
 
@@ -288,6 +274,6 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
     runAsOrchestrator("next", "NC-1499"),
     "Nothing waits for the orchestrator on NC-1499. Run pr-tree wait NC-1499 to be told when something does.\n",
   )
-  assert.equal(await page.locator("body[data-loaded-once]").count(), 1)
+  await assertLoadedOnce()
   assert.deepEqual(scriptErrors, [])
 })

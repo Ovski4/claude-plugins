@@ -77,3 +77,4 @@ jobs:
       - run: tests/demo/core-demo.sh
       - run: tests/demo/plan-demo.sh
       - run: tests/demo/follow-demo.sh
+      - run: tests/demo/loop-demo.sh
