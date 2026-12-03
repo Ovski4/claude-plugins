@@ -121,7 +121,7 @@ pr-tree snapshot NC-1499     the same page as one file, not live
   Follow shows what waits for the developer, in the order to take it; the tree of the
   leaves under the branch each targets, with one mark per step and the leaf's status;
   and, for the leaf picked, each step with its proof and what departs from the plan.
-- **The server changes nothing in the repo nor on GitHub**: it runs no command of the settings. It writes two files of its own, `github.json` and `server.json`, and the inbox items a page sends it (see _Files_): `POST /api/plans/<story>/inbox` takes 1 to 20 items as JSON, checks each as `inbox add` does, and keeps all or none. The page it gives sends there the corrections of the plan and its approval ("Send the corrections", "Approve"): the bar says what was sent, shows the server's reason when it refuses, and falls back on the text to paste in the conversation when the server does not answer. When the plan is changed or approved while the page is open, the page says it shows the earlier one and offers to load it again. It answers on this machine only (`127.0.0.1`), to requests that carry the
+- **The server changes nothing in the repo nor on GitHub**: it runs no command of the settings. It writes two files of its own, `github.json` and `server.json`, and the inbox items a page sends it (see _Files_): `POST /api/plans/<story>/inbox` takes 1 to 20 items as JSON, checks each as `inbox add` does, and keeps all or none. The page it gives sends there the corrections of the plan and its approval ("Send the corrections", "Approve"): the bar says what was sent, shows the server's reason when it refuses, and falls back on the text to paste in the conversation when the server does not answer. In the Follow view, the panel of a leaf answers each question its agent asked (an option, the developer's own words, or both) and asks for changes on its pull request while it is open and no agent works on it; each is sent alone, and in `snapshot.html` each is a text to paste in the conversation. When the plan is changed or approved while the page is open, the page says it shows the earlier one and offers to load it again. It answers on this machine only (`127.0.0.1`), to requests that carry the
   token of the address it printed. One server per clone: a second `serve` prints the
   address of the first. A server started again has a new token: a page left open says so when the server came back on the same port, and says it is disconnected otherwise.
 - **The page follows by itself.** While a page is open on a story, the server reads its
@@ -421,8 +421,8 @@ npm run e2e           # the page in Firefox; not part of the coverage figure
   a leaf.
 - **The plan is not reviewed by a fresh agent** before the developer reads it (`plan
 review`, rule V1).
-- **The page sends the plan's corrections and its approval only**: answering a leaf's
-  question, asking for changes and picking a wave from the page come next. Its
+- **The page does not pick the wave yet**: it sends the plan's corrections, its
+  approval, the answers to the leaves' questions and the requests for changes. Its
   notifications are not built.
 - **GitHub is read for the pull requests of the plan's branches only**: a PR opened
   outside the plan is not seen. Reviews and threads are read up to 50 per PR, checks up
