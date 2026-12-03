@@ -2,6 +2,7 @@
 // The checklist of a leaf computed from its facts, and the state of a plan.
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { hashPlan } from "../scripts/lib/approval.mjs"
 import {
   computeLeafChecklist,
   listLeavesOfState,
@@ -429,6 +430,7 @@ test("the state of a plan holds its story, its approval and its leaves, with the
       story: { key: "NC-1499", title: "FLOW regulation editor: planning mode" },
       generatedAt: "2026-11-27T09:00:00.000Z",
       plan: {
+        hash: hashPlan(plan),
         status: "approved",
         approvedAt: "2026-11-26",
         changedSinceApproval: false,
@@ -448,6 +450,7 @@ test("the state of a plan holds its story, its approval and its leaves, with the
       factsOfLeaves: {},
     }).plan,
     {
+      hash: hashPlan({ ...plan, leaves: [] }),
       status: "draft",
       approvedAt: null,
       changedSinceApproval: false,
@@ -459,6 +462,7 @@ test("the state of a plan holds its story, its approval and its leaves, with the
     computeStateOfPlan({ plan: { ...plan, leaves: [] }, factsOfLeaves: {} })
       .plan,
     {
+      hash: hashPlan({ ...plan, leaves: [] }),
       status: "draft",
       approvedAt: "2026-11-26",
       changedSinceApproval: true,

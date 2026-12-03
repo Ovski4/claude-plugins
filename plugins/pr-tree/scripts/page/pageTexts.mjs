@@ -35,6 +35,9 @@ export const PAGE_TEXTS = {
       "Cliquer sur une feuille pour lire ce qu'elle doit faire et son brief. Échap revient à la vue d'ensemble.",
     "banner.changed-since-approval":
       "Le plan a changé depuis son approbation : aucun nouvel agent ne peut être lancé tant que tu ne l'as pas approuvé de nouveau.",
+    "banner.outdated":
+      "Le plan a changé depuis l'ouverture de cette page : elle montre l'ancien.",
+    "banner.reload": "Recharger la page",
     "breakdown.title": "Découpage",
     "breakdown.leaf": "Feuille",
     "breakdown.owns": "Fichier",
@@ -132,6 +135,17 @@ export const PAGE_TEXTS = {
       "{count} corrections à coller dans la conversation",
     "corrections.none":
       "Aucune correction : choisir une feuille pour la corriger, ou répondre à une question.",
+    "corrections.toSend.one": "{count} correction à envoyer à l'orchestrateur",
+    "corrections.toSend.several":
+      "{count} corrections à envoyer à l'orchestrateur",
+    "corrections.send": "Envoyer les corrections",
+    "corrections.sent.one":
+      "{count} correction envoyée : l'orchestrateur l'applique au plan.",
+    "corrections.sent.several":
+      "{count} corrections envoyées : l'orchestrateur les applique au plan.",
+    "handOver.refused": "Le serveur a refusé l'envoi : {reason}",
+    "handOver.unreachable":
+      "Le serveur ne répond pas : colle ce texte dans la conversation.",
     "corrections.copy": "Copier les corrections",
     "corrections.copied": "Copié",
     "corrections.reset": "Tout effacer",
@@ -149,6 +163,12 @@ export const PAGE_TEXTS = {
       "Un brief a été modifié à la main depuis le dernier rendu : relance pr-tree plan render.",
     "approve.notOffered.corrections":
       "Des corrections attendent : les envoyer d'abord.",
+    "approve.notOffered.sent":
+      "Ton approbation est envoyée : l'orchestrateur l'enregistre.",
+    "approve.sent": "Approbation envoyée.",
+    "approve.send": "Approuver",
+    "approve.sends":
+      "Ton approbation part à l'orchestrateur avec cette phrase, qui est ton autorisation.",
     "approve.done": "Le plan est approuvé.",
     "approve.dialog.title": "Approuver le plan",
     "approve.sentence":
@@ -247,6 +267,9 @@ export const PAGE_TEXTS = {
       "Click a leaf to read what it has to do and its brief. Escape goes back to the whole plan.",
     "banner.changed-since-approval":
       "The plan changed since its approval: no new agent can be launched until you approve it again.",
+    "banner.outdated":
+      "The plan changed since this page was opened: it shows the earlier one.",
+    "banner.reload": "Reload the page",
     "breakdown.title": "Breakdown",
     "breakdown.leaf": "Leaf",
     "breakdown.owns": "File",
@@ -342,6 +365,17 @@ export const PAGE_TEXTS = {
       "{count} corrections to paste in the conversation",
     "corrections.none":
       "No correction: pick a leaf to correct it, or answer a question.",
+    "corrections.toSend.one": "{count} correction to send to the orchestrator",
+    "corrections.toSend.several":
+      "{count} corrections to send to the orchestrator",
+    "corrections.send": "Send the corrections",
+    "corrections.sent.one":
+      "{count} correction sent: the orchestrator applies it to the plan.",
+    "corrections.sent.several":
+      "{count} corrections sent: the orchestrator applies them to the plan.",
+    "handOver.refused": "The server refused what was sent: {reason}",
+    "handOver.unreachable":
+      "The server does not answer: paste this text in the conversation.",
     "corrections.copy": "Copy the corrections",
     "corrections.copied": "Copied",
     "corrections.reset": "Clear all",
@@ -359,6 +393,12 @@ export const PAGE_TEXTS = {
       "A brief was edited by hand since the last render: run pr-tree plan render again.",
     "approve.notOffered.corrections":
       "Corrections are waiting: send them first.",
+    "approve.notOffered.sent":
+      "Your approval is sent: the orchestrator records it.",
+    "approve.sent": "Approval sent.",
+    "approve.send": "Approve",
+    "approve.sends":
+      "Your approval goes to the orchestrator with this sentence, which is your authorization.",
     "approve.done": "The plan is approved.",
     "approve.dialog.title": "Approve the plan",
     "approve.sentence":

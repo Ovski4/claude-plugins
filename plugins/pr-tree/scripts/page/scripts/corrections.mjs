@@ -1,7 +1,8 @@
 // @ts-check
 // What the developer asks to change on the page: free words about a leaf or about the
-// plan, the answer to a question, a setting of the plan. The page writes no file: it
-// builds the text the developer pastes in the conversation. Pure: no document here.
+// plan, the answer to a question, a setting of the plan. A page given by a server sends
+// them to the inbox of the plan; a page written as a file builds the text the developer
+// pastes in the conversation. Pure: no document here.
 
 /**
  * @typedef {{ type: "plan-correction", leaf: string | null, words: string }
@@ -107,6 +108,17 @@ export const isLeafCorrected = (corrections, leafId, questions) =>
         )),
   )
 
+/**
+ * @param {Correction} correction
+ * @returns {import("../../lib/inbox.mjs").GivenItem} the correction as the inbox takes it
+ */
+export function buildInboxItemOfCorrection(correction) {
+  if (correction.type !== "plan-correction") return correction
+  const { leaf, ...correctionOfPlan } = correction
+  // The inbox takes words about the whole plan as an item that names no leaf.
+  return leaf === null ? correctionOfPlan : { ...correctionOfPlan, leaf }
+}
+
 // How much of the plan's hash names a version of the plan in a text a person reads.
 const SHORT_HASH_LENGTH = 8
 
@@ -136,8 +148,8 @@ export function buildCorrectionsText(pageData, corrections) {
 }
 
 /**
- * The message by which the developer approves the plan, to paste in the conversation:
- * the page approves nothing by itself.
+ * The message by which the developer approves the plan, to paste in the conversation,
+ * from a page that no server takes the approval of.
  * @param {{ story: { key: string }, planHash: string }} pageData
  * @param {string} authorization the sentence the developer agreed to, in the page's language
  * @returns {string}

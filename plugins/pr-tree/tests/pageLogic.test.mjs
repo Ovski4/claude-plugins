@@ -223,14 +223,18 @@ test("the approval is offered for a draft that breaks no rule and has no correct
   const oneCorrection = [{ type: "plan-correction", leaf: null, words: "No." }]
   assert.deepEqual(
     [
-      findWhyApprovalIsNotOffered(buildPageData({ plan: draft }), []),
+      findWhyApprovalIsNotOffered(buildPageData({ plan: draft }), [], false),
       findWhyApprovalIsNotOffered(
         buildPageData({ plan: draft }),
         oneCorrection,
+        false,
       ),
+      // Sent from the page, it waits for the orchestrator.
+      findWhyApprovalIsNotOffered(buildPageData({ plan: draft }), [], true),
       findWhyApprovalIsNotOffered(
         buildPageData({ plan: draft, problems: [PROBLEM_OF_DAY_TIMELINE] }),
         oneCorrection,
+        false,
       ),
       findWhyApprovalIsNotOffered(
         buildPageData({
@@ -238,6 +242,7 @@ test("the approval is offered for a draft that breaks no rule and has no correct
           problems: [{ ...PROBLEM_OF_DAY_TIMELINE, rule: "T1", leafIds: [] }],
         }),
         [],
+        false,
       ),
       findWhyApprovalIsNotOffered(
         buildPageData({
@@ -252,9 +257,10 @@ test("the approval is offered for a draft that breaks no rule and has no correct
           ],
         }),
         [],
+        false,
       ),
-      findWhyApprovalIsNotOffered(buildPageData(), []),
+      findWhyApprovalIsNotOffered(buildPageData(), [], true),
     ],
-    [null, "corrections", "problems", "problems", "questions", "done"],
+    [null, "corrections", "sent", "problems", "problems", "questions", "done"],
   )
 })

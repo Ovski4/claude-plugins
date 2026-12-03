@@ -1,13 +1,21 @@
 // @ts-check
 // The Plan view: what the developer picked, ticked and asked to change, and the drawing
 // of each part of the screen from it. What they ticked and their corrections are kept by
-// the browser from one visit to the next.
+// the browser from one visit to the next. Their corrections and their approval are handed
+// over to the orchestrator: sent to the inbox by a page a server gives, shown as a text to
+// paste in the conversation by a page written as a file.
 import { drawBar, offerTextToPaste, wireBar } from "./bar.mjs"
 import { drawBreakdown } from "./breakdown.mjs"
 import { keep, readKeptList } from "./browserMemory.mjs"
-import { listChecksLeftToTick, listLeafChecks } from "./compose.mjs"
+import {
+  isPlanOfPageOutdated,
+  listChecksLeftToTick,
+  listLeafChecks,
+} from "./compose.mjs"
 import {
   buildApprovalText,
+  buildCorrectionsText,
+  buildInboxItemOfCorrection,
   removeCorrection,
   setCorrection,
 } from "./corrections.mjs"
@@ -15,6 +23,7 @@ import { openApprovalDialog, openBriefDialog, wireDialogs } from "./dialogs.mjs"
 import { getElement } from "./dom.mjs"
 import { drawLeafPanel } from "./leafPanel.mjs"
 import { drawPlanFacts } from "./planFacts.mjs"
+import { sendToInbox } from "./sendToInbox.mjs"
 
 /**
  * @typedef {object} PlanView
@@ -29,6 +38,16 @@ import { drawPlanFacts } from "./planFacts.mjs"
  *   the corrections leave it
  * @property {string | null} textToPaste the text shown in the bar for the conversation
  * @property {(text: string) => void} showTextToPaste
+ * @property {boolean} isGivenByServer whether a server gave the page, and takes what
+ *   the developer hands over; false for a page written as a file
+ * @property {string | null} handOverNote what the bar says of the last hand-over: what
+ *   was sent, or why it was not
+ * @property {boolean} hasSentApproval whether this page sent the developer's approval
+ * @property {import("../../lib/computeState.mjs").State | null} followedState the state
+ *   of the plan as last known; null when the page holds none
+ * @property {(state: import("../../lib/computeState.mjs").State) => void} receiveState
+ *   takes a state the server sent
+ * @property {() => Promise<void>} handOverCorrections
  * @property {(leafId: string | null) => void} pickLeaf
  * @property {(hash: string, isTicked: boolean) => void} tickLeaf
  * @property {() => void} pointNextCheck
@@ -73,7 +92,7 @@ function findFocusedControl() {
 }
 
 /**
- * @param {import("../../lib/planPageData.mjs").PlanPageData} pageData
+ * @param {import("../../lib/planPage.mjs").PageData} pageData
  * @param {import("../pageTexts.mjs").Translate} translate
  * @returns {PlanView}
  */
@@ -82,6 +101,47 @@ export function showPlanView(pageData, translate) {
   // The corrections are about one version of the plan: a page drawn from another
   // version starts without them.
   const correctionsKey = `pr-tree.corrections.${pageData.story.key}.${pageData.planHash}`
+
+  const { token } = pageData.follow
+  const serverInbox =
+    token === null ? null : { story: pageData.story.key, token }
+  // One hand-over at a time: a second click while the server answers sends nothing.
+  let isHandingOver = false
+
+  /**
+   * Sends items to the inbox, then says in the bar what became of them.
+   * @param {import("./sendToInbox.mjs").ServerInbox} inbox
+   * @param {import("../../lib/inbox.mjs").GivenItem[]} items
+   * @param {object} texts
+   * @param {string} texts.noteWhenKept what the bar says once the inbox holds them
+   * @param {string} texts.textToPaste what the developer pastes in the conversation
+   *   when the server cannot be reached
+   * @param {() => void} whenKept
+   */
+  async function handOverToInbox(
+    inbox,
+    items,
+    { noteWhenKept, textToPaste },
+    whenKept,
+  ) {
+    if (isHandingOver) return
+    isHandingOver = true
+    const outcome = await sendToInbox(inbox, items)
+    isHandingOver = false
+    if (outcome.isKept) {
+      whenKept()
+      view.handOverNote = noteWhenKept
+      return drawBar(view)
+    }
+    if (outcome.refusal === null) {
+      view.handOverNote = translate("handOver.unreachable")
+      return offerTextToPaste(view, textToPaste)
+    }
+    view.handOverNote = translate("handOver.refused", {
+      reason: outcome.refusal,
+    })
+    drawBar(view)
+  }
 
   /** @param {{ whileTyping?: boolean }} [options] */
   function draw({ whileTyping = false } = {}) {
@@ -104,8 +164,10 @@ export function showPlanView(pageData, translate) {
    */
   function changeCorrections(corrections, options) {
     view.corrections = corrections
-    // The text shown was built from the earlier corrections.
+    // The text shown, and what was said of the last hand-over, were about the earlier
+    // corrections.
     view.textToPaste = null
+    view.handOverNote = null
     keep(correctionsKey, JSON.stringify(corrections))
     draw(options)
   }
@@ -123,6 +185,38 @@ export function showPlanView(pageData, translate) {
     showTextToPaste(text) {
       view.textToPaste = text
       drawBar(view)
+    },
+    isGivenByServer: serverInbox !== null,
+    handOverNote: null,
+    hasSentApproval: false,
+    followedState: pageData.follow.state,
+    receiveState(state) {
+      view.followedState = state
+      getElement("plan-outdated").hidden = !isPlanOfPageOutdated(
+        pageData,
+        state,
+      )
+      drawBar(view)
+    },
+    async handOverCorrections() {
+      const textToPaste = buildCorrectionsText(pageData, view.corrections)
+      if (!serverInbox)
+        return offerTextToPaste(
+          view,
+          textToPaste,
+          getElement("feedback-hand-over"),
+        )
+      await handOverToInbox(
+        serverInbox,
+        view.corrections.map(buildInboxItemOfCorrection),
+        {
+          noteWhenKept: translate("corrections.sent", {
+            count: view.corrections.length,
+          }),
+          textToPaste,
+        },
+        () => changeCorrections([]),
+      )
     },
     pickLeaf(leafId) {
       view.pickedLeafId = leafId
@@ -172,12 +266,22 @@ export function showPlanView(pageData, translate) {
   getElement("banner").hidden =
     pageData.approval.state !== "changed-since-approval"
   wireBar(view)
-  wireDialogs(() =>
-    offerTextToPaste(
-      view,
-      buildApprovalText(pageData, translate("approve.sentence")),
-    ),
-  )
+  getElement("plan-reload").addEventListener("click", () => location.reload())
+  if (serverInbox) {
+    getElement("approval-confirm").textContent = translate("approve.send")
+    getElement("approval-hint").textContent = translate("approve.sends")
+  }
+  wireDialogs(() => {
+    const authorization = translate("approve.sentence")
+    const textToPaste = buildApprovalText(pageData, authorization)
+    if (!serverInbox) return offerTextToPaste(view, textToPaste)
+    return handOverToInbox(
+      serverInbox,
+      [{ type: "plan-approved", authorization, planHash: pageData.planHash }],
+      { noteWhenKept: translate("approve.sent"), textToPaste },
+      () => (view.hasSentApproval = true),
+    )
+  })
   draw()
   return view
 }

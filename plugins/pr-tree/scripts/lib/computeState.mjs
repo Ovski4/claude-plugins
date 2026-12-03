@@ -100,8 +100,10 @@ import {
  * @typedef {object} State
  * @property {{ key: string, title: string }} story
  * @property {string} generatedAt
- * @property {{ status: "draft" | "approved", approvedAt: string | null, changedSinceApproval: boolean, tool: string }} plan
- *   `approved`: the plan is the one the developer approved. `approvedAt`: the day of its
+ * @property {{ hash: string, status: "draft" | "approved", approvedAt: string | null, changedSinceApproval: boolean, tool: string }} plan
+ *   `hash`: what names this version of the plan, its approval left aside: a page drawn
+ *   from another version is out of date. `approved`: the plan is the one the developer
+ *   approved. `approvedAt`: the day of its
  *   last approval. `changedSinceApproval`: it was approved, then changed, so it is a
  *   draft again and no new agent may be started
  * @property {{ github: import("./githubCache.mjs").SourceHealth }} sources how far
@@ -410,10 +412,12 @@ export function computeState({
   /** @param {import("./leafStatus.mjs").LeafStatus[]} statuses */
   const countLeavesWithStatus = (...statuses) =>
     leaves.filter((leaf) => statuses.includes(leaf.status)).length
+  const planHash = hashPlan(plan)
   return {
     story: plan.story,
     generatedAt: now,
     plan: {
+      hash: planHash,
       status: approvalState === "approved" ? "approved" : "draft",
       approvedAt: plan.approval?.at ?? null,
       changedSinceApproval: approvalState === "changed-since-approval",
@@ -424,7 +428,7 @@ export function computeState({
     developerQueue: buildDeveloperQueue(groups, plan),
     orchestratorQueue: buildOrchestratorQueue({
       story: plan.story.key,
-      plan: { hash: hashPlan(plan), isApproved: approvalState === "approved" },
+      plan: { hash: planHash, isApproved: approvalState === "approved" },
       groups,
       inboxItems,
       factsOfLeaves,

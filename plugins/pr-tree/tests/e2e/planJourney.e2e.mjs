@@ -88,7 +88,7 @@ test("a plan that breaks a rule is fixed, corrected by the developer from the pa
     [false, true, true],
   )
   assert.equal(await page.locator("#approve-button").isHidden(), true)
-  await page.locator("#feedback-copy").click()
+  await page.locator("#feedback-hand-over").click()
   const correctionsText = await page.locator("#feedback-text").inputValue()
   assert.match(
     correctionsText,

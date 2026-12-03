@@ -62,7 +62,10 @@ export function startPage() {
     listenToStoryEvents({
       story: pageData.story.key,
       token,
-      onEvent: followView.receiveEvent,
+      onEvent(eventName, data) {
+        followView.receiveEvent(eventName, data)
+        if (eventName === "state") planView.receiveState(data)
+      },
       onCut: followView.showCut,
       onRefusal: followView.showRefusal,
     })

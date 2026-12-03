@@ -30,6 +30,7 @@ const PAGE_SCRIPTS = [
   "scripts/breakdown.mjs",
   "scripts/leafPanel.mjs",
   "scripts/planFacts.mjs",
+  "scripts/sendToInbox.mjs",
   "scripts/bar.mjs",
   "scripts/planView.mjs",
   "scripts/followProof.mjs",

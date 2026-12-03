@@ -1,15 +1,12 @@
 // @ts-check
 // The bar at the bottom of the window: how far the developer is in reading the leaves,
-// the corrections that wait to be pasted in the conversation, and the approval.
+// the corrections that wait to be handed over to the orchestrator, and the approval.
 import {
   findWhyApprovalIsNotOffered,
+  isApprovalWaitingForOrchestrator,
   listChecksLeftToTick,
 } from "./compose.mjs"
-import {
-  buildCorrectionsText,
-  findCorrectionSubject,
-  findPickedOptionText,
-} from "./corrections.mjs"
+import { findCorrectionSubject, findPickedOptionText } from "./corrections.mjs"
 import { createElement, getElement } from "./dom.mjs"
 
 /** @typedef {import("./planView.mjs").PlanView} PlanView */
@@ -61,10 +58,15 @@ export function drawBar(view) {
   getElement("review-next").hidden = checksLeftToTick.length === 0
 
   getElement("feedback-count").textContent = corrections.length
-    ? translate("corrections.count", { count: corrections.length })
+    ? translate(
+        view.isGivenByServer ? "corrections.toSend" : "corrections.count",
+        { count: corrections.length },
+      )
     : translate("corrections.none")
-  getElement("feedback-copy").hidden = corrections.length === 0
-  getElement("feedback-copy").textContent = translate("corrections.copy")
+  getElement("feedback-hand-over").hidden = corrections.length === 0
+  getElement("feedback-hand-over").textContent = translate(
+    view.isGivenByServer ? "corrections.send" : "corrections.copy",
+  )
   getElement("feedback-reset").hidden = corrections.length === 0
   getElement("feedback-lines").replaceChildren(
     ...corrections.map((correction) => {
@@ -83,7 +85,16 @@ export function drawBar(view) {
     }),
   )
 
-  const whyNoApproval = findWhyApprovalIsNotOffered(pageData, corrections)
+  const handOverNote = getElement("hand-over-note")
+  handOverNote.hidden = view.handOverNote === null
+  handOverNote.textContent = view.handOverNote ?? ""
+
+  const whyNoApproval = findWhyApprovalIsNotOffered(
+    pageData,
+    corrections,
+    view.hasSentApproval ||
+      isApprovalWaitingForOrchestrator(view.followedState),
+  )
   const approvalStatus = getElement("approval-status")
   approvalStatus.hidden = whyNoApproval === null
   approvalStatus.textContent =
@@ -133,12 +144,8 @@ export function wireBar(view) {
   getElement("review-next").addEventListener("click", () =>
     view.pointNextCheck(),
   )
-  getElement("feedback-copy").addEventListener("click", () =>
-    offerTextToPaste(
-      view,
-      buildCorrectionsText(view.pageData, view.corrections),
-      getElement("feedback-copy"),
-    ),
+  getElement("feedback-hand-over").addEventListener("click", () =>
+    view.handOverCorrections(),
   )
   getElement("feedback-reset").addEventListener("click", () =>
     view.clearCorrections(),

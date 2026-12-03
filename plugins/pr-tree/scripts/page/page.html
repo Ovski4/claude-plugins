@@ -16,6 +16,10 @@
       data-text="banner.changed-since-approval"
       hidden
     ></p>
+    <p class="page-banner" id="plan-outdated" role="status" hidden>
+      <span data-text="banner.outdated"></span>
+      <button type="button" id="plan-reload" data-text="banner.reload"></button>
+    </p>
     <nav class="tabs" role="tablist" data-text-aria-label="tabs.label">
       <button
         type="button"
@@ -100,7 +104,11 @@
               <input type="checkbox" id="approval-agreed" />
               <span data-text="approve.sentence"></span>
             </label>
-            <p class="page-hint" data-text="approve.paste"></p>
+            <p
+              class="page-hint"
+              id="approval-hint"
+              data-text="approve.paste"
+            ></p>
             <div class="dialog-actions">
               <button
                 type="button"
@@ -128,7 +136,7 @@
             <p class="feedback-count" id="feedback-count"></p>
             <button
               type="button"
-              id="feedback-copy"
+              id="feedback-hand-over"
               data-text="corrections.copy"
               hidden
             ></button>
@@ -146,6 +154,12 @@
               data-text="approve.button"
               hidden
             ></button>
+            <p
+              class="hand-over-note"
+              id="hand-over-note"
+              role="status"
+              hidden
+            ></p>
             <ul class="feedback-lines" id="feedback-lines"></ul>
             <textarea id="feedback-text" rows="4" readonly hidden></textarea>
           </div>

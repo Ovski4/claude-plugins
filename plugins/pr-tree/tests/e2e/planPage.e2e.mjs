@@ -36,7 +36,7 @@ test("a developer reads a leaf, asks for a change and gets the text to paste; th
   await page
     .locator('textarea[data-correction="leaf:4.2"]')
     .fill("Estimate it at 150 lines.")
-  await page.locator("#feedback-copy").click()
+  await page.locator("#feedback-hand-over").click()
   assert.match(
     await page.locator("#feedback-text").inputValue(),
     /^Corrections to the plan of NC-1499 \(plan [0-9a-f]{8}\):\n- leaf 4\.2: Estimate it at 150 lines\.\n/,

@@ -21,7 +21,7 @@ test("the developer's words, answers and settings add up in the bar as correctio
     "Aucune correction : choisir une feuille pour la corriger, ou répondre à une question.",
   )
   assert.deepEqual(
-    [page.get("feedback-copy").hidden, page.get("feedback-reset").hidden],
+    [page.get("feedback-hand-over").hidden, page.get("feedback-reset").hidden],
     [true, true],
   )
 
@@ -101,7 +101,7 @@ test("the developer's words, answers and settings add up in the bar as correctio
   )
 
   // The text to paste, copied when the browser allows it.
-  page.get("feedback-copy").click()
+  page.get("feedback-hand-over").click()
   await page.settle()
   const expectedText = `Corrections to the plan of NC-1499 (plan ${pageData.planHash.slice(0, 8)}):
 - leaf 4.2: Split the header out, with its tests.
@@ -114,7 +114,7 @@ Apply them to plan.json. My words go to developerDecisions unchanged; a leaf I c
     [textToPaste.hidden, textToPaste.value, page.copiedTexts],
     [false, expectedText, [expectedText]],
   )
-  assert.equal(page.get("feedback-copy").textContent, "Copié")
+  assert.equal(page.get("feedback-hand-over").textContent, "Copié")
 
   // The corrections are kept for this version of the plan, and for no other.
   const storageKey = `pr-tree.corrections.NC-1499.${pageData.planHash}`
@@ -128,13 +128,16 @@ Apply them to plan.json. My words go to developerDecisions unchanged; a leaf I c
   })
   assert.equal(later.findAll("#feedback-lines li").length, 2)
   // A browser that keeps the clipboard from the page still shows the text, selected.
-  later.get("feedback-copy").click()
+  later.get("feedback-hand-over").click()
   await later.settle()
   assert.equal(
     /** @type {HTMLTextAreaElement} */ (later.get("feedback-text")).value,
     expectedText,
   )
-  assert.equal(later.get("feedback-copy").textContent, "Copier les corrections")
+  assert.equal(
+    later.get("feedback-hand-over").textContent,
+    "Copier les corrections",
+  )
   // A change of the corrections hides the text built from the earlier ones.
   later.get("feedback-reset").click()
   assert.deepEqual(

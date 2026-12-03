@@ -19,6 +19,15 @@
 .page-banner[hidden] {
   display: none;
 }
+.page-banner button {
+  margin-left: 8px;
+}
+/* What became of the corrections or of the approval the developer just handed over. */
+.hand-over-note {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-muted);
+}
 .section-heading {
   margin: 0 0 8px;
   color: var(--text-muted);
