@@ -82,7 +82,7 @@ test("the page follows a leaf from its agent's last steps to its merge: PR opene
   // Its agent no longer works: both slots are free.
   assert.deepEqual(await page.locator("#queue .queue-item").allTextContents(), [
     `${WAVE_OF_4_1}2 free slots${LAUNCH_OF_4_1}`,
-    "Review4.2 · Compact day timeline#2105 · 3 lines",
+    "Review4.2 · Compact day timeline#2105 · 2 lines",
   ])
   await page.locator('#queue [data-queue="review"]').click()
   await expectPageToShow(
