@@ -23,7 +23,7 @@ export function buildFollowedState(facts = {}) {
   return computeStateOfPlan({
     plan: {
       ...plan,
-      settings: { ...plan.settings, lineTarget: 150, quickReviewUnder: 200 },
+      settings: { ...plan.settings, lineTarget: 120, quickReviewUnder: 200 },
     },
     factsOfLeaves: {
       2: buildFactsOfReportedLeaf("2", MARKED_READY),

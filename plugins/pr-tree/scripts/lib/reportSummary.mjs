@@ -2,6 +2,7 @@
 // The five lines `pr-tree report` prints once a report is accepted: what the
 // orchestrator and the developer read first of a leaf. A script composes them from what
 // it saw itself, so that they do not rest on the agent's word. Pure.
+import { describeWeightedLines } from "./countLeafLines.mjs"
 import { describePullRequestState } from "./statusText.mjs"
 import { findStepOfChecklist } from "./stepCatalog.mjs"
 
@@ -27,7 +28,7 @@ export function buildReportSummary(leafState, report) {
   const smoke = findStep("smoke")
   return [
     `PR: ${pullRequest.url} (${describePullRequestState(pullRequest)}, into ${pullRequest.base}); its step is ${prStep.state}`,
-    `Size: ${leafState.lines.count} added or modified lines (target ${leafState.lines.target}, limit ${leafState.lines.limit})`,
+    `Size: ${describeWeightedLines(leafState.lines, "added or modified lines")} (target ${leafState.lines.target}, limit ${leafState.lines.limit})`,
     `Checks: ${findStep("checks").state} on the last commit; CI of the PR: ${
       ci.state === "not-applicable" ? "not a step of this repo" : ci.state
     }${failedChecksOfPr.length ? ` (${failedChecksOfPr.join(", ")})` : ""}`,

@@ -53,10 +53,10 @@ Feature branch feature/NC-1499 (NC-1499): 2 leaves
   [ ] 4. PR checks (ci): waiting, observed by github
   [ ] 5. Merged (merged): waiting, observed by github
 
-Leaf 3: History leftovers (logic, NC-1435, lane seed:clean); 176 lines, target 300, limit 400; agent started 2026-11-27T08:02:11.000Z, reported; status reported
+Leaf 3: History leftovers (logic, NC-1435, lane seed:clean); 129 weighted lines (176 raw, of which 95 at weight 0.5), target 300, limit 400; agent started 2026-11-27T08:02:11.000Z, reported; status reported
   [x] 1. Worktree setup (setup): done, observed by command; 1 command(s) passed in 41 s
    -  2. "Before" captures (captures-before): not-applicable
-  [x] 3. Code and tests (code): done, observed by git; 5 commit(s), 176 added or modified lines (target 300, limit 400)
+  [x] 3. Code and tests (code): done, observed by git; 5 commit(s), 129 weighted added or modified lines (176 raw, of which 95 at weight 0.5) (target 300, limit 400)
   [x] 4. Tests and lint (checks): done, observed by command; 1 command(s) passed in 13 s, 1 skipped
    -  5. Smoke run (smoke): not-applicable
   [x] 6. Simplification (simplify): done, attested by file; 2 kept, one commit each; 2 skipped; 0 left as a question; commits cross-checked on the branch
@@ -130,7 +130,7 @@ test("a leaf at work says what runs, what failed, what is stale and what the siz
     [lines[2], lines[3], lines[4], lines[7]],
     [
       '  [x] 2. "Before" captures (captures-before): done, observed by file; 1 capture(s), taken before the first changed file',
-      "  [x] 3. Code and tests (code): done, observed by git; 4 commit(s), 176 added or modified lines, of which 60 moved (target 300, limit 400)",
+      "  [x] 3. Code and tests (code): done, observed by git; 4 commit(s), 129 weighted added or modified lines (176 raw, of which 95 at weight 0.5), of which 60 moved (target 300, limit 400)",
       "  [ ] 4. Tests and lint (checks): waiting, observed by command; to run again: 1 commit(s) since the last run",
       '  [!] 7. Code review (review): failed, attested by file; "findings[2].commit" is not on the leaf\'s branch: e97645a67 "fix(e2e): keep the delete\'s error when the history rollback fails too | NC-1435"',
     ],
@@ -171,9 +171,72 @@ test("a leaf at work says what runs, what failed, what is stale and what the siz
   assert.deepEqual(
     [running[0], running[1], running[3]],
     [
-      "Leaf 3: History leftovers (logic, NC-1435, lane seed:clean); 176 lines, target 300, limit 400; agent at work in slot 0 since 2026-11-27T08:02:11.000Z",
+      "Leaf 3: History leftovers (logic, NC-1435, lane seed:clean); 129 weighted lines (176 raw, of which 95 at weight 0.5), target 300, limit 400; agent at work in slot 0 since 2026-11-27T08:02:11.000Z",
       "  [!] 1. Worktree setup (setup): failed, observed by command; failed: pnpm install",
-      "  [ ] 3. Code and tests (code): waiting, observed by git; 5 commit(s), 176 added or modified lines (target 300, limit 400, without **/*.css)",
+      "  [ ] 3. Code and tests (code): waiting, observed by git; 5 commit(s), 129 weighted added or modified lines (176 raw, of which 95 at weight 0.5) (target 300, limit 400, without **/*.css)",
+    ],
+  )
+})
+
+test("a size over the limit that the developer accepted lets the gate pass, until the leaf grows past it, compared the way the acceptance counted", () => {
+  /**
+   * @param {number} acceptedLines
+   * @param {"weighted" | "raw"} lineKind
+   */
+  const computeLeafOverLimit = (acceptedLines, lineKind) =>
+    computeLeaf({
+      git: {
+        ...NC_1435_GIT_FACTS,
+        changedFiles: [
+          ...NC_1435_GIT_FACTS.changedFiles,
+          { path: "e2e/src/seed/fix.ts", change: "added", addedLines: 300 },
+        ],
+      },
+      sizeAcceptance: {
+        acceptedLines,
+        lineKind,
+        words: "ok for this size, the fix belongs here",
+        acceptedAt: "2026-12-04T09:00:00.000Z",
+        head: NC_1435_COMMITS[4].sha,
+      },
+    })
+  const NOTHING_IN_THE_WAY = {
+    hasUncommittedEdit: false,
+    commitsNoReviewSaw: [],
+  }
+  const accepted = computeLeafOverLimit(429, "weighted")
+  assert.deepEqual(
+    listWhatGateWaitsFor(accepted, STEP_LABELS, NOTHING_IN_THE_WAY),
+    [],
+  )
+  assert.equal(
+    describeLeaf(accepted, STEP_LABELS)[3],
+    '  [x] 3. Code and tests (code): done, observed by git; 5 commit(s), 429 weighted added or modified lines (476 raw, of which 95 at weight 0.5) (target 300, limit 400); over the limit, accepted by the developer up to 429 lines: "ok for this size, the fix belongs here"',
+  )
+  const outgrown = computeLeafOverLimit(420, "weighted")
+  assert.deepEqual(
+    listWhatGateWaitsFor(outgrown, STEP_LABELS, NOTHING_IN_THE_WAY),
+    [
+      '[!] 3. Code and tests (code): failed, observed by git; 5 commit(s), 429 weighted added or modified lines (476 raw, of which 95 at weight 0.5) (target 300, limit 400); grown past the 420 lines the developer accepted. To do: the developer\'s acceptance covered 420 lines over the limit, and the leaf is now at 429: bring it back to 420 lines or fewer, or ask the developer again and record their words with pr-tree lines --accepted "<their words>".',
+    ],
+  )
+  // An acceptance recorded before the count had weights holds raw lines.
+  assert.deepEqual(
+    listWhatGateWaitsFor(
+      computeLeafOverLimit(476, "raw"),
+      STEP_LABELS,
+      NOTHING_IN_THE_WAY,
+    ),
+    [],
+  )
+  assert.deepEqual(
+    listWhatGateWaitsFor(
+      computeLeafOverLimit(470, "raw"),
+      STEP_LABELS,
+      NOTHING_IN_THE_WAY,
+    ),
+    [
+      '[!] 3. Code and tests (code): failed, observed by git; 5 commit(s), 429 weighted added or modified lines (476 raw, of which 95 at weight 0.5) (target 300, limit 400); grown past the 470 raw lines the developer accepted. To do: the developer\'s acceptance covered 470 raw lines over the limit, and the leaf is now at 476: bring it back to 470 raw lines or fewer, or ask the developer again and record their words with pr-tree lines --accepted "<their words>".',
     ],
   )
 })

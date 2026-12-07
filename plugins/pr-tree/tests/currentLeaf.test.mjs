@@ -7,12 +7,12 @@ import { test } from "node:test"
 import { createRepoWithLaunchedLeaf } from "./support/launchedLeaf.mjs"
 import { buildPlan } from "./support/planFixtures.mjs"
 
-test("lines counts what the leaf's commits add since its base, renames and excluded files aside", (testContext) => {
+test("lines counts what the leaf's commits add since its base, renames and excluded files aside, test files at their weight", (testContext) => {
   const { repo, worktree } = createRepoWithLaunchedLeaf(testContext)
   assert.deepEqual(repo.runPrTree(worktree, "lines"), {
     exitCode: 0,
     output:
-      "Leaf 4.2 (NC-1520-day-timeline): 0 added or modified lines since feature/NC-1520, in 0 commit(s).\nTarget 300, limit 400: within the target.\nLeft out of the count: **/*.css (no changed file matches). Deleted lines and binary files do not count; uncommitted changes are not counted yet. Lines you only moved count as added: declare them with pr-tree lines --moved <n>.\n",
+      "Leaf 4.2 (NC-1520-day-timeline): 0 added or modified lines since feature/NC-1520, in 0 commit(s).\nTarget 300, limit 400: within the target.\nLeft out of the count: **/*.css (no changed file matches). Lines weighed: **/*.test.* at 0.5, **/*.spec.* at 0.5, **/tests/** at 0.5, **/__tests__/** at 0.5, **/test/** at 0.5, **/__mocks__/** at 0.5; every other file counts 1. Deleted lines and binary files do not count; uncommitted changes are not counted yet. Lines you only moved count as added: declare them with pr-tree lines --moved <n>, each weighed like its file.\n",
     errorOutput: "",
   })
 
@@ -41,23 +41,26 @@ test("lines counts what the leaf's commits add since its base, renames and exclu
 
   assert.equal(
     repo.runPrTree(path.join(worktree, "services"), "lines").output,
-    "Leaf 4.2 (NC-1520-day-timeline): 4 added or modified lines since feature/NC-1520, in 2 commit(s).\nTarget 300, limit 400: within the target.\nLeft out of the count: **/*.css (services/frontend/src/weekView.css). Deleted lines and binary files do not count; uncommitted changes are not counted yet. Lines you only moved count as added: declare them with pr-tree lines --moved <n>.\n",
+    "Leaf 4.2 (NC-1520-day-timeline): 3 weighted added or modified lines (4 raw, of which 3 at weight 0.5) since feature/NC-1520, in 2 commit(s).\nTarget 300, limit 400: within the target.\nLeft out of the count: **/*.css (services/frontend/src/weekView.css). Lines weighed: **/*.test.* at 0.5, **/*.spec.* at 0.5, **/tests/** at 0.5, **/__tests__/** at 0.5, **/test/** at 0.5, **/__mocks__/** at 0.5; every other file counts 1. Deleted lines and binary files do not count; uncommitted changes are not counted yet. Lines you only moved count as added: declare them with pr-tree lines --moved <n>, each weighed like its file.\n",
   )
 })
 
-test("lines says what to do over the target and over the limit, and takes off the lines the agent declares as only moved", (testContext) => {
-  const { repo, worktree } = createRepoWithLaunchedLeaf(testContext, {
-    settings: { lineCap: {} },
-    plan: buildPlan({
-      settings: { ...buildPlan().settings, lineTarget: 2, lineLimit: 3 },
-    }),
-  })
+test("lines says what to do over the target and over the limit, takes off the lines the agent declares as only moved, and records the developer's acceptance of a size over the limit", (testContext) => {
+  const { repo, worktree, leafFolder } = createRepoWithLaunchedLeaf(
+    testContext,
+    {
+      settings: { lineCap: { weights: [] } },
+      plan: buildPlan({
+        settings: { ...buildPlan().settings, lineTarget: 2, lineLimit: 3 },
+      }),
+    },
+  )
   const file = path.join(worktree, "services/frontend/src/planning.ts")
   repo.write(file, "1\n2\n3\n")
   repo.commitAll(worktree, "feat(frontend): planning | NC-1520")
   assert.equal(
     repo.runPrTree(worktree, "lines").output,
-    "Leaf 4.2 (NC-1520-day-timeline): 3 added or modified lines since feature/NC-1520, in 1 commit(s).\nTarget 2, limit 3: over the target, under the limit. Cut the leaf yourself if the cut is evident; otherwise go on and say why in the report (overTarget).\nNo file is left out of the count. Deleted lines and binary files do not count; uncommitted changes are not counted yet. Lines you only moved count as added: declare them with pr-tree lines --moved <n>.\n",
+    "Leaf 4.2 (NC-1520-day-timeline): 3 added or modified lines since feature/NC-1520, in 1 commit(s).\nTarget 2, limit 3: over the target, under the limit. Cut the leaf yourself if the cut is evident; otherwise go on and say why in the report (overTarget).\nNo file is left out of the count. Every line counts 1. Deleted lines and binary files do not count; uncommitted changes are not counted yet. Lines you only moved count as added: declare them with pr-tree lines --moved <n>, each weighed like its file.\n",
   )
   repo.write(file, "1\n2\n3\n4\n")
   repo.commitAll(worktree, "feat(frontend): more planning | NC-1520")
@@ -69,7 +72,7 @@ test("lines says what to do over the target and over the limit, and takes off th
   // Two of the four lines were only moved: the agent says so, and two are left to compare.
   assert.equal(
     repo.runPrTree(worktree, "lines", "--moved", "2").output,
-    'Leaf 4.2 (NC-1520-day-timeline): 4 added or modified lines since feature/NC-1520, in 2 commit(s).\nYou declared 2 of them as only moved: 2 are compared with the target and the limit. Give the same number as "movedLines" in your report.\nTarget 2, limit 3: within the target.\nNo file is left out of the count. Deleted lines and binary files do not count; uncommitted changes are not counted yet. Lines you only moved count as added: declare them with pr-tree lines --moved <n>.\n',
+    'Leaf 4.2 (NC-1520-day-timeline): 4 added or modified lines since feature/NC-1520, in 2 commit(s).\nYou declared 2 of them as only moved: 2 are compared with the target and the limit. Give the same number as "movedLines" in your report.\nTarget 2, limit 3: within the target.\nNo file is left out of the count. Every line counts 1. Deleted lines and binary files do not count; uncommitted changes are not counted yet. Lines you only moved count as added: declare them with pr-tree lines --moved <n>, each weighed like its file.\n',
   )
   assert.match(
     repo.runPrTree(worktree, "lines").output,
@@ -81,18 +84,63 @@ test("lines says what to do over the target and over the limit, and takes off th
       {
         exitCode: 2,
         output: "",
-        errorOutput: `"${refusedCount}" cannot be the leaf's moved lines: give a whole number, at most the 4 lines the leaf adds or modifies.\n`,
+        errorOutput: `"${refusedCount}" cannot be the leaf's moved lines: give a whole number, at most the 4 weighted lines the leaf adds or modifies.\n`,
       },
     )
   assert.deepEqual(repo.runPrTree(worktree, "lines", "--moved"), {
     exitCode: 2,
     output: "",
-    errorOutput: "Usage: pr-tree lines [--moved <lines only moved>]\n",
+    errorOutput:
+      'Usage: pr-tree lines [--moved <lines only moved>] [--accepted "<the developer\'s own words>"]\n',
   })
   // Declaring none takes an earlier declaration back.
   assert.match(
     repo.runPrTree(worktree, "lines", "--moved", "0").output,
     /\nTarget 2, limit 3: over the limit\./,
+  )
+
+  // The developer accepts the 4 lines: their words are kept as they are.
+  const words = "  OK, 4 lignes : le correctif va dans cette PR "
+  assert.match(
+    repo.runPrTree(worktree, "lines", "--accepted", words).output,
+    /\nTarget 2, limit 3: over the limit, accepted by the developer up to 4 lines on \d{4}-\d\d-\d\dT[\d:.]+Z: "  OK, 4 lignes : le correctif va dans cette PR "\. The gate passes on size while the leaf stays at 4 lines or fewer\. Give the same words as "overLimitAcceptance" in your report\.\n/,
+  )
+  // The leaf grows past what was accepted.
+  repo.write(file, "1\n2\n3\n4\n5\n")
+  repo.commitAll(worktree, "feat(frontend): even more planning | NC-1520")
+  assert.match(
+    repo.runPrTree(worktree, "lines").output,
+    /\nTarget 2, limit 3: over the limit, and over the 4 lines the developer accepted\. Stop and report, or ask the developer again and record their words with pr-tree lines --accepted "<their words>"\.\n/,
+  )
+  assert.deepEqual(repo.runPrTree(worktree, "lines", "--accepted", " "), {
+    exitCode: 2,
+    output: "",
+    errorOutput:
+      "Give the developer's own words accepting the leaf's size: --accepted \"<their words>\".\n",
+  })
+  // Within the limit once the moved lines are taken off: there is nothing to accept.
+  assert.deepEqual(
+    repo.runPrTree(worktree, "lines", "--moved", "3", "--accepted", "ok"),
+    {
+      exitCode: 2,
+      output: "",
+      errorOutput:
+        "The leaf's 2 lines are not over the limit of 3: there is no size to accept.\n",
+    },
+  )
+  // The refused command declared no moved lines.
+  assert.doesNotMatch(repo.runPrTree(worktree, "lines").output, /You declared/)
+
+  // An acceptance recorded before the count had weights says no kind: it counted raw lines.
+  repo.write(path.join(leafFolder, "size-acceptance.json"), {
+    acceptedLines: 5,
+    words: "ok for 5",
+    acceptedAt: "2026-12-01T09:00:00.000Z",
+    head: "0000000",
+  })
+  assert.match(
+    repo.runPrTree(worktree, "lines").output,
+    /\nTarget 2, limit 3: over the limit, accepted by the developer up to 5 raw lines on 2026-12-01T09:00:00\.000Z: "ok for 5"\. The gate passes on size while the leaf stays at 5 raw lines or fewer\./,
   )
 })
 

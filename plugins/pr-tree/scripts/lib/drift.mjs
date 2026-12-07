@@ -12,11 +12,14 @@ import { findStepOfChecklist, LEAF_STEPS } from "./stepCatalog.mjs"
  * `file-outside-plan`: the leaf changed files no leaf of the plan owns. Facts: `paths`.
  * `file-of-another-leaf`: it changed files another leaf owns. Facts: `paths`, and
  * `ownerLeafIds`, the owner of each path in the same order.
+ * The sizes below are weighted (countLeafLines.mjs), moved lines taken off.
  * `over-estimate`: within the target, its size is over 1.5 times the plan's estimate.
  * Facts: `lines`, `estimate`.
  * `over-target`: its size is between the target and the limit. Facts: `lines`, `target`,
  * `limit`, and `reason`, the agent's own, absent when its report gives none.
- * `over-limit`: its size is over the limit. Facts: `lines`, `limit`.
+ * `over-limit`: its size is over the limit. Facts: `lines`, `limit`, and, when the
+ * developer accepted that size, `acceptedLines`, `acceptedLineKind` ("weighted" or
+ * "raw", how `acceptedLines` counts) and `acceptedWords`, their own words.
  * `wrong-base`: its pull request targets a branch it may not. Facts: `base`,
  * `expectedBases`.
  * `not-a-draft`: its pull request was opened ready. No fact.
@@ -205,7 +208,18 @@ export function findDriftOfLeaf({
           ...(reason !== undefined && { reason }),
         },
       ],
-      ["over-limit", size.zone === "over-limit" && { lines, limit }],
+      [
+        "over-limit",
+        size.zone === "over-limit" && {
+          lines,
+          limit,
+          ...(size.isWithinAcceptedSize && {
+            acceptedLines: size.acceptedLines,
+            acceptedLineKind: size.acceptedLineKind,
+            acceptedWords: size.acceptedWords,
+          }),
+        },
+      ],
     )
   }
 

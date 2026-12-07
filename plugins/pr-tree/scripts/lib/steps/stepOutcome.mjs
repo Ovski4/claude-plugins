@@ -2,9 +2,10 @@
 // What the rule of one step answers, and the answers every rule shares.
 
 /**
- * @typedef {Record<string, string | number | boolean | string[]>} StepFacts
+ * @typedef {Record<string, string | number | boolean | string[] | Record<string, number>[]>} StepFacts
  * What was seen, as facts and never as sentences: the page and the commands compose
- * their texts from them. The keys of each step are fixed in its module.
+ * their texts from them. The keys of each step are fixed in its module. A list of
+ * records holds numbers only: the step "code" splits its size by weight.
  */
 /**
  * @typedef {object} StepOutcome

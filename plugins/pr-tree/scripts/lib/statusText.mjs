@@ -4,6 +4,10 @@
 // its leaves, each leaf with its status, its checklist and where it departs from the
 // plan, each step with its state, how it is proven and what was seen.
 
+import {
+  describeAcceptedSize,
+  describeWeightedLines,
+} from "./countLeafLines.mjs"
 import { describeDriftItem } from "./driftText.mjs"
 import { describeFindingsCounts } from "./findings.mjs"
 import { INTEGRATION_STEPS } from "./integrationSteps.mjs"
@@ -133,6 +137,27 @@ const describeCi = (facts, state) =>
         `${facts.passed.length} passed, ${facts.skipped.length} skipped`,
       ].join("; ")
 
+/**
+ * @param {import("./steps/code.mjs").CodeFacts} facts
+ * @returns {string} "; over the limit, accepted by the developer up to 442 lines: …";
+ *   "" when the developer accepted no size
+ */
+const describeSizeAcceptance = ({
+  acceptedLines,
+  acceptedLineKind,
+  acceptedWords,
+  isWithinAcceptedSize,
+}) => {
+  if (acceptedWords === undefined) return ""
+  const acceptedSize = describeAcceptedSize(
+    Number(acceptedLines),
+    acceptedLineKind,
+  )
+  return isWithinAcceptedSize
+    ? `; over the limit, accepted by the developer up to ${acceptedSize}: "${acceptedWords}"`
+    : `; grown past the ${acceptedSize} the developer accepted`
+}
+
 /** @type {Record<string, DescribeWhatWasSeen>} */
 const WHAT_WAS_SEEN_OF_STEP = {
   setup: describeCommandStep,
@@ -143,11 +168,18 @@ const WHAT_WAS_SEEN_OF_STEP = {
   ) =>
     `${facts.captures.length} capture(s), taken before the first changed file`,
   code: (/** @type {import("./steps/code.mjs").CodeFacts} */ facts) =>
-    `${facts.commits} commit(s), ${facts.lines} added or modified lines${
+    `${facts.commits} commit(s), ${describeWeightedLines(
+      {
+        count: facts.lines,
+        rawCount: facts.rawLines,
+        weightedShares: facts.weightedShares,
+      },
+      "added or modified lines",
+    )}${
       facts.movedLines ? `, of which ${facts.movedLines} moved` : ""
     } (target ${facts.target}, limit ${facts.limit}${
       facts.excluded.length ? `, without ${facts.excluded.join(", ")}` : ""
-    })`,
+    })${describeSizeAcceptance(facts)}`,
   simplify: describeFindingsStep,
   review: describeFindingsStep,
   report: (/** @type {import("./steps/reportStep.mjs").ReportFacts} */ facts) =>
@@ -263,7 +295,7 @@ export const describeLeaf = (leaf, stepLabels) => [
   `Leaf ${leaf.id}: ${leaf.title} (${leaf.kind}, ${leaf.ticket}, lane ${leaf.lane}); ${
     leaf.lines.count === null
       ? `about ${leaf.lines.estimate} lines expected`
-      : `${leaf.lines.count} lines`
+      : describeWeightedLines(leaf.lines)
   }, target ${leaf.lines.target}, limit ${leaf.lines.limit}; ${describeLaunch(leaf)}`,
   ...leaf.steps.map(
     (step, stepIndex) =>

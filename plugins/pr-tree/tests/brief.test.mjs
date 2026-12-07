@@ -114,7 +114,7 @@ Tests expected:
 Files you must NOT create or edit (if one needs a change, stop and report):
 - \`services/frontend/src/planning.ts\`
 
-Size: aim under 300 added or modified lines (**/*.css left out); about 220 are expected. Between 300 and 400: cut the leaf yourself if the cut is evident, otherwise go on and say in the report why not. Over 400: stop and report. \`pr-tree lines\` prints the count.`,
+Size: aim under 300 added or modified lines (**/*.css left out), weighted: **/*.test.* at 0.5, **/*.spec.* at 0.5, **/tests/** at 0.5, **/__tests__/** at 0.5, **/test/** at 0.5, **/__mocks__/** at 0.5; about 220 are expected. Between 300 and 400: cut the leaf yourself if the cut is evident, otherwise go on and say in the report why not. Over 400: stop and report. \`pr-tree lines\` prints the count.`,
   )
   assert.equal(
     sections["Decided, don't reopen"],
@@ -150,12 +150,12 @@ Run \`pr-tree gate\` before opening the PR. Do not open the PR if it fails.`,
   )
 })
 
-test("a leaf without a screen, in a repo that names no tool step, gets the steps it has and the repo's prompts", () => {
+test("a leaf without a screen, in a repo that names no tool step and weighs no file, gets the steps it has and the repo's prompts", () => {
   const plan = buildPlan({ approval: undefined })
   const sections = buildBriefSections({
     plan,
     leafId: "4.1",
-    settings: buildSettings({}),
+    settings: buildSettings({ lineCap: { weights: [] } }),
   })
   assert.equal("Design (follow the drawing)" in sections, false)
   // A plan that changed after its approval gives no authorization either.

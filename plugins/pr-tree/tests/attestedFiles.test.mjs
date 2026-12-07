@@ -147,7 +147,8 @@ test("report compares the agent's report with the diff and the findings, then ke
     createLeafWithTwoCommits(testContext)
   const report = {
     ...buildReportOfNc1435(),
-    diffLines: 3,
+    // 3 lines, 2 of them in a test file counted half.
+    diffLines: 2,
     findings: {
       simplify: { kept: 1, skipped: 1 },
       review: { kept: 0, skipped: 0 },
@@ -162,7 +163,7 @@ test("report compares the agent's report with the diff and the findings, then ke
     exitCode: 3,
     output: "",
     errorOutput:
-      "report.json is refused:\n- the leaf's branch has no pull request on GitHub: open the draft PR before the report\n- \"diffLines\" is 300, and the leaf's diff counts 3 added or modified lines (pr-tree lines)\n- no findings file was accepted for simplify: register it first (pr-tree findings simplify <file>)\n- no findings file was accepted for review: register it first (pr-tree findings review <file>)\n",
+      "report.json is refused:\n- the leaf's branch has no pull request on GitHub: open the draft PR before the report\n- \"diffLines\" is 300, and the leaf's diff counts 2 weighted added or modified lines (pr-tree lines)\n- no findings file was accepted for simplify: register it first (pr-tree findings simplify <file>)\n- no findings file was accepted for review: register it first (pr-tree findings review <file>)\n",
   })
   assert.equal(readAcceptedReport(leafFolder), null)
   assert.deepEqual(repo.runPrTree(worktree, "report", "missing.json"), {
@@ -207,7 +208,7 @@ test("report compares the agent's report with the diff and the findings, then ke
     exitCode: 0,
     output: `Report accepted for the leaf 4.2. It was your last act: stop here.
 PR: https://github.com/example-org/navixis/pull/2105 (draft, into feature/NC-1520); its step is done
-Size: 3 added or modified lines (target 300, limit 400)
+Size: 2 weighted added or modified lines (3 raw, of which 2 at weight 0.5) (target 300, limit 400)
 Checks: waiting on the last commit; CI of the PR: failed (storybook)
 Smoke run: waiting on the last commit
 Decisions for the developer: ${report.questions.map((question) => `${question.id}: ${question.text}`).join(" · ")}

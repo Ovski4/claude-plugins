@@ -2,6 +2,7 @@
 // plan-brief.md: what the orchestrator reads before it writes plan.json. A script
 // writes it from the plan's sources and the repo's settings, so that the orchestrator
 // starts from what was read and not from what it remembers.
+import { describeLineWeights } from "./countLeafLines.mjs"
 import { PLAN_RULES } from "./planRules/ruleCatalog.mjs"
 import { joinOrNone } from "./shape.mjs"
 import { readTargetsChoice } from "./targetBranches.mjs"
@@ -71,6 +72,15 @@ export function buildPlanBrief({
     "",
     `- tool: ${planSettings.tool}`,
     `- line target: ${planSettings.lineTarget}; line limit: ${planSettings.lineLimit}`,
+    `- a leaf's estimate counts its added or modified lines the way \`pr-tree lines\` will count them: ${
+      settings.lineCap.excluded.length
+        ? `${settings.lineCap.excluded.join(", ")} left out`
+        : "no file left out"
+    }; ${
+      describeLineWeights(settings.lineCap.weights)
+        ? `each line of the files these globs match counts its weight: ${describeLineWeights(settings.lineCap.weights)} (the first glob that matches decides); every other line counts 1`
+        : "every line counts 1"
+    }`,
     `- agents per wave: ${planSettings.agentsPerWave}`,
     `- a leaf estimated under ${planSettings.orchestratorLeafUnder} lines may be written by the orchestrator (\`writtenBy: "orchestrator"\`)`,
     `- targets: ${targetsChoice}, ${TARGETS_TEXT[targetsChoice]}; pr-tree computes the branches from it and from the leaves' tickets`,

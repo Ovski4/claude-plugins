@@ -170,7 +170,7 @@ test("a question that waits gives its leaf the status question, holds the review
     url: "https://github.com/example-org/navixis/pull/2103",
     question: buildQuestion("3/1", "open"),
     unblocks: ["4"],
-    lines: 176,
+    lines: 129,
     isQuick: false,
     since: "2026-11-27T08:30:00.000Z",
   })

@@ -31,7 +31,7 @@ const NEVER_LAUNCHED = FACTS_OF_LEAF_NEVER_LAUNCHED
  * @param {import("../scripts/lib/leafFacts.mjs").LeafFacts} [changes.factsOfLeaf3]
  * @param {import("../scripts/lib/leafFacts.mjs").LeafFacts} [changes.factsOfLeaf4]
  * @param {Partial<Parameters<typeof computeStateOfPlan>[0]>} [changes.facts]
- * @returns {string[]} "3 over-limit: 176 lines, over the limit of 170"
+ * @returns {string[]} "3 over-limit: 129 lines, over the limit of 125"
  */
 const describeDrift = ({
   factsOfLeaf3 = buildFactsOfReportedLeaf("3"),
@@ -126,25 +126,26 @@ test("the size of a leaf is reported over 1.5 times its estimate, over the targe
         }),
       },
     })
-  // 176 lines for 180 estimated: nothing. For 100 estimated: over 150.
+  // 129 weighted lines (176 raw, 95 of them in test files counted half) for 180
+  // estimated: nothing. For 80 estimated: over 120.
   assert.deepEqual(
     describeDrift({
-      facts: { plan: buildStackedPlan({}, { estimateLines: 100 }) },
+      facts: { plan: buildStackedPlan({}, { estimateLines: 80 }) },
     }),
-    ["3 over-estimate: 176 lines, over 1.5 times the 100 the plan estimated"],
+    ["3 over-estimate: 129 lines, over 1.5 times the 80 the plan estimated"],
   )
-  assert.deepEqual(describeDriftWithPlanSettings({ lineTarget: 150 }), [
-    "3 over-target: 176 lines, over the target of 150 and under the limit of 400; the agent gave no reason",
+  assert.deepEqual(describeDriftWithPlanSettings({ lineTarget: 120 }), [
+    "3 over-target: 129 lines, over the target of 120 and under the limit of 400; the agent gave no reason",
   ])
   assert.deepEqual(
     describeDriftWithPlanSettings(
-      { lineTarget: 150 },
+      { lineTarget: 120 },
       buildFactsOfReportedLeaf(
         "3",
         {},
         {
-          // The 60 lines the agent declared as moved are taken off the 176.
-          declaredMovedLines: 20,
+          // The lines the agent declared as moved are taken off the 129.
+          declaredMovedLines: 5,
           report: {
             report: {
               ...buildReportOfNc1435(),
@@ -156,13 +157,38 @@ test("the size of a leaf is reported over 1.5 times its estimate, over the targe
       ),
     ),
     [
-      "3 over-target: 156 lines, over the target of 150 and under the limit of 400; the agent's reason: one table, no evident cut",
+      "3 over-target: 124 lines, over the target of 120 and under the limit of 400; the agent's reason: one table, no evident cut",
     ],
   )
   assert.deepEqual(
-    describeDriftWithPlanSettings({ lineTarget: 150, lineLimit: 170 }),
-    ["3 over-limit: 176 lines, over the limit of 170"],
+    describeDriftWithPlanSettings({ lineTarget: 120, lineLimit: 125 }),
+    ["3 over-limit: 129 lines, over the limit of 125"],
   )
+  /** @param {number} acceptedLines */
+  const describeDriftOfSizeAccepted = (acceptedLines) =>
+    describeDriftWithPlanSettings(
+      { lineTarget: 120, lineLimit: 125 },
+      buildFactsOfReportedLeaf(
+        "3",
+        {},
+        {
+          sizeAcceptance: {
+            acceptedLines,
+            lineKind: "weighted",
+            words: "fine, keep the table in one PR",
+            acceptedAt: "2026-12-04T09:00:00.000Z",
+            head: NC_1435_COMMITS[4].sha,
+          },
+        },
+      ),
+    )
+  // The developer's acceptance leaves the size reported, marked with their words.
+  assert.deepEqual(describeDriftOfSizeAccepted(129), [
+    '3 over-limit: 129 lines, over the limit of 125; accepted by the developer up to 129 lines: "fine, keep the table in one PR"',
+  ])
+  assert.deepEqual(describeDriftOfSizeAccepted(127), [
+    "3 over-limit: 129 lines, over the limit of 125",
+  ])
 })
 
 test("a pull request opened ready, into a wrong branch or onto a stacked leaf is reported", () => {

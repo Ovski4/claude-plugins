@@ -116,7 +116,7 @@ report 3 > "$DEMO/report.json"; refused 3 report "$DEMO/report.json"
 # The plan's sub-task has this one leaf: its pull request goes to the main branch.
 github_has_pull_request NC-1520-day-timeline 2067 main
 report 120 > "$DEMO/report.json"; refused 3 report "$DEMO/report.json"
-report 3 > "$DEMO/report.json"; run report "$DEMO/report.json"
+report 2 > "$DEMO/report.json"; run report "$DEMO/report.json"
 
 say "From the main checkout: the leaf's checklist, with what GitHub says of its pull request"
 cd "$REPO"

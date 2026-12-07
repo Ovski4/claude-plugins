@@ -150,6 +150,7 @@ export const buildFactsOfNc1435 = (changes = {}) => ({
     acceptedAt: "2026-11-27T08:40:00.000Z",
   },
   declaredMovedLines: 0,
+  sizeAcceptance: null,
   git: NC_1435_GIT_FACTS,
   pr: null,
   ...changes,

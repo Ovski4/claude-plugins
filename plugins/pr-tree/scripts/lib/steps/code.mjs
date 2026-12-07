@@ -10,10 +10,14 @@ import { UNDECIDED } from "./stepOutcome.mjs"
  */
 
 /**
- * Failed when the size is over the limit. Done when the leaf has a commit, is not over
- * the limit, and the checks were run on one of its commits, unless the repo turned the
- * checks off. Running from the moment the setup is done, while an agent is at work.
- * Facts: `commits`, `lines`, `movedLines`, `zone`, `target`, `limit`, `excluded`.
+ * Failed when the size is over the limit, unless the developer accepted a size at least
+ * as large. Done when the leaf has a commit, is not over the limit or was accepted, and
+ * the checks were run on one of its commits, unless the repo turned the checks off.
+ * Running from the moment the setup is done, while an agent is at work.
+ * Facts: `commits`, `lines` (weighted), `rawLines`, `weightedShares`, `movedLines`,
+ * `zone`, `target`, `limit`, `excluded`, and `acceptedLines`, `acceptedLineKind`,
+ * `linesComparedWithAcceptance`, `acceptedWords`, `acceptedAt`, `isWithinAcceptedSize`
+ * when the developer accepted a size over the limit.
  * @type {import("./stepOutcome.mjs").StepRule}
  */
 export function evaluateCode(leafFacts, context) {
@@ -28,7 +32,11 @@ export function evaluateCode(leafFacts, context) {
     excluded: context.excludedGlobs,
   }
   // A size GitHub gave counts the excluded files: it never fails the step.
-  if (size.zone === "over-limit" && size.countedOn === "branch")
+  if (
+    size.zone === "over-limit" &&
+    !size.isWithinAcceptedSize &&
+    size.countedOn === "branch"
+  )
     return { state: "failed", at: null, facts }
   const checksRun = findLastCommandRun(runs, "checks")
   const wereChecksRunOnTheLeaf =

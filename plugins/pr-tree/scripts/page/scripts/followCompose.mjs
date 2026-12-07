@@ -115,6 +115,15 @@ export function describeDrift({ kind, facts }, labelOfStep, translate) {
           : `drift.${kind}`,
         seen,
       )
+    case "over-limit":
+      return translate(
+        seen.acceptedWords === undefined
+          ? `drift.${kind}`
+          : seen.acceptedLineKind === "raw"
+            ? "drift.over-limit.accepted.raw"
+            : "drift.over-limit.accepted",
+        seen,
+      )
     case "wrong-base":
       return translate(`drift.${kind}`, {
         base: seen.base,

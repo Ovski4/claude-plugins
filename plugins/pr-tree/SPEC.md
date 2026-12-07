@@ -247,6 +247,7 @@ Describes the code and the team. Never edited from the page.
     "target": 300, // fallbacks when the developer set no preference (§ 6.2)
     "limit": 400,
     "excluded": ["**/*.css", "**/*.snap", "pnpm-lock.yaml", "**/*.config.json"], // globs left out of the count (§ 8.7)
+    "weights": [{ "glob": "**/*.test.*", "weight": 0.5 }], // what a line of these files counts, 0 to 1; first match wins (§ 8.7)
   },
 
   "exclusiveResources": ["e2e-stack", "local-test-databases"], // things only one agent may use at a time on this machine (§ 9.5, X1)
@@ -549,7 +550,7 @@ Open threads: a thread stays open only when it holds a question for the develope
 ```ts
 type Report = {
   prUrl: string
-  diffLines: number // cross-checked against § 8.7, tolerance 0
+  diffLines: number // the weighted size, cross-checked against § 8.7, tolerance 0
   exports: { name: string; signature: string; file: string }[] // what later briefs quote
   tests: string[] // test names
   checks: { command: string; result: "passed" | "failed" | "skipped" }[]
@@ -578,6 +579,7 @@ type Report = {
   filesTouched: string[] // cross-checked against the diff
   overTarget?: string // why no cut was evident, when the size is between the target and the limit
   movedLines?: number // lines only moved, as the agent counts them (§ 8.7)
+  overLimitAcceptance?: string // the developer's words accepting a size over the limit, as recorded with `pr-tree lines --accepted` (§ 8.7)
   unsettledChoices: { choice: string; taken: string; why: string }[] // what the brief did not settle and the agent decided
   briefProblems: string[] // what the brief got wrong or what slowed the agent down: feeds the retrospective (§ 11.8)
   note?: string
@@ -627,9 +629,15 @@ There is no review step: its leaves are already reviewed (WF § 4.2 step 2). Lea
 
 ### 8.7 Counting the lines of a leaf
 
-`git diff --numstat -M <merge base of target and HEAD>..HEAD`, the **added** column only, summed over the files that match none of `lineCap.excluded`. A modified line shows there as one added line, so this counts "lines added or modified", as the briefs have always said (D21). Deleted lines do not count. Binary files count for 0. Tests count (WF § 4.3 step 3: "code + tests, under the cap"). A renamed file counts only for what changed in it (`-M`).
+`git diff --numstat -M <merge base of target and HEAD>..HEAD`, the **added** column only, summed over the files that match none of `lineCap.excluded`. A modified line shows there as one added line, so this counts "lines added or modified", as the briefs have always said (D21). Deleted lines do not count. Binary files count for 0. A renamed file counts only for what changed in it (`-M`).
 
-What the count cannot see: lines **moved** inside a file or from one file to another, which are not hard to review and which the older plan leaves out of the size. Git reports them as added. The agent may declare them in its report (`movedLines`, attested); the page then shows both numbers, "274, of which 60 moved", and the three zones above apply to the count without the declared moves.
+Tests count, at a **weight** (D69): 200 lines of tests are not worth 200 lines of code. `lineCap.weights` is a list of `{ glob, weight }`, a weight from 0 to 1, with the globs of `excluded`. Each file's added lines are multiplied by the weight of the first glob that matches it; a file no glob matches counts 1, and an excluded file stays out. The weighted total, rounded to a whole number, is **the leaf's size**: the target, the limit, the three zones, the gate, the drift, the developer's queue, `pr-tree lines` and the report's `diffLines` all use it. Default: `**/*.test.*`, `**/*.spec.*`, `**/tests/**`, `**/__tests__/**`, `**/test/**` and `**/__mocks__/**` at 0.5; a repo that sets the list replaces the default (`[]` counts every line 1). Wherever a size is shown (`lines`, `status`, the report's summary, the page's proof line and the tooltip of the tree's Lines column), the raw count and the split by weight come with it: "335 weighted added or modified lines (445 raw, of which 223 at weight 0.5)"; on the page, « 335 lignes pondérées sur 300 (limite 400) · 445 brutes, dont 223 à 0,5 ». When every counted file weighs 1, only the count is shown. A size GitHub gives (D63) has no per-file split: it counts every line 1.
+
+A plan estimates a leaf the same way (`estimateLines`, rule L3): the plan's brief says which files are left out and which are weighed, so that an estimate and a count can be compared.
+
+What the count cannot see: lines **moved** inside a file or from one file to another, which are not hard to review and which the older plan leaves out of the size. Git reports them as added. The agent may declare them in its report (`movedLines`, attested), each counted at the weight of its file, as the size is; the page then shows both numbers, "274, of which 60 moved", and the three zones above apply to the count without the declared moves.
+
+A size over the limit fails the `code` step, so the gate stays closed. When the developer accepts the size as it is, the orchestrator or the agent records it from the leaf's worktree, with the developer's own words: `pr-tree lines --accepted "<their words>"`. It is kept in `leaves/<leaf>/size-acceptance.json` (attested): the size compared with the limit at that moment (the declared moved lines taken off), `lineKind: "weighted"`, the words as they were given, the time and the commit. A later size is compared with the accepted one counted the same way: weighted for `lineKind: "weighted"`, raw (every line 1, the moved lines taken off) for a file without `lineKind`, written before the count had weights; the texts then say "raw lines". It is refused when the size is not over the limit, and a later one replaces it. While the size stays at or under the accepted one, the `code` step does not fail on it and the gate passes on size; once the leaf grows past it, the step fails again and the gate says how many lines the acceptance covered. The size is still a drift item `over-limit`, which then carries the developer's words: the page and `status` show it as accepted, not as a failure. The report repeats the words in `overLimitAcceptance`, and its check refuses a report whose words differ from those recorded, or that gives words when none were recorded.
 
 ### 8.8 States
 
@@ -657,7 +665,7 @@ A later step done while an earlier one is not (the agent skipped a step) leaves 
 
 ### 8.9 The gate
 
-`pr-tree gate` is run by the agent right before it opens the PR. It exits 0 only when steps 1 to 6 are done for the current HEAD (2 when applicable), and otherwise lists what is missing (exit code 3). The fixed brief says: no PR without a passing gate. This is the answer to "a step is only visible if the agent calls the CLI" (R1): an agent that skipped the recording cannot reach the PR step by the book.
+`pr-tree gate` is run by the agent right before it opens the PR. It exits 0 only when steps 1 to 6 are done for the current HEAD (2 when applicable), and otherwise lists what is missing (exit code 3). A size over the limit leaves step 3 failed, unless the developer accepted a size at least as large (§ 8.7). The fixed brief says: no PR without a passing gate. This is the answer to "a step is only visible if the agent calls the CLI" (R1): an agent that skipped the recording cannot reach the PR step by the book.
 
 The gate cannot stop an agent that ignores its brief. In that case the PR appears with earlier steps `waiting`, the drift item is raised, and the orchestrator's check lists it.
 
@@ -789,7 +797,7 @@ Every problem is listed with its rule id. A problem blocks the approval.
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | L1  | Leaf ids are unique and match `[0-9]+(\.[0-9]+)*`. Slugs are unique and match `[a-z0-9]+(-[a-z0-9]+)*`.                                                                                                                                                                                                                                                                        |
 | L2  | Each leaf has a `purpose` of one sentence, a `package` of the settings, a `ticket` of the sources.                                                                                                                                                                                                                                                                             |
-| L3  | `estimateLines` ≤ `settings.lineTarget`. Over it, the leaf must be split. The limit is for what happens while coding, never for a plan.                                                                                                                                                                                                                                        |
+| L3  | `estimateLines` ≤ `settings.lineTarget`, counted as § 8.7 counts (weighted). Over it, the leaf must be split. The limit is for what happens while coding, never for a plan.                                                                                                                                                                                                    |
 | L4  | A `ui` leaf has `specs`, whose `file` is one of `sources/specs/`, and whose `components` are sections of it (WF § 2).                                                                                                                                                                                                                                                          |
 | L5  | `tests` is not empty, except for a `contract` leaf.                                                                                                                                                                                                                                                                                                                            |
 | F1  | No path is created by two leaves (WF § 4.1 step 2).                                                                                                                                                                                                                                                                                                                            |
@@ -1212,7 +1220,13 @@ type LeafState = {
   lane: string
   status: LeafStatus // § 13.2
   pr: PrFacts | null
-  lines: { count: number | null; estimate: number; cap: number }
+  lines: {
+    count: number | null
+    rawCount: number | null
+    weightedShares: { weight: number; rawLines: number }[]
+    estimate: number
+    cap: number
+  } // count: the weighted size (§ 8.7)
   steps: StepState[]
   needs: { leaf: string; met: boolean }[]
   stackedOn: string | null
@@ -1384,43 +1398,43 @@ Calls, in Claude Code: `/pr-tree-plan <jira key or specs path>…` and `/pr-tree
 
 `pr-tree <command>`. Every command runs from anywhere inside the clone or one of its worktrees (§ 5.3). Exit codes: `0` done; `1` unexpected error; `2` not usable or not allowed now (missing input, invalid settings, plan not approved, leaf not launchable), every reason listed; `3` a file breaks a rule, every broken rule listed.
 
-| Command                                                                       | Run by       | Does                                                                                                                                   |
-| ----------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `init`                                                                        | developer    | writes default settings, fixed brief, prompts folder; updates `.gitignore`                                                             |
-| `settings check`                                                              | anyone       | lists the problems of the settings and the fixed brief                                                                                 |
-| `plan init <story> [--jira <key>] [--specs <path>]…`                          | orchestrator | reads the sources, writes `plan-brief.md` and an empty `plan.json` (keeps a filled one; `--reset` empties it)                          |
-| `plan refresh <story>`                                                        | orchestrator | reads the sources again                                                                                                                |
-| `plan render <story>`                                                         | orchestrator | checks `plan.json`, writes the briefs and `index.md`                                                                                   |
-| `plan review <story> [--round 2] [--file <path>]`                             | orchestrator | writes the reviewer's brief; with `--file`, checks and accepts its findings                                                            |
-| `plan respond <finding> (--accept \| --dispute "<reason>")`                   | orchestrator | records the answer to a finding                                                                                                        |
-| `plan approve <story> (--inbox <id> \| --via chat --authorization "<words>")` | orchestrator | stamps the approval, writes `plan.md`                                                                                                  |
-| `branch <ticket>`                                                             | orchestrator | creates and pushes the feature branch from the main branch                                                                             |
-| `launch <leaf> [--follow-up] [--story <story>]`                               | orchestrator | worktree, branch, slot, final brief, `launches.jsonl`; with `--follow-up`, reuses the worktree and converts a ready PR back to a draft |
-| `launch <leaf> --end "<reason>"`                                              | orchestrator | ends a live launch that will not report                                                                                                |
-| `run <setup\|checks>`                                                         | agent        | runs the package's configured commands, records the run                                                                                |
-| `step <id> start`                                                             | agent        | records a start marker                                                                                                                 |
-| `capture before <folder or files>`                                            | agent        | registers the "before" captures                                                                                                        |
-| `lines`                                                                       | agent        | prints the leaf's line count, the target, the limit, and what is excluded                                                              |
-| `findings <simplify\|review> <file>`                                          | agent        | checks and accepts a findings file                                                                                                     |
-| `gate`                                                                        | agent        | exit 0 only when steps 1–6 are done for the current HEAD                                                                               |
-| `pr-context`                                                                  | agent        | prints the "where we are" block for the PR's description                                                                               |
-| `report <file>`                                                               | agent        | checks and accepts the report; ends the launch; creates the questions                                                                  |
-| `check <leaf> [--file <path>]`                                                | orchestrator | prints what to check; with `--file`, accepts `check.json`                                                                              |
-| `question answer <id> (--option <n> \| --words "<words>")`                    | orchestrator | records an answer the developer gave in the chat                                                                                       |
-| `question apply <id> --how <how> [--ref <ref>]`                               | orchestrator | records how an answer was applied                                                                                                      |
-| `inbox list [--all]`                                                          | orchestrator | prints the items not consumed                                                                                                          |
-| `inbox add --type <type> …`                                                   | orchestrator | writes an item from the chat fallback                                                                                                  |
-| `inbox done <id>`                                                             | orchestrator | marks an item consumed                                                                                                                 |
-| `next <story>`                                                                | orchestrator | prints the orchestrator's queue, each item with its command                                                                            |
-| `wait <story> [--timeout <s>]`                                                | orchestrator | blocks until the orchestrator's queue gains an item, then prints it as `next` does; default timeout 540 s                              |
-| `status <story> [--json]`                                                     | anyone       | prints the tree with each leaf's status and steps; `--json` prints the state                                                           |
-| `jira sync <story>`                                                           | orchestrator | moves the tickets that are behind                                                                                                      |
-| `cleanup <leaf>`                                                              | orchestrator | removes a merged leaf's worktree and local branch                                                                                      |
-| `launch <leaf> --agent <ref>` / `--usage <k=v,…>`                             | orchestrator | records the tool's reference to the agent, and what it cost                                                                            |
-| `note "<idea>" [--leaf <id>]`                                                 | orchestrator | keeps an improvement idea for the retrospective                                                                                        |
-| `retrospective <story>`                                                       | orchestrator | writes `retrospective.md`                                                                                                              |
-| `snapshot <story>`                                                            | developer    | writes the self-contained page                                                                                                         |
-| `serve [--port <n>] [--open]`                                                 | developer    | starts the server                                                                                                                      |
+| Command                                                                       | Run by       | Does                                                                                                                                                                                 |
+| ----------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `init`                                                                        | developer    | writes default settings, fixed brief, prompts folder; updates `.gitignore`                                                                                                           |
+| `settings check`                                                              | anyone       | lists the problems of the settings and the fixed brief                                                                                                                               |
+| `plan init <story> [--jira <key>] [--specs <path>]…`                          | orchestrator | reads the sources, writes `plan-brief.md` and an empty `plan.json` (keeps a filled one; `--reset` empties it)                                                                        |
+| `plan refresh <story>`                                                        | orchestrator | reads the sources again                                                                                                                                                              |
+| `plan render <story>`                                                         | orchestrator | checks `plan.json`, writes the briefs and `index.md`                                                                                                                                 |
+| `plan review <story> [--round 2] [--file <path>]`                             | orchestrator | writes the reviewer's brief; with `--file`, checks and accepts its findings                                                                                                          |
+| `plan respond <finding> (--accept \| --dispute "<reason>")`                   | orchestrator | records the answer to a finding                                                                                                                                                      |
+| `plan approve <story> (--inbox <id> \| --via chat --authorization "<words>")` | orchestrator | stamps the approval, writes `plan.md`                                                                                                                                                |
+| `branch <ticket>`                                                             | orchestrator | creates and pushes the feature branch from the main branch                                                                                                                           |
+| `launch <leaf> [--follow-up] [--story <story>]`                               | orchestrator | worktree, branch, slot, final brief, `launches.jsonl`; with `--follow-up`, reuses the worktree and converts a ready PR back to a draft                                               |
+| `launch <leaf> --end "<reason>"`                                              | orchestrator | ends a live launch that will not report                                                                                                                                              |
+| `run <setup\|checks>`                                                         | agent        | runs the package's configured commands, records the run                                                                                                                              |
+| `step <id> start`                                                             | agent        | records a start marker                                                                                                                                                               |
+| `capture before <folder or files>`                                            | agent        | registers the "before" captures                                                                                                                                                      |
+| `lines [--moved <n>] [--accepted "<words>"]`                                  | agent        | prints the leaf's weighted size, its raw count and the split by weight, against the target and the limit; records moved lines (`--moved`), the developer's acceptance (`--accepted`) |
+| `findings <simplify\|review> <file>`                                          | agent        | checks and accepts a findings file                                                                                                                                                   |
+| `gate`                                                                        | agent        | exit 0 only when steps 1–6 are done for the current HEAD; a size over the limit passes only within the developer's acceptance                                                        |
+| `pr-context`                                                                  | agent        | prints the "where we are" block for the PR's description                                                                                                                             |
+| `report <file>`                                                               | agent        | checks and accepts the report; ends the launch; creates the questions                                                                                                                |
+| `check <leaf> [--file <path>]`                                                | orchestrator | prints what to check; with `--file`, accepts `check.json`                                                                                                                            |
+| `question answer <id> (--option <n> \| --words "<words>")`                    | orchestrator | records an answer the developer gave in the chat                                                                                                                                     |
+| `question apply <id> --how <how> [--ref <ref>]`                               | orchestrator | records how an answer was applied                                                                                                                                                    |
+| `inbox list [--all]`                                                          | orchestrator | prints the items not consumed                                                                                                                                                        |
+| `inbox add --type <type> …`                                                   | orchestrator | writes an item from the chat fallback                                                                                                                                                |
+| `inbox done <id>`                                                             | orchestrator | marks an item consumed                                                                                                                                                               |
+| `next <story>`                                                                | orchestrator | prints the orchestrator's queue, each item with its command                                                                                                                          |
+| `wait <story> [--timeout <s>]`                                                | orchestrator | blocks until the orchestrator's queue gains an item, then prints it as `next` does; default timeout 540 s                                                                            |
+| `status <story> [--json]`                                                     | anyone       | prints the tree with each leaf's status and steps; `--json` prints the state                                                                                                         |
+| `jira sync <story>`                                                           | orchestrator | moves the tickets that are behind                                                                                                                                                    |
+| `cleanup <leaf>`                                                              | orchestrator | removes a merged leaf's worktree and local branch                                                                                                                                    |
+| `launch <leaf> --agent <ref>` / `--usage <k=v,…>`                             | orchestrator | records the tool's reference to the agent, and what it cost                                                                                                                          |
+| `note "<idea>" [--leaf <id>]`                                                 | orchestrator | keeps an improvement idea for the retrospective                                                                                                                                      |
+| `retrospective <story>`                                                       | orchestrator | writes `retrospective.md`                                                                                                                                                            |
+| `snapshot <story>`                                                            | developer    | writes the self-contained page                                                                                                                                                       |
+| `serve [--port <n>] [--open]`                                                 | developer    | starts the server                                                                                                                                                                    |
 
 Agent commands take no story or leaf argument: both come from the current branch. Every command prints plain text meant to be read by a model and a person alike: what it did, then what to do next.
 
@@ -1945,8 +1959,8 @@ Fixes versus that source (it has these defects; do not copy them):
 Files you must NOT create or edit: {paths owned by other leaves}{repo's protected paths}
 (if one needs a change, stop and report).
 
-Size: aim under {lineTarget} added or modified lines ({excluded} excluded); expected
-~{leaf.estimateLines}. Between {lineTarget} and {lineLimit}: cut the leaf yourself if the cut
+Size: aim under {lineTarget} added or modified lines ({excluded} excluded), weighted:
+{weights}; expected ~{leaf.estimateLines}. Between {lineTarget} and {lineLimit}: cut the leaf yourself if the cut
 is evident, otherwise go on and say in the report why not. Over {lineLimit}: stop and report.
 `pr-tree lines` prints the count.
 
@@ -2311,6 +2325,14 @@ NC-1500 ran as a tree of about 25 small PRs, opened in parallel by agents into a
 - Rule: a leaf the plan marks as debated (`showFirst: true`) has one more step before its code is finished: the agent builds the cheapest version that can be shown and captures it; the developer shows it and says in the page whether to go on, to change it or to drop the leaf. The rest of the leaf is written only after that.
 - Touches: § 9.2 (`showFirst`), § 8.5 (a step between the "before" captures and the code), § 13.3 (a developer item), § 10.2 (the brief), § 16.4 (the panel shows the captures).
 - Lands: M6, or earlier if a story needs it.
+
+### 26.10 2026-12-04 — Test lines weigh less
+
+§ 8.7 gains the weights, § 6.1 `lineCap.weights`. Decided by the developer on 2026-12-04:
+
+| #   | Decision                                                                                                                                                                                     |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D69 | A leaf's size multiplies each file's lines by a weight from 0 to 1 (`lineCap.weights`, test files at 0.5 by default). Estimates count the same way. An acceptance keeps the kind it counted. |
 
 ## 27. M2 and M3 as built: departures and gaps filled
 

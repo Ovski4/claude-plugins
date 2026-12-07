@@ -35,7 +35,7 @@ import {
 /**
  * @typedef {object} Report
  * @property {string} prUrl
- * @property {number} diffLines the leaf's size as `pr-tree lines` counts it
+ * @property {number} diffLines the leaf's weighted size as `pr-tree lines` counts it
  * @property {{ name: string, signature: string, file: string }[]} exports what the leaf
  *   exports, for the briefs of the leaves that build on it
  * @property {string[]} tests the names of the tests it wrote
@@ -55,6 +55,8 @@ import {
  *   target and the limit
  * @property {number} [movedLines] the lines only moved, as the agent declared them
  *   before the gate: Git shows them as added
+ * @property {string} [overLimitAcceptance] the developer's words accepting the size over
+ *   the limit, as recorded before the gate with `pr-tree lines --accepted`
  * @property {{ choice: string, taken: string, why: string }[]} unsettledChoices what the
  *   brief did not settle and the agent decided
  * @property {string[]} briefProblems what the brief got wrong or what slowed the agent down
@@ -107,6 +109,7 @@ const REPORT_SHAPE = objectOf({
   filesTouched: TEXTS,
   overTarget: optional(filledText),
   movedLines: optional(wholeNumber),
+  overLimitAcceptance: optional(filledText),
   unsettledChoices: listOf(
     objectOf({ choice: filledText, taken: filledText, why: filledText }),
   ),
@@ -118,9 +121,11 @@ const REPORT_SHAPE = objectOf({
  * @typedef {object} FactsToCheckReportAgainst what the scripts know by themselves
  * @property {import("./plan.mjs").Leaf} leaf
  * @property {import("./gitFacts.mjs").ChangedFile[]} changedFiles the leaf's diff
- * @property {number} lineCount the leaf's size
+ * @property {number} lineCount the leaf's weighted size (countLeafLines)
  * @property {number} declaredMovedLines the lines the agent declared as only moved
  *   before the gate; 0 when it declared none
+ * @property {string | null} sizeAcceptanceWords the developer's words accepting the size
+ *   over the limit, recorded before the gate; null when they gave none
  * @property {string | null} pullRequestUrl the pull request of the leaf's branch, as
  *   GitHub gives it; null when the branch has none
  * @property {Partial<Record<import("./findings.mjs").FindingsStep, import("./findings.mjs").FindingsFile | null>>} acceptedFindings
@@ -140,6 +145,7 @@ function listProblemsAgainstFacts(
     changedFiles,
     lineCount,
     declaredMovedLines,
+    sizeAcceptanceWords,
     pullRequestUrl,
     acceptedFindings,
   },
@@ -159,8 +165,12 @@ function listProblemsAgainstFacts(
         `"prUrl" is ${report.prUrl}, and the pull request of the leaf's branch is ${pullRequestUrl}`,
       (report.movedLines ?? 0) !== declaredMovedLines &&
         `"movedLines" is ${report.movedLines ?? "absent"}, and ${declaredMovedLines} line(s) were declared as only moved before the gate (pr-tree lines --moved <n>)`,
+      (report.overLimitAcceptance ?? null) !== sizeAcceptanceWords &&
+        (sizeAcceptanceWords === null
+          ? `"overLimitAcceptance" is given, and no acceptance of the size over the limit was recorded before the gate (pr-tree lines --accepted "<the developer's words>")`
+          : `"overLimitAcceptance" must repeat the developer's words recorded before the gate (pr-tree lines --accepted), as they are: "${sizeAcceptanceWords}"`),
       report.diffLines !== lineCount &&
-        `"diffLines" is ${report.diffLines}, and the leaf's diff counts ${lineCount} added or modified lines (pr-tree lines)`,
+        `"diffLines" is ${report.diffLines}, and the leaf's diff counts ${lineCount} weighted added or modified lines (pr-tree lines)`,
     ]),
     ...FINDINGS_STEPS.flatMap((step) => {
       const findingsFile = acceptedFindings[step]

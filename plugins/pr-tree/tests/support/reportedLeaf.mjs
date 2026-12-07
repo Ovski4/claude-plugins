@@ -97,7 +97,8 @@ export function createRepoWithLeafReadyForItsPullRequest(testContext) {
         ...buildReportOfNc1435(),
         // The agent settled everything: nothing holds the developer's review back.
         questions: [],
-        diffLines: 3,
+        // 3 lines, 2 of them in a test file counted half.
+        diffLines: 2,
         findings: {
           simplify: { kept: 0, skipped: 0 },
           review: { kept: 0, skipped: 0 },

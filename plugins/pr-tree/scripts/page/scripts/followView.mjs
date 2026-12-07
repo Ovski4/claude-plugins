@@ -192,6 +192,7 @@ export function showFollowView(pageData, language, translate) {
     words: {
       translate,
       formatTime: (isoTime) => formatTimeForReader(isoTime, language),
+      formatNumber: (value) => value.toLocaleString(language),
     },
     mainBranch: follow.mainBranch,
     labelOfStep: Object.fromEntries(

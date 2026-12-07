@@ -9,6 +9,7 @@ import { locateLeafFolder } from "./plan.mjs"
 import { readAcceptedCheck } from "./orchestratorCheck.mjs"
 import { readAcceptedReport } from "./report.mjs"
 import { readRuns } from "./runs.mjs"
+import { readSizeAcceptance } from "./sizeAcceptance.mjs"
 
 /**
  * @typedef {object} LeafFacts
@@ -23,6 +24,8 @@ import { readRuns } from "./runs.mjs"
  * @property {ReturnType<typeof readAcceptedCheck>} check the orchestrator's check
  * @property {number} declaredMovedLines the lines the agent declared as only moved; 0
  *   when it declared none
+ * @property {import("./sizeAcceptance.mjs").SizeAcceptance | null} sizeAcceptance the
+ *   developer's acceptance of a size over the limit; null when they gave none
  * @property {import("./gitFacts.mjs").LeafGitFacts | null} git null for a leaf that was
  *   never launched, or whose branch or base is gone
  * @property {import("./githubFacts.mjs").PrFacts | null} pr the pull request of the
@@ -57,6 +60,7 @@ export function readLeafFolderFacts(
     questions: questionsOfPlan.filter((question) => question.leaf === leafId),
     check: readAcceptedCheck(leafFolder),
     declaredMovedLines: readDeclaredMovedLines(leafFolder),
+    sizeAcceptance: readSizeAcceptance(leafFolder),
   }
 }
 

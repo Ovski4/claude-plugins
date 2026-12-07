@@ -49,7 +49,9 @@ test("a leaf whose agent did every step shows each proof, and waits for what Git
     kind: "logic",
     lane: "seed:clean",
     lines: {
-      count: 176,
+      count: 129,
+      rawCount: 176,
+      weightedShares: [{ weight: 0.5, rawLines: 95 }],
       countedOn: "branch",
       estimate: 180,
       target: 300,
@@ -94,7 +96,9 @@ test("a leaf whose agent did every step shows each proof, and waits for what Git
         at: null,
         facts: {
           commits: 5,
-          lines: 176,
+          lines: 129,
+          rawLines: 176,
+          weightedShares: [{ weight: 0.5, rawLines: 95 }],
           movedLines: 0,
           zone: "within-target",
           countedOn: "branch",
@@ -233,6 +237,8 @@ test("a leaf that was never launched waits on every step, and has no size yet", 
   )
   assert.deepEqual(leafState.lines, {
     count: null,
+    rawCount: null,
+    weightedShares: [],
     countedOn: null,
     estimate: 180,
     target: 300,

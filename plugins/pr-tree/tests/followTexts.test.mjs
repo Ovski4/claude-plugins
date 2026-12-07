@@ -50,6 +50,7 @@ const describeSeen = (stepId, state, facts, checklist = "leaf") =>
       words: {
         translate: FRENCH,
         formatTime: (isoTime) => formatTimeForReader(isoTime, "fr"),
+        formatNumber: (value) => value.toLocaleString("fr"),
       },
     },
   ).replace("Preuve par GitHub · ", "")
@@ -64,7 +65,11 @@ test("a proof line says how the step is proven, who attested it, and nothing mor
     at: null,
     facts: {},
   }
-  const words = { translate: ENGLISH, formatTime: () => "" }
+  const words = {
+    translate: ENGLISH,
+    formatTime: () => "",
+    formatNumber: String,
+  }
   assert.equal(
     describeProofLine(waiting, {
       checklist: "leaf",
@@ -110,10 +115,18 @@ test("the steps an agent proves by its files and its branch say what was counted
   const code = {
     commits: 3,
     lines: 162,
+    rawLines: 162,
+    weightedShares: [],
     movedLines: 0,
     target: 300,
     limit: 400,
     excluded: [],
+  }
+  const sizeAccepted = {
+    acceptedLines: 442,
+    acceptedLineKind: "weighted",
+    acceptedWords: "ok pour 442, le correctif va dans cette PR",
+    acceptedAt: "2026-12-04T09:00:00.000Z",
   }
   assert.deepEqual(
     [
@@ -123,6 +136,34 @@ test("the steps an agent proves by its files and its branch say what was counted
         ...code,
         movedLines: 60,
         excluded: ["**/*.css"],
+      }),
+      describeSeen("code", "done", {
+        ...code,
+        lines: 442,
+        ...sizeAccepted,
+        isWithinAcceptedSize: true,
+      }),
+      describeSeen("code", "failed", {
+        ...code,
+        lines: 450,
+        ...sizeAccepted,
+        isWithinAcceptedSize: false,
+      }),
+      describeSeen("code", "done", {
+        ...code,
+        lines: 335,
+        rawLines: 445,
+        weightedShares: [
+          { weight: 0.5, rawLines: 220 },
+          { weight: 0, rawLines: 3 },
+        ],
+      }),
+      describeSeen("code", "failed", {
+        ...code,
+        lines: 450,
+        ...sizeAccepted,
+        acceptedLineKind: "raw",
+        isWithinAcceptedSize: false,
       }),
       describeSeen("simplify", "done", { kept: 1, skipped: 0, questions: 2 }),
       describeSeen("review", "failed", { problems: ["a commit is gone"] }),
@@ -146,6 +187,10 @@ test("the steps an agent proves by its files and its branch say what was counted
       "captures : 1, prises avant le premier fichier modifié",
       "commits : 3 · 162 lignes sur 300 (limite 400)",
       "commits : 3 · 162 lignes sur 300 (limite 400) · dont 60 déplacées · sans **/*.css",
+      "commits : 3 · 442 lignes sur 300 (limite 400) · au-dessus de la limite, accepté par toi jusqu'à 442 lignes : « ok pour 442, le correctif va dans cette PR »",
+      "commits : 3 · 450 lignes sur 300 (limite 400) · a dépassé les 442 lignes que tu avais acceptées",
+      "commits : 3 · 335 lignes pondérées sur 300 (limite 400) · 445 brutes, dont 220 à 0,5, 3 à 0",
+      "commits : 3 · 450 lignes sur 300 (limite 400) · a dépassé les 442 lignes brutes que tu avais acceptées",
       "constats retenus : 1, un commit chacun · écartés : 0 · laissés en question : 2 · commits recoupés",
       "a commit is gone",
       "questions pour toi : 2 · 162 lignes",
@@ -165,6 +210,8 @@ test("one line of code is counted in the singular, in both languages", () => {
         facts: {
           commits: 1,
           lines: 1,
+          rawLines: 1,
+          weightedShares: [],
           movedLines: 1,
           target: 300,
           limit: 400,
@@ -185,7 +232,11 @@ test("one line of code is counted in the singular, in both languages", () => {
         {
           checklist: "leaf",
           doneBy: "agent",
-          words: { translate, formatTime: (isoTime) => isoTime },
+          words: {
+            translate,
+            formatTime: (isoTime) => isoTime,
+            formatNumber: String,
+          },
         },
       ).replace(/^[^·]+· /, ""),
     )
@@ -419,6 +470,20 @@ test("each kind of drift is said in one line", () => {
       describe("over-target", size),
       describe("over-target", { ...size, reason: "one table" }),
       describe("over-limit", { lines: 420, limit: 400 }),
+      describe("over-limit", {
+        lines: 420,
+        limit: 400,
+        acceptedLines: 420,
+        acceptedLineKind: "weighted",
+        acceptedWords: "ok pour 420",
+      }),
+      describe("over-limit", {
+        lines: 420,
+        limit: 400,
+        acceptedLines: 480,
+        acceptedLineKind: "raw",
+        acceptedWords: "ok pour 480",
+      }),
       describe("wrong-base", {
         base: "main",
         expectedBases: ["feature/NC-1520", "NC-1520-types"],
@@ -454,6 +519,8 @@ test("each kind of drift is said in one line", () => {
       "320 lignes, au-dessus de la cible de 300 et sous la limite de 400 · l'agent n'a pas donné de raison",
       "320 lignes, au-dessus de la cible de 300 et sous la limite de 400 · raison de l'agent : one table",
       "420 lignes, au-dessus de la limite de 400",
+      "420 lignes, au-dessus de la limite de 400 · accepté par toi jusqu'à 420 lignes : « ok pour 420 »",
+      "420 lignes, au-dessus de la limite de 400 · accepté par toi jusqu'à 480 lignes brutes : « ok pour 480 »",
       "sa PR vise main ; elle doit viser feature/NC-1520 ou NC-1520-types",
       "sa PR a été ouverte prête, pas en brouillon",
       "« PR » est faite alors qu'une étape précédente ne l'est pas : Code et tests, Revue de code",

@@ -108,13 +108,13 @@ test("a page written as a file says it is not live, sums the plan up and lists w
       [
         "Merger",
         "2 · Seed serial selection",
-        "#2102 · 176 lignes",
+        "#2102 · 129 lignes",
         "bloque 1 feuille",
       ],
       [
         "Relire",
         "3 · History leftovers",
-        "#2103 · 176 lignes · rapide",
+        "#2103 · 129 lignes · rapide",
         "bloque 1 feuille",
       ],
     ],
@@ -172,21 +172,21 @@ test("the tree lists the leaves under their branch, each with its pull request, 
       [
         "2 · Seed serial selection2 écarts",
         "#2102",
-        "176",
+        "129",
         "Prête à merger",
         "✓–✓✓–✓✓✓–✓ ✓✓✓→",
       ],
       [
         "3 · History leftoversempilée sur 21 écart",
         "#2103",
-        "176",
+        "129",
         "À relire",
         "✓–✓✓–✓✓✓–✓ •✓→",
       ],
       [
         "4 · Seed report2 écarts",
         "—",
-        "176",
+        "129",
         "En cours : PR brouillon et auto-relecture",
         "✓–✓✓–✓✓•– ",
       ],
@@ -198,6 +198,7 @@ test("the tree lists the leaves under their branch, each with its pull request, 
     [
       leaf3.querySelector("a")?.getAttribute("href"),
       leaf3.querySelector(".size")?.className,
+      leaf3.querySelector(".size")?.getAttribute("title"),
       leaf3.querySelector(".node-status")?.className,
       leaf3.querySelector(".step-mark")?.getAttribute("title"),
       leaf3.querySelector(".step-mark")?.getAttribute("role"),
@@ -207,6 +208,7 @@ test("the tree lists the leaves under their branch, each with its pull request, 
     [
       "https://github.com/example-org/navixis/pull/2103",
       "size over-target",
+      "lignes pondérées · 176 brutes, dont 95 à 0,5",
       "node-status to-review",
       "Préparation du worktree : fait",
       "img",
@@ -284,7 +286,7 @@ test("the tree lists the leaves under their branch, each with its pull request, 
     [sizeCell.textContent, sizeCell.getAttribute("title")],
     [
       "9",
-      "Lines the PR adds according to GitHub, excluded files included: the branch has no commit of its own in this clone",
+      "Lines the PR adds according to GitHub, excluded files included and counted 1: the branch has no commit of its own in this clone",
     ],
   )
 })
@@ -418,7 +420,7 @@ test("the panel of a leaf gives its facts, the developer's move, each step with 
       ]),
     ),
     [
-      "176 lignes, au-dessus de la cible de 150 et sous la limite de 400 · l'agent n'a pas donné de raison",
+      "129 lignes, au-dessus de la cible de 120 et sous la limite de 400 · l'agent n'a pas donné de raison",
     ],
   )
 

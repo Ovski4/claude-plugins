@@ -3,6 +3,7 @@
 // be done for the commit the branch is on. It is what makes a skipped step visible to
 // the agent itself.
 import { keepProblems } from "./commandFailure.mjs"
+import { describeAcceptedSize } from "./countLeafLines.mjs"
 import { describeStep } from "./statusText.mjs"
 
 /**
@@ -18,6 +19,28 @@ const WAY_TO_GET_STEP_DONE = {
   smoke: "run pr-tree run smoke on the last commit, and fix what fails",
   simplify: "register its findings with pr-tree findings simplify <file>",
   review: "register its findings with pr-tree findings review <file>",
+}
+
+/**
+ * @param {import("./computeState.mjs").StepState} step a step the gate waits for
+ * @returns {string}
+ */
+function findWayToGetStepDone(step) {
+  if (step.id !== "code") return WAY_TO_GET_STEP_DONE[step.id]
+  const {
+    zone,
+    acceptedLines,
+    acceptedLineKind,
+    linesComparedWithAcceptance,
+    isWithinAcceptedSize,
+  } = /** @type {Partial<import("./steps/code.mjs").CodeFacts>} */ (step.facts)
+  if (zone !== "over-limit" || isWithinAcceptedSize !== false)
+    return WAY_TO_GET_STEP_DONE.code
+  const acceptedSize = describeAcceptedSize(
+    Number(acceptedLines),
+    acceptedLineKind,
+  )
+  return `the developer's acceptance covered ${acceptedSize} over the limit, and the leaf is now at ${linesComparedWithAcceptance}: bring it back to ${acceptedSize} or fewer, or ask the developer again and record their words with pr-tree lines --accepted "<their words>"`
 }
 
 /**
@@ -42,7 +65,7 @@ export const listWhatGateWaitsFor = (
         Object.hasOwn(WAY_TO_GET_STEP_DONE, step.id) &&
         step.state !== "done" &&
         step.state !== "not-applicable" &&
-        `${describeStep(step, stepIndex + 1, stepLabels[step.id])}. To do: ${WAY_TO_GET_STEP_DONE[step.id]}.`,
+        `${describeStep(step, stepIndex + 1, stepLabels[step.id])}. To do: ${findWayToGetStepDone(step)}.`,
     ),
     commitsNoReviewSaw.length > 0 &&
       `${commitsNoReviewSaw.length} commit(s) came after the last reviewed one and are no kept finding's commit, so no review saw them: ${commitsNoReviewSaw.map(({ subject }) => `"${subject}"`).join(", ")}. To do: run the review on the leaf's diff as it is now, and register its findings again.`,

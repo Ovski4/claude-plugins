@@ -17,7 +17,7 @@ test("the brief of a plan lists every rule once, and says so when the repo offer
         components: [],
       },
     ],
-    settings: buildSettings({}),
+    settings: buildSettings({ lineCap: { weights: [] } }),
     planSettings: buildPlan().settings,
     otherStories: [],
   })
@@ -31,6 +31,10 @@ test("the brief of a plan lists every rule once, and says so when the repo offer
   assert.match(
     beforeRules,
     /\n## Packages of the repo\n\n- none: the settings must declare the package of each leaf before the plan renders\n\nExclusive resources, that one agent at a time may use: none\.\n/,
+  )
+  assert.match(
+    beforeRules,
+    /\n- a leaf's estimate counts its added or modified lines the way `pr-tree lines` will count them: no file left out; every line counts 1\n/,
   )
   const ruleLines = rulesAndAfter
     .slice(0, rulesAndAfter.indexOf("\n\n"))

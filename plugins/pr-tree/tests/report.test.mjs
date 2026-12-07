@@ -17,6 +17,7 @@ const buildReportCheckFactsOfNc1435 = () => ({
   changedFiles: NC_1435_GIT_FACTS.changedFiles,
   lineCount: 176,
   declaredMovedLines: 0,
+  sizeAcceptanceWords: null,
   pullRequestUrl: "https://github.com/example-org/navixis/pull/2105",
   acceptedFindings: {
     simplify: buildSimplifyFindingsOfNc1435(),
@@ -98,7 +99,7 @@ test("what a script can compute is compared with what the report says", () => {
     [
       '"prUrl" is https://github.com/example-org/navixis/issues/2105, and the pull request of the leaf\'s branch is https://github.com/example-org/navixis/pull/2105',
       '"movedLines" is 171, and 0 line(s) were declared as only moved before the gate (pr-tree lines --moved <n>)',
-      '"diffLines" is 170, and the leaf\'s diff counts 176 added or modified lines (pr-tree lines)',
+      '"diffLines" is 170, and the leaf\'s diff counts 176 weighted added or modified lines (pr-tree lines)',
       '"findings.simplify" says 2 kept and 1 skipped, and the accepted findings file holds 2 kept and 2 skipped',
       '"findings.review" says 3 kept and 2 skipped, and the accepted findings file holds 2 kept and 2 skipped',
       'the review finding "countHistoryRowsBySeedSerialNumber has no test." is left to the question "q2", which "questions" does not hold',
@@ -129,7 +130,7 @@ test("the report names the pull request GitHub has for the leaf's branch", () =>
   )
 })
 
-test("the report waits for the findings files, names the existing files it touched outside the plan, and gives the moved lines the agent declared", () => {
+test("the report waits for the findings files, names the existing files it touched outside the plan, and gives the moved lines the agent declared and the developer's acceptance of its size", () => {
   const report = buildReportOfNc1435()
   assert.deepEqual(
     listProblems(report, {
@@ -165,4 +166,30 @@ test("the report waits for the findings files, names the existing files it touch
   assert.deepEqual(listProblems(report, { declaredMovedLines: 60 }), [
     '"movedLines" is absent, and 60 line(s) were declared as only moved before the gate (pr-tree lines --moved <n>)',
   ])
+
+  // A size over the limit the developer accepted: the report repeats their words.
+  const sizeAcceptanceWords = "ok for 442, the fix belongs here"
+  assert.deepEqual(
+    listProblems(
+      { ...report, overLimitAcceptance: sizeAcceptanceWords },
+      { sizeAcceptanceWords },
+    ),
+    [],
+  )
+  assert.deepEqual(
+    listProblems(
+      { ...report, overLimitAcceptance: "ok for 442" },
+      { sizeAcceptanceWords },
+    ),
+    [
+      '"overLimitAcceptance" must repeat the developer\'s words recorded before the gate (pr-tree lines --accepted), as they are: "ok for 442, the fix belongs here"',
+    ],
+  )
+  assert.equal(listProblems(report, { sizeAcceptanceWords }).length, 1)
+  assert.deepEqual(
+    listProblems({ ...report, overLimitAcceptance: sizeAcceptanceWords }),
+    [
+      '"overLimitAcceptance" is given, and no acceptance of the size over the limit was recorded before the gate (pr-tree lines --accepted "<the developer\'s words>")',
+    ],
+  )
 })

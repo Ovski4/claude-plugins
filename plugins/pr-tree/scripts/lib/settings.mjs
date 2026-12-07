@@ -18,6 +18,7 @@ import {
   checkJsonText,
   filledText,
   listOf,
+  numberFromZeroToOne,
   objectOf,
   oneOf,
   optional,
@@ -64,6 +65,20 @@ const PAGE_LANGUAGES = /** @type {const} */ (["fr", "en"])
  */
 
 /**
+ * @typedef {object} LineCap how a leaf's size is counted and what it is held to
+ * @property {number} target the weighted lines a leaf aims under, when the developer set
+ *   no preference
+ * @property {number} limit the weighted lines a leaf may never pass, when the developer
+ *   set no preference
+ * @property {string[]} excluded globs of the files left out of the count ("**\/*.css")
+ * @property {{ glob: string, weight: number }[]} weights what one added or modified line
+ *   of a file counts, from 0 to 1, for the files a glob matches: 0.5 makes 200 lines of
+ *   tests count 100. The first glob that matches a file decides; a file no glob matches
+ *   counts 1, and an excluded file stays out of the count. By default the test files
+ *   weigh 0.5 (DEFAULT_LINE_WEIGHTS); a repo that sets the list replaces that default.
+ */
+
+/**
  * The settings with every default applied.
  * @typedef {object} Settings
  * @property {"fr" | "en"} language the pages' language until the developer picks another
@@ -74,10 +89,7 @@ const PAGE_LANGUAGES = /** @type {const} */ (["fr", "en"])
  *   story's key, `<ticket>` the leaf's ticket (or the feature branch's), `<slug>` the
  *   leaf's slug: "<story>-<slug>" names every leaf of NC-1500 "NC-1500-…" whatever its
  *   sub-task
- * @property {{ target: number, limit: number, excluded: string[] }} lineCap `target`: the
- *   number of added or modified lines a leaf aims under. `limit`: the number it may never
- *   pass. Both are used when the developer set no preference. `excluded`: globs of the
- *   files left out of the count ("**\/*.css").
+ * @property {LineCap} lineCap
  * @property {string[]} exclusiveResources things only one agent may use at a time on
  *   this machine: "e2e-stack"
  * @property {Record<string, PackageSettings>} packages what a leaf's `package` can be
@@ -115,6 +127,9 @@ const SETTINGS_SHAPE = objectOf({
       target: optional(wholeNumber),
       limit: optional(wholeNumber),
       excluded: optional(listOf(filledText)),
+      weights: optional(
+        listOf(objectOf({ glob: filledText, weight: numberFromZeroToOne })),
+      ),
     }),
   ),
   exclusiveResources: optional(listOf(filledText)),
@@ -168,6 +183,16 @@ const SETTINGS_SHAPE = objectOf({
 
 const DEFAULT_LINE_TARGET = 300
 const DEFAULT_LINE_LIMIT = 400
+const TEST_FILE_LINE_WEIGHT = 0.5
+/** @type {LineCap["weights"]} */
+const DEFAULT_LINE_WEIGHTS = [
+  "**/*.test.*",
+  "**/*.spec.*",
+  "**/tests/**",
+  "**/__tests__/**",
+  "**/test/**",
+  "**/__mocks__/**",
+].map((glob) => ({ glob, weight: TEST_FILE_LINE_WEIGHT }))
 const DEFAULT_AGENTS_PER_WAVE = 2
 const DEFAULT_QUICK_REVIEW_UNDER = 100
 const DEFAULT_ORCHESTRATOR_LEAF_UNDER = 80
@@ -192,6 +217,7 @@ function applyDefaults(fileContent) {
       target: DEFAULT_LINE_TARGET,
       limit: DEFAULT_LINE_LIMIT,
       excluded: [],
+      weights: DEFAULT_LINE_WEIGHTS,
       ...fileContent.lineCap,
     },
     exclusiveResources: fileContent.exclusiveResources ?? [],

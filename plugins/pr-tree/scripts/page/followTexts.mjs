@@ -85,7 +85,8 @@ export const FOLLOW_TEXTS = {
     "tree.featureBranch": "ticket {ticket}",
     "tree.mainBranch": "branche principale",
     "tree.linesOfPr":
-      "Lignes ajoutées par la PR selon GitHub, fichiers exclus compris : la branche n'a pas de commit à elle dans ce clone",
+      "Lignes ajoutées par la PR selon GitHub, fichiers exclus compris et comptés à 1 : la branche n'a pas de commit à elle dans ce clone",
+    "tree.linesWeighted": "lignes pondérées · {raw} brutes, dont {shares}",
     "tree.drift.one": "{count} écart",
     "tree.drift.several": "{count} écarts",
     "status.merged": "Mergée",
@@ -162,8 +163,21 @@ export const FOLLOW_TEXTS = {
       "commits : {commits} · {count} ligne sur {target} (limite {limit})",
     "seen.code.several":
       "commits : {commits} · {count} lignes sur {target} (limite {limit})",
+    "seen.code.weighted.one":
+      "commits : {commits} · {count} ligne pondérée sur {target} (limite {limit}) · {raw} brutes, dont {shares}",
+    "seen.code.weighted.several":
+      "commits : {commits} · {count} lignes pondérées sur {target} (limite {limit}) · {raw} brutes, dont {shares}",
+    "seen.code.share": "{lines} à {weight}",
     "seen.code.moved.one": "dont {count} déplacée",
     "seen.code.moved.several": "dont {count} déplacées",
+    "seen.code.accepted":
+      "au-dessus de la limite, accepté par toi jusqu'à {acceptedLines} lignes : « {acceptedWords} »",
+    "seen.code.accepted.raw":
+      "au-dessus de la limite, accepté par toi jusqu'à {acceptedLines} lignes brutes : « {acceptedWords} »",
+    "seen.code.acceptanceOutgrown":
+      "a dépassé les {acceptedLines} lignes que tu avais acceptées",
+    "seen.code.acceptanceOutgrown.raw":
+      "a dépassé les {acceptedLines} lignes brutes que tu avais acceptées",
     "seen.code.excluded": "sans {globs}",
     "seen.findings":
       "constats retenus : {kept}, un commit chacun · écartés : {skipped} · laissés en question : {questions} · commits recoupés",
@@ -231,6 +245,10 @@ export const FOLLOW_TEXTS = {
     "drift.over-target.noReason":
       "{lines} lignes, au-dessus de la cible de {target} et sous la limite de {limit} · l'agent n'a pas donné de raison",
     "drift.over-limit": "{lines} lignes, au-dessus de la limite de {limit}",
+    "drift.over-limit.accepted":
+      "{lines} lignes, au-dessus de la limite de {limit} · accepté par toi jusqu'à {acceptedLines} lignes : « {acceptedWords} »",
+    "drift.over-limit.accepted.raw":
+      "{lines} lignes, au-dessus de la limite de {limit} · accepté par toi jusqu'à {acceptedLines} lignes brutes : « {acceptedWords} »",
     "drift.wrong-base": "sa PR vise {base} ; elle doit viser {bases}",
     "drift.not-a-draft": "sa PR a été ouverte prête, pas en brouillon",
     "drift.step-out-of-order":
@@ -327,7 +345,8 @@ export const FOLLOW_TEXTS = {
     "tree.featureBranch": "ticket {ticket}",
     "tree.mainBranch": "main branch",
     "tree.linesOfPr":
-      "Lines the PR adds according to GitHub, excluded files included: the branch has no commit of its own in this clone",
+      "Lines the PR adds according to GitHub, excluded files included and counted 1: the branch has no commit of its own in this clone",
+    "tree.linesWeighted": "weighted lines · {raw} raw, of which {shares}",
     "tree.drift.one": "{count} drift",
     "tree.drift.several": "{count} drifts",
     "status.merged": "Merged",
@@ -402,8 +421,21 @@ export const FOLLOW_TEXTS = {
       "commits: {commits} · {count} line of {target} (limit {limit})",
     "seen.code.several":
       "commits: {commits} · {count} lines of {target} (limit {limit})",
+    "seen.code.weighted.one":
+      "commits: {commits} · {count} weighted line of {target} (limit {limit}) · {raw} raw, of which {shares}",
+    "seen.code.weighted.several":
+      "commits: {commits} · {count} weighted lines of {target} (limit {limit}) · {raw} raw, of which {shares}",
+    "seen.code.share": "{lines} at weight {weight}",
     "seen.code.moved.one": "of which {count} moved",
     "seen.code.moved.several": "of which {count} moved",
+    "seen.code.accepted":
+      "over the limit, accepted by you up to {acceptedLines} lines: “{acceptedWords}”",
+    "seen.code.accepted.raw":
+      "over the limit, accepted by you up to {acceptedLines} raw lines: “{acceptedWords}”",
+    "seen.code.acceptanceOutgrown":
+      "grown past the {acceptedLines} lines you accepted",
+    "seen.code.acceptanceOutgrown.raw":
+      "grown past the {acceptedLines} raw lines you accepted",
     "seen.code.excluded": "without {globs}",
     "seen.findings":
       "findings kept: {kept}, one commit each · skipped: {skipped} · left as a question: {questions} · commits cross-checked",
@@ -469,6 +501,10 @@ export const FOLLOW_TEXTS = {
     "drift.over-target.noReason":
       "{lines} lines, over the target of {target} and under the limit of {limit} · the agent gave no reason",
     "drift.over-limit": "{lines} lines, over the limit of {limit}",
+    "drift.over-limit.accepted":
+      "{lines} lines, over the limit of {limit} · accepted by you up to {acceptedLines} lines: “{acceptedWords}”",
+    "drift.over-limit.accepted.raw":
+      "{lines} lines, over the limit of {limit} · accepted by you up to {acceptedLines} raw lines: “{acceptedWords}”",
     "drift.wrong-base": "its PR targets {base}; it must target {bases}",
     "drift.not-a-draft": "its PR was opened ready, not as a draft",
     "drift.step-out-of-order":

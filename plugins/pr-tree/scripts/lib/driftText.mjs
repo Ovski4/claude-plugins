@@ -1,6 +1,7 @@
 // @ts-check
 // Where a leaf departs from the plan, as plain English text: one line per drift item,
 // composed from its facts.
+import { describeAcceptedSize } from "./countLeafLines.mjs"
 
 /** @type {Record<import("./drift.mjs").DriftKind, (facts: any) => string>} */
 const TEXT_OF_KIND = {
@@ -21,8 +22,18 @@ const TEXT_OF_KIND = {
         ? "the agent gave no reason"
         : `the agent's reason: ${reason}`
     }`,
-  "over-limit": ({ lines, limit }) =>
-    `${lines} lines, over the limit of ${limit}`,
+  "over-limit": ({
+    lines,
+    limit,
+    acceptedLines,
+    acceptedLineKind,
+    acceptedWords,
+  }) =>
+    `${lines} lines, over the limit of ${limit}${
+      acceptedWords === undefined
+        ? ""
+        : `; accepted by the developer up to ${describeAcceptedSize(acceptedLines, acceptedLineKind)}: "${acceptedWords}"`
+    }`,
   "wrong-base": ({ base, expectedBases }) =>
     `its PR targets ${base}; it must target ${expectedBases.join(" or ")}`,
   "not-a-draft": () => "its PR was opened ready, not as a draft",

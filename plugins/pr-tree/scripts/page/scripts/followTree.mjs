@@ -8,6 +8,7 @@ import {
   isSameNode,
 } from "./followCompose.mjs"
 import { drawPullRequestLink, drawStepMark } from "./followMarks.mjs"
+import { describeWeightedShares } from "./followProof.mjs"
 import { createElement, getElement } from "./dom.mjs"
 
 /** @typedef {import("./followView.mjs").FollowView} FollowView */
@@ -131,13 +132,17 @@ function drawLeafRowOfTree(view, leaf) {
   const driftCount = /** @type {import("../../lib/computeState.mjs").State} */ (
     view.state
   ).drift.filter((driftItem) => driftItem.leaf === leaf.id).length
-  // A size GitHub gave counts the excluded files: it gets no colour of a zone.
+  /** @type {Partial<import("../../lib/steps/code.mjs").CodeFacts>} */
+  const size = leaf.steps.find((step) => step.id === "code")?.facts ?? {}
+  // A size GitHub gave counts the excluded files: it gets no colour of a zone. A size
+  // the developer accepted over the limit fails nothing: it takes the colour of a size
+  // over the target, a warning.
   const sizeZone =
-    leaf.lines.countedOn === "branch"
-      ? /** @type {{ zone?: string }} */ (
-          leaf.steps.find((step) => step.id === "code")?.facts
-        ).zone
-      : undefined
+    leaf.lines.countedOn !== "branch"
+      ? undefined
+      : size.zone === "over-limit" && size.isWithinAcceptedSize
+        ? "over-target"
+        : size.zone
   const node = /** @type {const} */ ({ kind: "leaf", id: leaf.id })
   return makeRowOfTree(
     view,
@@ -167,7 +172,15 @@ function drawLeafRowOfTree(view, leaf) {
         title:
           leaf.lines.countedOn === "pr"
             ? translate("tree.linesOfPr")
-            : undefined,
+            : leaf.lines.weightedShares.length
+              ? translate("tree.linesWeighted", {
+                  raw: leaf.lines.rawCount ?? 0,
+                  shares: describeWeightedShares(
+                    leaf.lines.weightedShares,
+                    view.words,
+                  ),
+                })
+              : undefined,
         text:
           leaf.lines.count === null
             ? translate("tree.estimate", { lines: leaf.lines.estimate })

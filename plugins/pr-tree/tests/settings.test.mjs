@@ -19,7 +19,19 @@ test("an empty settings file gives every default", () => {
       mainBranch: "main",
       worktreesFolder: ".pr-tree/local/worktrees",
       branchPatterns: { feature: "feature/<ticket>", leaf: "<ticket>-<slug>" },
-      lineCap: { target: 300, limit: 400, excluded: [] },
+      lineCap: {
+        target: 300,
+        limit: 400,
+        excluded: [],
+        weights: [
+          { glob: "**/*.test.*", weight: 0.5 },
+          { glob: "**/*.spec.*", weight: 0.5 },
+          { glob: "**/tests/**", weight: 0.5 },
+          { glob: "**/__tests__/**", weight: 0.5 },
+          { glob: "**/test/**", weight: 0.5 },
+          { glob: "**/__mocks__/**", weight: 0.5 },
+        ],
+      },
       exclusiveResources: [],
       packages: {},
       lockfile: null,
@@ -45,7 +57,11 @@ test("what the repo sets replaces the default, field by field", () => {
       language: "fr",
       worktreesFolder: ".claude/worktrees",
       branchPatterns: { leaf: "<ticket>/<slug>" },
-      lineCap: { limit: 500, excluded: ["**/*.css"] },
+      lineCap: {
+        limit: 500,
+        excluded: ["**/*.css"],
+        weights: [{ glob: "e2e/**", weight: 0.25 }],
+      },
       packages: {
         frontend: {
           path: "services/frontend",
@@ -94,6 +110,7 @@ test("what the repo sets replaces the default, field by field", () => {
     target: 300,
     limit: 500,
     excluded: ["**/*.css"],
+    weights: [{ glob: "e2e/**", weight: 0.25 }],
   })
   assert.deepEqual(settings?.packages["backend-client"], {
     path: "services/backend-client",
@@ -119,6 +136,9 @@ test("a settings file of the wrong shape lists every problem and gives no settin
       JSON.stringify({
         langage: "fr",
         planReview: "sometimes",
+        lineCap: {
+          weights: [{ glob: "**/*.test.*", weight: 2 }, { glob: "" }],
+        },
         packages: { frontend: { setup: "pnpm install" } },
         tools: { codex: { label: "Codex" } },
         steps: {
@@ -134,6 +154,9 @@ test("a settings file of the wrong shape lists every problem and gives no settin
     {
       problems: [
         '"langage" is not a known field',
+        '"lineCap.weights[0].weight" must be a number from 0 to 1',
+        '"lineCap.weights[1].glob" must be a non-empty text',
+        '"lineCap.weights[1].weight" is missing',
         '"packages.frontend.path" is missing',
         '"packages.frontend.setup" must be a list',
         '"planReview" must be one of required, optional, off',

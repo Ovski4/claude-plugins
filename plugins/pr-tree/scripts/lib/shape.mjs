@@ -76,6 +76,12 @@ export const wholeNumber = mustBe(
   "a whole number",
 )
 
+/** 0, 0.5, 1: a share. */
+export const numberFromZeroToOne = mustBe(
+  (value) => typeof value === "number" && value >= 0 && value <= 1,
+  "a number from 0 to 1",
+)
+
 export const trueOrFalse = mustBe(
   (value) => typeof value === "boolean",
   "true or false",

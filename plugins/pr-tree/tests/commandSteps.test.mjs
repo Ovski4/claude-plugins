@@ -165,7 +165,7 @@ test("a leaf whose plan gives a smoke command waits for it to pass on the last c
   )
 })
 
-test("a leaf over the line limit fails its code step, unless the agent declared the lines over it as only moved", () => {
+test("a leaf over the line limit fails its code step, unless the agent declared the lines over it as only moved or the developer accepted its size", () => {
   const bigDiff = {
     ...NC_1435_GIT_FACTS,
     changedFiles: [
@@ -173,7 +173,7 @@ test("a leaf over the line limit fails its code step, unless the agent declared 
       {
         path: "e2e/src/seed/moved.ts",
         change: /** @type {const} */ ("added"),
-        addedLines: 250,
+        addedLines: 300,
       },
       {
         path: "e2e/src/seed/seed.css",
@@ -189,9 +189,11 @@ test("a leaf over the line limit fails its code step, unless the agent declared 
       stepOf(overLimit, "code").facts.lines,
       stepOf(overLimit, "code").facts.zone,
     ],
-    [426, "over-limit"],
+    [429, "over-limit"],
   )
-  assert.equal(overLimit.lines.count, 426)
+  assert.equal(overLimit.lines.count, 429)
+  // 176 raw lines of the fixture, 95 of them in test files counted half, and 300 here.
+  assert.equal(overLimit.lines.rawCount, 476)
 
   const withMovedLines = computeLeafOfNc1435({
     git: bigDiff,
@@ -204,8 +206,34 @@ test("a leaf over the line limit fails its code step, unless the agent declared 
       stepOf(withMovedLines, "code").facts.movedLines,
       stepOf(withMovedLines, "code").facts.zone,
     ],
-    [426, 60, "over-target"],
+    [429, 60, "over-target"],
   )
+
+  /** @param {number} acceptedLines */
+  const withSizeAccepted = (acceptedLines) =>
+    stepOf(
+      computeLeafOfNc1435({
+        git: bigDiff,
+        sizeAcceptance: {
+          acceptedLines,
+          lineKind: "weighted",
+          words: "OK pour 429 lignes, le correctif devait aller dans cette PR",
+          acceptedAt: "2026-12-04T09:00:00.000Z",
+          head: NC_1435_COMMITS[4].sha,
+        },
+      }),
+      "code",
+    )
+  const accepted = withSizeAccepted(429)
+  assert.equal(accepted.state, "done")
+  assert.deepEqual(
+    [accepted.facts.zone, accepted.facts.isWithinAcceptedSize],
+    ["over-limit", true],
+  )
+  // The leaf grew past the size the developer accepted.
+  const outgrown = withSizeAccepted(420)
+  assert.equal(outgrown.state, "failed")
+  assert.equal(outgrown.facts.isWithinAcceptedSize, false)
 })
 
 test("an accepted findings file fails its step when a kept finding's commit left the branch", () => {

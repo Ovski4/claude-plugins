@@ -158,7 +158,8 @@ test("an agent records its steps one by one; the gate opens only when all those 
   // Step 10: the report, the agent's last act.
   repo.write(path.join(worktree, "report.json"), {
     ...buildReportOfNc1435(),
-    diffLines: 3,
+    // 3 lines, 2 of them in a test file counted half.
+    diffLines: 2,
     findings: {
       simplify: { kept: 1, skipped: 0 },
       review: { kept: 0, skipped: 0 },
@@ -200,7 +201,7 @@ test("an agent records its steps one by one; the gate opens only when all those 
   )
   assert.match(
     status.output,
-    /\nLeaf 4\.2: Compact day timeline \(ui, NC-1520, lane Week view\); 3 lines, target 300, limit 400; agent started 2026-11-26T09:12:00\.000Z, reported; status question\n {2}\[x\] 1\. Worktree setup \(setup\): done, observed by command; 1 command\(s\) passed in \d+ s\n {2}\[x\] 2\. "Before" captures \(captures-before\): done, observed by file; 1 capture\(s\), taken before the first changed file\n {2}\[x\] 3\. Code and tests \(code\): done, observed by git; 2 commit\(s\), 3 added or modified lines \(target 300, limit 400, without \*\*\/\*\.css\)\n {2}\[x\] 4\. Checks \(checks\): done, observed by command; 1 command\(s\) passed in \d+ s\n {2}\[x\] 5\. Smoke run \(smoke\): done, observed by command; 1 command\(s\) passed in \d+ s\n {2}\[x\] 6\. Simplification \(simplify\): done, attested by file; 1 kept, one commit each; 0 skipped; 0 left as a question; commits cross-checked on the branch\n/,
+    /\nLeaf 4\.2: Compact day timeline \(ui, NC-1520, lane Week view\); 2 weighted lines \(3 raw, of which 2 at weight 0\.5\), target 300, limit 400; agent started 2026-11-26T09:12:00\.000Z, reported; status question\n {2}\[x\] 1\. Worktree setup \(setup\): done, observed by command; 1 command\(s\) passed in \d+ s\n {2}\[x\] 2\. "Before" captures \(captures-before\): done, observed by file; 1 capture\(s\), taken before the first changed file\n {2}\[x\] 3\. Code and tests \(code\): done, observed by git; 2 commit\(s\), 2 weighted added or modified lines \(3 raw, of which 2 at weight 0\.5\) \(target 300, limit 400, without \*\*\/\*\.css\)\n {2}\[x\] 4\. Checks \(checks\): done, observed by command; 1 command\(s\) passed in \d+ s\n {2}\[x\] 5\. Smoke run \(smoke\): done, observed by command; 1 command\(s\) passed in \d+ s\n {2}\[x\] 6\. Simplification \(simplify\): done, attested by file; 1 kept, one commit each; 0 skipped; 0 left as a question; commits cross-checked on the branch\n/,
   )
 })
 

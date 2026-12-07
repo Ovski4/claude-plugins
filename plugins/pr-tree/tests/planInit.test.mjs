@@ -83,6 +83,7 @@ They come from the developer's preferences and are already in \`plan.json\`. The
 
 - tool: claude-code
 - line target: 300; line limit: 400
+- a leaf's estimate counts its added or modified lines the way \`pr-tree lines\` will count them: no file left out; each line of the files these globs match counts its weight: **/*.test.* at 0.5, **/*.spec.* at 0.5, **/tests/** at 0.5, **/__tests__/** at 0.5, **/test/** at 0.5, **/__mocks__/** at 0.5 (the first glob that matches decides); every other line counts 1
 - agents per wave: 2
 - a leaf estimated under 80 lines may be written by the orchestrator (\`writtenBy: "orchestrator"\`)
 - targets: story, every leaf's PR targets the story's branch; pr-tree computes the branches from it and from the leaves' tickets

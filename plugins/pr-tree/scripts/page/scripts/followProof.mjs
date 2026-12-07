@@ -9,7 +9,25 @@
  * @typedef {object} ProofWords what composes a text from facts
  * @property {Translate} translate
  * @property {(isoTime: string) => string} formatTime a time as the developer reads it
+ * @property {(value: number) => string} formatNumber a number as the developer's
+ *   language writes it: "0,5" in French
  */
+
+/**
+ * The lines counted with a weight other than 1, for the code step and the tree.
+ * @param {import("../../lib/countLeafLines.mjs").WeightedShare[]} weightedShares
+ * @param {ProofWords} words
+ * @returns {string} "223 à 0,5, 12 à 0"
+ */
+export const describeWeightedShares = (weightedShares, words) =>
+  weightedShares
+    .map(({ rawLines, weight }) =>
+      words.translate("seen.code.share", {
+        lines: rawLines,
+        weight: words.formatNumber(weight),
+      }),
+    )
+    .join(", ")
 /**
  * @typedef {(facts: any, state: import("../../lib/computeState.mjs").StepStateName, words: ProofWords) => string[]} DescribeSeen
  * What was seen for a step, as the parts of one line. Each step's facts are those its
@@ -196,13 +214,36 @@ const SEEN_OF_LEAF_STEP = {
   "captures-before": (facts, _state, { translate }) => [
     translate("seen.capturesBefore", { count: facts.captures.length }),
   ],
-  code: (facts, _state, { translate }) => [
-    translate("seen.code", { ...facts, count: facts.lines }),
+  code: (facts, _state, words) => [
+    facts.weightedShares.length
+      ? words.translate("seen.code.weighted", {
+          ...facts,
+          count: facts.lines,
+          raw: facts.rawLines,
+          shares: describeWeightedShares(facts.weightedShares, words),
+        })
+      : words.translate("seen.code", { ...facts, count: facts.lines }),
     ...(facts.movedLines
-      ? [translate("seen.code.moved", { count: facts.movedLines })]
+      ? [words.translate("seen.code.moved", { count: facts.movedLines })]
       : []),
+    ...(facts.acceptedWords === undefined
+      ? []
+      : [
+          words.translate(
+            `${
+              facts.isWithinAcceptedSize
+                ? "seen.code.accepted"
+                : "seen.code.acceptanceOutgrown"
+            }${facts.acceptedLineKind === "raw" ? ".raw" : ""}`,
+            facts,
+          ),
+        ]),
     ...(facts.excluded.length
-      ? [translate("seen.code.excluded", { globs: facts.excluded.join(", ") })]
+      ? [
+          words.translate("seen.code.excluded", {
+            globs: facts.excluded.join(", "),
+          }),
+        ]
       : []),
   ],
   simplify: describeFindingsSeen,

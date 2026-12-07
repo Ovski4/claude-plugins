@@ -62,8 +62,10 @@ import {
  * @property {string} ticket
  * @property {import("./stepCatalog.mjs").LeafKind} kind
  * @property {string} lane
- * @property {{ count: number | null, countedOn: "branch" | "pr" | null, estimate: number, target: number, limit: number }} lines
- *   `count`: the leaf's size as measured, null before it has a branch
+ * @property {{ count: number | null, rawCount: number | null, weightedShares: import("./countLeafLines.mjs").WeightedShare[], countedOn: "branch" | "pr" | null, estimate: number, target: number, limit: number }} lines
+ *   `count`: the leaf's weighted size as measured, null before it has a branch.
+ *   `rawCount`: the same lines each counted 1. `weightedShares`: those counted with a
+ *   weight other than 1
  * @property {StepState[]} steps the whole catalog, in order
  * @property {import("./questions.mjs").Question[]} questions what its reports asked
  *   the developer, oldest first
@@ -205,7 +207,7 @@ export function computeLeafChecklist(
 ) {
   const lastLaunch = leafFacts.launches.at(-1)
   const excludedGlobs = settings.lineCap.excluded
-  const size = measureLeaf(leafFacts, excludedGlobs, planSettings)
+  const size = measureLeaf(leafFacts, settings.lineCap, planSettings)
   const applicableSteps = listStepsOfLeaf(leaf, settings.steps)
   const contextWithoutLaunchLiveness = {
     leaf,
@@ -293,6 +295,8 @@ export function computeLeafChecklist(
     lane: leaf.lane,
     lines: {
       count: size?.lines ?? null,
+      rawCount: size?.rawLines ?? null,
+      weightedShares: size?.weightedShares ?? [],
       countedOn: size?.countedOn ?? null,
       estimate: leaf.estimateLines,
       target: planSettings.lineTarget,

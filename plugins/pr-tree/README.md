@@ -199,7 +199,7 @@ every reason.
 | `cleanup <leaf> [--story <story>]`                                               | orchestrator | removes from this clone the worktree and the local branch of a leaf whose pull request is merged; refuses a worktree that holds changes not committed or files Git does not track, and a branch with commits the merged pull request does not hold; names the ignored files removed with the worktree                                                                                                                                      |
 | `run <setup\|checks\|smoke>`                                                     | agent        | runs the commands the settings give for the leaf's package, or the smoke command the plan gives for the leaf, and records the run with its commit                                                                                                                                                                                                                                                                                          |
 | `capture before <folder or image>…`                                              | agent        | copies the "before" captures of a `ui` leaf; refused once the leaf changed a file                                                                                                                                                                                                                                                                                                                                                          |
-| `lines [--moved <n>]`                                                            | agent        | prints the leaf's size against the plan's target and limit; `--moved` declares the lines the agent only moved, which are taken off the size                                                                                                                                                                                                                                                                                                |
+| `lines [--moved <n>] [--accepted "<words>"]`                                     | agent        | prints the leaf's weighted size, its raw count and the split by weight, against the plan's target and limit; `--moved` declares the lines the agent only moved, each weighed like its file, which are taken off the size; `--accepted` records the developer's own words accepting the size over the limit, which lets the gate pass while the leaf stays at that size or under                                                            |
 | `step <id> start`                                                                | agent        | marks the start of a step whose proof is a file, so that it shows as running                                                                                                                                                                                                                                                                                                                                                               |
 | `findings <simplify\|review> <file>`                                             | agent        | checks a findings file and keeps it as the step's proof                                                                                                                                                                                                                                                                                                                                                                                    |
 | `gate`                                                                           | agent        | exits with 0 only when every step before the PR is done for the current commit                                                                                                                                                                                                                                                                                                                                                             |
@@ -223,7 +223,12 @@ The fields and their defaults are the `Settings` type of `scripts/lib/settings.m
   "lineCap": {
     "target": 300,
     "limit": 400,
-    "excluded": ["**/*.css", "pnpm-lock.yaml"]
+    "excluded": ["**/*.css", "pnpm-lock.yaml"],
+    "weights": [
+      { "glob": "**/*.stories.*", "weight": 1 },
+      { "glob": "**/*.test.*", "weight": 0.5 },
+      { "glob": "**/tests/**", "weight": 0.5 }
+    ]
   },
   "packages": {
     "frontend": {
@@ -255,6 +260,16 @@ The fields and their defaults are the `Settings` type of `scripts/lib/settings.m
   recorded as skipped, not as passed.
 - **`lineCap.excluded`** globs match a whole path from the repo's root: `**/` is any
   number of folders, `**` any depth, `*` anything but a slash.
+- **`lineCap.weights`**: what one added or modified line counts, from 0 to 1, in the
+  files a glob matches (same globs as `excluded`). The first glob that matches a file
+  decides; a file no glob matches counts 1; an excluded file stays out. The weighted
+  total, rounded to a whole number, is the leaf's size: the target, the limit, the gate,
+  the drift and the report's `diffLines` use it, and the plan's estimates count the same
+  way. Every text that shows a size gives the raw count and the split too: "335 weighted
+  lines (445 raw, of which 220 at weight 0.5)". Default: test files at 0.5
+  (`**/*.test.*`, `**/*.spec.*`, `**/tests/**`, `**/__tests__/**`, `**/test/**`,
+  `**/__mocks__/**`); a repo that sets the
+  list replaces the default, so `[]` counts every line 1.
 - **`steps.<id>`**: `enabled: false` removes a step from every checklist (not `code`,
   `pr`, `developer-review`, `merged`); `label` renames it.
 - **`branchPatterns`**: the names of the branches pr-tree computes. `<story>` is the
@@ -303,6 +318,7 @@ Under `.pr-tree/local/plans/<story>/` of the main checkout:
 | `leaves/<leaf>/findings-<step>.json` | `findings`, from the agent's file                            | the accepted findings (type `FindingsFile`)                                                                             |
 | `leaves/<leaf>/report.json`          | `report`, from the agent's file                              | the accepted report (type `Report`)                                                                                     |
 | `leaves/<leaf>/moved-lines.json`     | `lines --moved`                                              | the lines the agent declared as only moved (attested)                                                                   |
+| `leaves/<leaf>/size-acceptance.json` | `lines --accepted`                                           | the developer's acceptance of a size over the limit: the size, their words, when (attested)                             |
 
 `.pr-tree/local/server.json` names the running server of the clone (port, process,
 token); only its owner can read it, and it is removed when the server stops.
@@ -335,15 +351,20 @@ checks pass, it is merged.
 The gate waits for steps 1 to 7. It also refuses the commits no review saw (those that
 came after the last reviewed commit and are no kept finding's commit) and a tracked file
 left with an uncommitted edit; once open, it names the files Git does not track, which
-the PR will not hold.
+the PR will not hold. A size over the limit keeps it closed, unless the developer
+accepted that size (`lines --accepted`); once the leaf grows past the accepted size, it
+closes again. An acceptance is compared with the size counted the way it was recorded:
+weighted, or raw for a `size-acceptance.json` without `lineKind`, written before the
+count had weights.
 
 What `findings` checks: the reviewed diff starts at the leaf's merge base and ends on one
 of its commits (a review run from the main checkout sees nothing of the leaf); each kept
 finding has its own commit on the branch, that the other findings step did not keep,
 looked up by its hash, then by its subject,
 which survives a branch brought up to date; a skipped finding has a reason. What `report`
-checks: its size equals the computed one, and its moved lines are those declared with
-`lines --moved`; its files are those of the diff; every existing
+checks: its size equals the computed one, its moved lines are those declared with
+`lines --moved`, and its `overLimitAcceptance` repeats the words recorded with
+`lines --accepted`; its files are those of the diff; every existing
 file changed outside what the plan gives the leaf is in `sharedFilesTouched`; its
 findings counts equal the accepted files'; its `prUrl` is the pull request of the leaf's
 branch.

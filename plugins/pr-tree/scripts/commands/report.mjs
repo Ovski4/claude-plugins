@@ -24,6 +24,7 @@ import {
 import { FINDINGS_STEPS, readAcceptedFindings } from "../lib/findings.mjs"
 import { readFileToRegister } from "../lib/jsonFiles.mjs"
 import { readDeclaredMovedLines } from "../lib/movedLines.mjs"
+import { readSizeAcceptance } from "../lib/sizeAcceptance.mjs"
 import { openQuestionsOfReport, readQuestions } from "../lib/questions.mjs"
 import { openCurrentLeaf } from "../lib/mainCheckout.mjs"
 import { acceptReport, checkReportText } from "../lib/report.mjs"
@@ -57,9 +58,9 @@ export const reportCommand = {
     const { problems, report } = checkReportText(fileText, {
       leaf,
       changedFiles: git.changedFiles,
-      lineCount: countLeafLines(git.changedFiles, settings.lineCap.excluded)
-        .count,
+      lineCount: countLeafLines(git.changedFiles, settings.lineCap).count,
       declaredMovedLines: readDeclaredMovedLines(leafFolder),
+      sizeAcceptanceWords: readSizeAcceptance(leafFolder)?.words ?? null,
       pullRequestUrl: pullRequest?.url ?? null,
       acceptedFindings: Object.fromEntries(
         FINDINGS_STEPS.filter((step) => stepIds.includes(step)).map((step) => [

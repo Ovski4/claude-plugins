@@ -10,6 +10,7 @@ import path from "node:path"
 import { findApprovalState } from "./approval.mjs"
 import { fillBriefSlots } from "./briefFixed.mjs"
 import { locatePlanFolder } from "./plan.mjs"
+import { describeLineWeights } from "./countLeafLines.mjs"
 import { describeAnswer } from "./describeAnswer.mjs"
 import { PROMPTS_FOLDER } from "./settings.mjs"
 import { isSelfReviewRequired, listStepsOfLeaf } from "./stepCatalog.mjs"
@@ -269,6 +270,10 @@ export function buildBrief(facts) {
       `Size: aim under ${lineTarget} added or modified lines${
         settings.lineCap.excluded.length
           ? ` (${settings.lineCap.excluded.join(", ")} left out)`
+          : ""
+      }${
+        describeLineWeights(settings.lineCap.weights)
+          ? `, weighted: ${describeLineWeights(settings.lineCap.weights)}`
           : ""
       }; about ${leaf.estimateLines} are expected. Between ${lineTarget} and ${lineLimit}: cut the leaf yourself if the cut is evident, otherwise go on and say in the report why not. Over ${lineLimit}: stop and report. \`pr-tree lines\` prints the count.`,
     ].join("\n"),

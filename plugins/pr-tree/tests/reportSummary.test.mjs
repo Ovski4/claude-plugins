@@ -33,7 +33,7 @@ test("the summary of a report gives the pull request, the size, the checks, the 
     ),
     [
       "PR: https://github.com/example-org/navixis/pull/2105 (draft, into NC-1434-seed-serial-selection); its step is done",
-      "Size: 176 added or modified lines (target 300, limit 400)",
+      "Size: 129 weighted added or modified lines (176 raw, of which 95 at weight 0.5) (target 300, limit 400)",
       "Checks: done on the last commit; CI of the PR: failed (tests, storybook)",
       "Smoke run: none, the plan gives no smoke command",
       `Decisions for the developer: ${report.questions.map((question) => `${question.id}: ${question.text}`).join(" · ")}`,
@@ -59,7 +59,7 @@ test("the summary says so when nothing is left to decide, when the repo has no C
     ),
     [
       "PR: https://github.com/example-org/navixis/pull/2105 (ready, into NC-1434-seed-serial-selection); its step is waiting",
-      "Size: 176 added or modified lines (target 300, limit 400)",
+      "Size: 129 weighted added or modified lines (176 raw, of which 95 at weight 0.5) (target 300, limit 400)",
       "Checks: waiting on the last commit; CI of the PR: not a step of this repo",
       "Smoke run: done on the last commit",
       "Decisions for the developer: none",
