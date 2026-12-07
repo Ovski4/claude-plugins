@@ -175,7 +175,10 @@ function drawOpenQuestion(view, question) {
               className: "page-hint",
               text: translate("move.designerDraft"),
             }),
-            createElement("pre", { text: question.designerDraft }),
+            createElement("blockquote", {
+              className: "designer-draft",
+              text: question.designerDraft,
+            }),
           ]
         : []),
       ...handOver.elements,

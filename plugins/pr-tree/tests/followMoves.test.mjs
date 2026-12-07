@@ -103,7 +103,7 @@ test("a question of a leaf is answered in its panel: an option, the developer's 
         (option) => option.textContent,
       ),
       question.querySelector(".words-field span")?.textContent,
-      question.querySelector("pre")?.textContent,
+      question.querySelector(".designer-draft")?.textContent,
       readHandOver(page, "answer:3/1"),
       // The question answered already waits for the orchestrator.
       page.find('#follow-panel p[data-question="3/2"]').textContent,

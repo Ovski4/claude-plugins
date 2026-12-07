@@ -306,9 +306,20 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+  /* A fieldset is at least as wide as its content by default: a long question or
+     option would stretch the panel instead of wrapping. */
+  min-inline-size: 0;
   margin: 0;
   padding: 0;
   border: none;
+}
+/* The draft is prose to read and copy: it wraps in the panel, its line breaks kept. */
+.designer-draft {
+  margin: 0;
+  padding: 4px 10px;
+  border-left: 3px solid var(--text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .correction-choices legend {
   margin-bottom: 2px;
