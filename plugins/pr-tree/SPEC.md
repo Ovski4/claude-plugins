@@ -2258,6 +2258,59 @@ Decisions added to § 19, each taken with the developer on 2026-12-01:
 | D67 | M4 builds the core items of the orchestrator's queue (`apply-correction`, `approve-plan`, `apply-answer`, `check-report`, `rerun-ci`, `launch`, `offer-wave`, `open-integration-pr`, `retarget`, `cleanup`, `stalled`); the others keep a `TODO:`. |
 | D68 | M4 is tested on throwaway repos only, with a folder as the remote and a stand-in for `gh`, until its acceptance on a real story with the developer.                                                                                                |
 
+### 26.9 2026-12-03 — Six lessons from NC-1500
+
+NC-1500 ran as a tree of about 25 small PRs, opened in parallel by agents into a story branch, then merged to main in one final PR. Six problems of that run are to be built into pr-tree. None is built yet; each entry says what exists, what changes, and where it lands in § 18. The developer chose on 2026-12-03 to record them here and to run M4's acceptance on a real story first.
+
+**Lesson 1 — A file every leaf edits makes every parallel PR conflict.**
+
+- What happened: several leaves each added a row to the same aligned Markdown table (the Figma ↔ React map). Prettier pads the whole table again on each edit, so nearly every parallel PR conflicted on it.
+- What exists: F2 refuses a path in `owns` of two leaves with no `needs` path between them (§ 9.5), but no leaf owned the table: each touched it in passing. The report's `sharedFilesTouched` and the drift `file-outside-plan` say it once the work is done.
+- Rule: the settings name the repo's shared files (`sharedFiles`), each with how the leaves treat it: `one-at-a-time` (an exclusive resource, as `uses`), or `left-to-last` (no leaf touches it; a last leaf of the plan, or the orchestrator, writes every row from the reports). `launch` compares the files changed on the branches of the open leaves with those the leaf owns, and names every file two of them change.
+- Touches: § 6.1 (`sharedFiles`), § 9.5 (a rule beside F2), § 10.2 and appendix A (the brief says what to do with each shared file), § 11.1 (`launch` warns). Keeping the file in a format that merges line by line is the repo's own change, not pr-tree's.
+- Lands: the warning of `launch` is small and can come before M5; the per-file policy with M5's brief.
+
+**Lesson 2 — Tickets fall behind the decisions.**
+
+- What happened: at the end, 3 of 9 Jira sub-tasks described something other than what shipped: a text removed, a rule changed, a criterion dropped.
+- What exists: the decisions are kept (`developerDecisions`, `decided`, the answers and how each was applied), and a leaf names its `ticket`; nothing ties a decision to the ticket it contradicts. Jira is not read (D66).
+- Rule: when an answer or a correction is applied, pr-tree keeps the decision against its leaf and its ticket, and raises an item that carries the draft of the ticket's comment. The developer reads the draft in the page; nothing is written in Jira without their word. The draft is proposed when the decision is applied, not at the end of the story.
+- Touches: § 9.2 (a record of decisions per ticket), § 11.1 (an orchestrator item), § 13.3 (a developer item), § 11.6 (`jira sync` posts the comments the developer accepted).
+- Lands: the record and the draft before `jira sync`; posting with it, after M5.
+
+**Lesson 3 — The tree must outlive the session.**
+
+- What happened: a leaf the developer asked for in the chat was lost when the session that held it ended.
+- What exists: the plan lives in `.pr-tree/local/plans/<story>/` in the main checkout, outside any conversation, and a correction given in the chat is kept with `inbox add`. Nothing makes the orchestrator call it.
+- Rule: the orchestrator's instructions say that whatever the developer asks about the plan goes to the inbox before anything else is done, and `status` lists what the inbox holds. Known limit: the folder is in the clone only.
+- Touches: § 14.1 (`run.md` and `plan.md`), § 12.3 (the inbox), `status`.
+- Lands: M5.
+
+**Lesson 4 — Briefs must carry the developer's standing rules.**
+
+- What happened: a brief template written by hand told agents to do what the developer forbids.
+- What exists: `.pr-tree/brief-fixed.md` is written by hand per repo; nothing checks it against the developer's rules.
+- Rule: the developer's preferences hold their standing rules (`standingRules`, one sentence each, never rewritten by a model, P5). Every brief carries them as they are, in a slot of its own, and `plan render` refuses a fixed text without that slot.
+- Decided with it: the `simplify` step stays in every leaf's checklist. The developer's rule is against running the tool's simplify before each commit, which would be too many runs; within pr-tree it runs once per leaf, before the PR is opened, so that the code improves leaf after leaf.
+- Touches: § 6.2 (`standingRules`), § 10.2 and appendix A (the slot), § 9.5 (the check at render).
+- Lands: M5.
+
+**Lesson 5 — A number given as proof comes from a tool whose defaults match the real screen.**
+
+- What happened: the pixel diff compared transparent exports of the drawing against a checkerboard and gave 54 % on an identical component, and the capture tool could not capture in French.
+- What exists: `pr-tree capture` copies the images an agent made; for a `regressionProof` leaf the pixel difference is a number of the report (§ 8.5 step 8), written by the agent.
+- Rule: the settings name the repo's capture and diff commands with their fixed options (the background the diff compares on, the language and the size of the capture). pr-tree runs them itself, as it runs the checks, and keeps their output: the number is observed, not attested.
+- Touches: § 6.1 (the two commands), § 8.5 steps 2 and 8, § 8.2 (the proof's kind). Fixing the two tools is the repo's own task.
+- Lands: after M5, with the first `ui` leaves run through the skills.
+
+**Lesson 6 — Show before building, when the design is still debated.**
+
+- What happened: a feature built in full was removed the next day, once the designers saw it.
+- What exists: no step of the kind; a `ui` leaf is built from its specs.
+- Rule: a leaf the plan marks as debated (`showFirst: true`) has one more step before its code is finished: the agent builds the cheapest version that can be shown and captures it; the developer shows it and says in the page whether to go on, to change it or to drop the leaf. The rest of the leaf is written only after that.
+- Touches: § 9.2 (`showFirst`), § 8.5 (a step between the "before" captures and the code), § 13.3 (a developer item), § 10.2 (the brief), § 16.4 (the panel shows the captures).
+- Lands: M6, or earlier if a story needs it.
+
 ## 27. M2 and M3 as built: departures and gaps filled
 
 Written 2026-12-02, when M3 (§ 18) was finished on the branch `pr-tree`. As § 25 does for M1, this section records where the code departs from the sections above or fills a gap they left. **This section wins over the one it names.** The steps are named by their id: the checklist has 14 steps since `smoke` was added (§ 26.3, Q7), so the numbers of § 8.1 are one short from `simplify` on.
