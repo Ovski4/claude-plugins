@@ -110,7 +110,7 @@ test("picking a leaf shows what it does and what waits about it; Escape goes bac
       "aucun",
       "aucun",
       "The week view shows each day as a compact timeline.",
-      "",
+      "aucun",
     ],
   )
 
@@ -131,7 +131,17 @@ test("picking a leaf shows what it does and what waits about it; Escape goes bac
       "4.1",
       "draws one block per planning slot",
       "The week view shows each day as a compact timeline.",
-      "services/frontend/src/dayTimeline.tsx (à modifier) · services/frontend/src/dayTimeline.test.tsx (à créer)",
+      "services/frontend/src/dayTimeline.tsx (à modifier)services/frontend/src/dayTimeline.test.tsx (à créer)",
+    ],
+  )
+  // A field of several items is a list, one item per line.
+  assert.deepEqual(
+    page
+      .findAll("#leaf-panel .leaf-fields:first-of-type .field-items li")
+      .map(textOf),
+    [
+      "services/frontend/src/dayTimeline.tsx (à modifier)",
+      "services/frontend/src/dayTimeline.test.tsx (à créer)",
     ],
   )
 

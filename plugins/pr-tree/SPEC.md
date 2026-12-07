@@ -710,7 +710,7 @@ type Leaf = {
   stackedOn?: string // id of the one leaf whose open PR it is stacked on (§ 9.5, S1)
   estimateLines: number
   wave: number // the proposed wave, 1-based
-  doneWhen: string // the Jira done-when, or the plan's own
+  doneWhen: string // the Jira done-when, or the plan's own; one point per line, drawn as a list in the page
   tests: string[] // tests expected
   context: string // the domain in a few lines, and the traps (WF § 5, "Context")
   sourceToCopy?: {

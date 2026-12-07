@@ -7,6 +7,35 @@ import { drawLeafPlanState, drawProblems } from "./planParts.mjs"
 
 /** @typedef {import("./planView.mjs").PlanView} PlanView */
 
+/**
+ * The lines of a text the plan may write on several lines: "Done when" lists each point
+ * on its own line, so that the developer reads them one by one.
+ * @param {string} text
+ */
+const splitIntoLines = (text) =>
+  text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+
+/**
+ * A field's value: a list when it holds several items, plain text otherwise.
+ * @param {string | string[]} value
+ * @param {string} noneText what an empty list reads
+ */
+function drawFieldValue(value, noneText) {
+  if (typeof value === "string") return createElement("dd", { text: value })
+  if (value.length === 0) return createElement("dd", { text: noneText })
+  if (value.length === 1) return createElement("dd", { text: value[0] })
+  return createElement("dd", {}, [
+    createElement(
+      "ul",
+      { className: "field-items" },
+      value.map((item) => createElement("li", { text: item })),
+    ),
+  ])
+}
+
 /** @param {PlanView} view */
 export function drawLeafPanel(view) {
   const { pageData, translate } = view
@@ -21,7 +50,7 @@ export function drawLeafPanel(view) {
     )
     return
   }
-  /** @type {[name: string, value: string][]} */
+  /** @type {[name: string, value: string | string[]][]} */
   const fields = [
     ["ticket", leaf.ticket],
     ["kind", translate(`kind.${leaf.kind}`)],
@@ -29,15 +58,13 @@ export function drawLeafPanel(view) {
     ["lane", leaf.lane],
     ["branch", leaf.targetBranch],
     ["needs", leaf.needs.join(", ") || translate("panel.none")],
-    ["tests", leaf.tests.join(" · ") || translate("panel.none")],
-    ["doneWhen", leaf.doneWhen],
+    ["tests", leaf.tests],
+    ["doneWhen", splitIntoLines(leaf.doneWhen)],
     [
       "owns",
-      leaf.owns
-        .map((owned) =>
-          translate(`panel.owns.${owned.change}`, { path: owned.path }),
-        )
-        .join(" · "),
+      leaf.owns.map((owned) =>
+        translate(`panel.owns.${owned.change}`, { path: owned.path }),
+      ),
     ],
   ]
   const readBrief = createElement("button", {
@@ -73,7 +100,7 @@ export function drawLeafPanel(view) {
       { className: "leaf-fields" },
       fields.flatMap(([name, value]) => [
         createElement("dt", { text: translate(`panel.field.${name}`) }),
-        createElement("dd", { text: value }),
+        drawFieldValue(value, translate("panel.none")),
       ]),
     ),
     createElement("h3", { text: translate("panel.brief") }),
