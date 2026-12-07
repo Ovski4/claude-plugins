@@ -335,7 +335,8 @@
   padding: 0;
   list-style: none;
 }
-.queue-item {
+.queue-item,
+.pull-request-waiting {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -350,7 +351,8 @@
   text-align: left;
   cursor: pointer;
 }
-.queue-item:hover {
+.queue-item:hover,
+.pull-request-waiting:hover {
   border-color: var(--text);
 }
 .queue-item .item-badge {
@@ -360,6 +362,18 @@
 .queue-item .blocks {
   color: var(--state-cancelled);
   font-weight: 600;
+}
+/* The open pull requests that are not the developer's move come after what waits for
+   them, and step back. */
+#queue-waiting-on-others:not(:empty) {
+  margin-top: 8px;
+}
+.pull-request-waiting {
+  color: var(--text-muted);
+}
+.pull-request-waiting .item-badge {
+  background: var(--text-muted);
+  color: var(--surface);
 }
 .follow-tree {
   width: 100%;
@@ -513,7 +527,9 @@
 .node-status.question {
   color: var(--state-to-decide);
 }
-.node-status.failed {
+.node-status.failed,
+.node-status.ci-failed,
+.queue-item .ci-failed {
   color: var(--state-problem);
 }
 .node-status.blocked,

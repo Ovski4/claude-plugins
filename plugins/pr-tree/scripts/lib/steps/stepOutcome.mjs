@@ -28,6 +28,10 @@
  *   agent finished
  * @property {boolean} hasQuestionWaiting whether a question of the leaf waits for the
  *   developer's answer, or for the orchestrator to act on it
+ * @property {boolean} hasDeveloperRequestWaiting whether what the developer asked on
+ *   the leaf's pull request waits for the orchestrator: a review comment it has neither
+ *   answered nor marked handled, or a request for changes it has not launched an agent
+ *   on. The pull request is about to be answered or changed
  * @property {import("../leafPlace.mjs").LeafPlace} place where the leaf stands among
  *   the leaves of its plan
  * @property {boolean} isSelfReviewRequired whether the repo asks the author of a pull

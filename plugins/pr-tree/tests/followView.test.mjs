@@ -7,9 +7,18 @@ import {
   buildFollowedState,
   buildFollowPageData,
 } from "./support/followPageFixtures.mjs"
+import { buildCheckRun, buildPrFacts } from "./support/githubFixtures.mjs"
+import { NC_1435_SETUP_RUN } from "./support/leafFactsFixtures.mjs"
+import { buildInboxItem } from "./support/inboxFixtures.mjs"
 import { buildPageData } from "./support/pageDataFixtures.mjs"
 import { openPage, readTexts } from "./support/pageDom.mjs"
 import { buildPlan } from "./support/planFixtures.mjs"
+import {
+  buildFactsOfReportedLeaf,
+  FEATURE_BRANCH,
+  LEAF_2_BRANCH,
+  MARKED_READY,
+} from "./support/stackedStory.mjs"
 
 // The times the page writes are read in the reader's own zone: the tests' is fixed.
 process.env.TZ = "UTC"
@@ -164,5 +173,324 @@ test("a GitHub that could not be read is said under the header, with what was re
   assert.equal(
     neverRead.get("follow-banner").textContent,
     "GitHub could not be read (gh: HTTP 502: Bad Gateway): nothing is known of the PRs. Next try 11/27/26, 9:01:00 AM.",
+  )
+})
+
+test("under what waits for the developer, each other open pull request is tagged with what it waits for, and the count leaves it out", async () => {
+  const factsOfLeaf2 = buildFactsOfReportedLeaf("2")
+  const page = await openPage({
+    pageData: buildFollowPageData({
+      state: buildFollowedState({
+        factsOfLeaves: {
+          2: {
+            ...factsOfLeaf2,
+            launches: [
+              ...factsOfLeaf2.launches,
+              {
+                ...factsOfLeaf2.launches[0],
+                kind: "follow-up",
+                at: "2026-11-27T08:50:00.000Z",
+              },
+            ],
+          },
+          3: buildFactsOfReportedLeaf("3", {}, { check: null }),
+          4: buildFactsOfReportedLeaf("4", {}, { check: null }),
+        },
+        factsOfFeatureBranches: {
+          [FEATURE_BRANCH]: {
+            isPushed: true,
+            pr: buildPrFacts({ number: 2140, base: "main" }),
+          },
+        },
+        inboxItems: [
+          buildInboxItem("changes-requested", { leaf: "4", words: "Faster." }),
+        ],
+        reviewCommentsToHandle: [
+          {
+            leaf: "3",
+            pr: 2103,
+            threadUrl:
+              "https://github.com/example-org/navixis/pull/2103#discussion_r1",
+            comment: {
+              id: "PRRC_1",
+              url: "https://github.com/example-org/navixis/pull/2103#discussion_r1",
+              author: "dev-account",
+              writtenAt: "2026-11-27T08:56:00Z",
+              text: "Rename it.",
+            },
+            earlierComments: [],
+          },
+        ],
+      }),
+    }),
+  })
+  assert.equal(page.document.title, "Arbre des PRs — NC-1499")
+  assert.equal(page.get("queue-title").textContent, "À toi (0)")
+  assert.deepEqual(
+    [page.get("queue-empty").hidden, page.get("queue-empty").textContent],
+    [false, "Rien ne t'attend. 1 agent travaille."],
+  )
+  assert.deepEqual(page.findAll(".queue-item"), [])
+  const readPullRequestsWaitingOnOthers = (/** @type {typeof page} */ opened) =>
+    opened
+      .findAll("#queue-waiting-on-others .pull-request-waiting")
+      .map((card) => [
+        card.getAttribute("data-waits-for"),
+        ...readTexts(/** @type {HTMLElement[]} */ ([...card.children])),
+      ])
+  assert.deepEqual(readPullRequestsWaitingOnOthers(page), [
+    [
+      "agent-at-work",
+      "Agent au travail",
+      "2 · Seed serial selection",
+      "#2102 · un agent y travaille depuis le 27/11/2026 08:50:00",
+    ],
+    [
+      "review-comment-answer",
+      "Commentaire en attente",
+      "3 · History leftovers",
+      "#2103 · ton commentaire de revue attend une réponse depuis le 27/11/2026 08:56:00",
+    ],
+    [
+      "follow-up-launch",
+      "Changements demandés",
+      "4 · Seed report",
+      "#2104 · les changements que tu as demandés attendent le lancement d'un agent depuis le 27/11/2026 08:45:00",
+    ],
+    [
+      "leaf-merge",
+      "Attend un merge",
+      "feature/NC-1499",
+      "#2140 · attend le merge de 2, 3, 4",
+    ],
+  ])
+  // Such a card picks its node in the tree, as a card of the queue does.
+  page.findAll(".pull-request-waiting")[1].click()
+  assert.equal(
+    page.find("#follow-panel h2").textContent,
+    "3 · History leftovers",
+  )
+
+  // A pull request ready to merge on which the developer asked for changes waits for
+  // them to be made; a reviewed one waits for the merge of a leaf it needs.
+  const inEnglish = await openPage({
+    projectLanguage: "en",
+    pageData: buildFollowPageData({
+      state: buildFollowedState({
+        factsOfLeaves: {
+          2: buildFactsOfReportedLeaf("2", MARKED_READY),
+          3: {
+            ...buildFactsOfReportedLeaf("3", {}, { check: null }),
+            pr: buildPrFacts(
+              { number: 2103, base: LEAF_2_BRANCH },
+              "2026-11-27T08:28:00Z",
+            ),
+          },
+          4: buildFactsOfReportedLeaf("4", MARKED_READY),
+        },
+        inboxItems: [
+          buildInboxItem("changes-requested", { leaf: "2", words: "Faster." }),
+        ],
+      }),
+    }),
+  })
+  assert.equal(inEnglish.get("queue-title").textContent, "Yours (0)")
+  assert.deepEqual(inEnglish.findAll(".queue-item"), [])
+  assert.deepEqual(readPullRequestsWaitingOnOthers(inEnglish), [
+    [
+      "follow-up-launch",
+      "Changes requested",
+      "2 · Seed serial selection",
+      "#2102 · the changes you asked for wait for an agent to be launched since 11/27/26, 8:45:00 AM",
+    ],
+    [
+      "orchestrator-check",
+      "Check waiting",
+      "3 · History leftovers",
+      "#2103 · its last commits wait for the orchestrator's check since 11/27/26, 8:28:00 AM",
+    ],
+    [
+      "leaf-merge",
+      "Waits for a merge",
+      "4 · Seed report",
+      "#2104 · waits for 3 to be merged",
+    ],
+  ])
+})
+
+test("a card to merge lists the steps not done; a reviewed pull request whose CI failed is a card that says it cannot be merged as it is; one whose CI runs is greyed", async () => {
+  const page = await openPage({
+    pageData: buildFollowPageData({
+      state: buildFollowedState({
+        factsOfLeaves: {
+          2: buildFactsOfReportedLeaf(
+            "2",
+            { ...MARKED_READY, checks: null },
+            { runs: [NC_1435_SETUP_RUN] },
+          ),
+          3: {
+            ...buildFactsOfReportedLeaf("3"),
+            pr: buildPrFacts(
+              {
+                ...MARKED_READY,
+                number: 2103,
+                base: LEAF_2_BRANCH,
+                checks: [buildCheckRun("e2e", "")],
+              },
+              "2026-11-27T09:50:00Z",
+            ),
+          },
+          4: buildFactsOfReportedLeaf("4", {
+            ...MARKED_READY,
+            checks: [buildCheckRun("e2e", "FAILURE")],
+          }),
+        },
+      }),
+    }),
+  })
+  assert.equal(page.get("queue-title").textContent, "À toi (2)")
+  assert.deepEqual(
+    page
+      .findAll(".queue-item")
+      .map((card) =>
+        readTexts(/** @type {HTMLElement[]} */ ([...card.children])),
+      ),
+    [
+      [
+        "CI en échec",
+        "4 · Seed report",
+        "#2104 · 129 lignes",
+        "sa CI a échoué sur son dernier commit : elle ne peut pas être mergée telle quelle, demande des changements",
+      ],
+      [
+        "Merger",
+        "2 · Seed serial selection",
+        "#2102 · 129 lignes",
+        "étapes non faites : Code et tests, Vérifications, CI de la PR",
+        "bloque 1 feuille",
+      ],
+    ],
+  )
+  assert.deepEqual(
+    page
+      .findAll("#queue-waiting-on-others .pull-request-waiting")
+      .map((card) =>
+        readTexts(/** @type {HTMLElement[]} */ ([...card.children])),
+      ),
+    [
+      [
+        "CI en cours",
+        "3 · History leftovers",
+        "#2103 · sa CI tourne depuis le 27/11/2026 09:50:00",
+      ],
+    ],
+  )
+  // Its panel opens the pull request on its failed CI and points at the request for
+  // changes; the tree tells it among what waits for the developer.
+  page.find('[data-queue="ci-failed"]').click()
+  const panel = page.get("follow-panel")
+  assert.deepEqual(
+    [
+      panel.querySelector(".node-status")?.textContent,
+      panel.querySelector(".developers-move")?.textContent,
+      panel.querySelector(".developers-move + p")?.textContent,
+      Boolean(panel.querySelector(".changes-request")),
+    ],
+    [
+      "Relue · CI en échec",
+      "Ouvrir #2104 pour voir sa CI en échec",
+      "Elle ne peut pas être mergée telle quelle : demande des changements ci-dessous pour qu'un agent corrige sa CI.",
+      true,
+    ],
+  )
+  page.find('#follow-filters label[data-filter="waiting"] input').click()
+  assert.deepEqual(
+    page
+      .findAll("tr[data-followed-leaf]")
+      .map((row) => [
+        row.getAttribute("data-followed-leaf"),
+        row.classList.contains("faded"),
+      ]),
+    [
+      ["2", false],
+      ["3", true],
+      ["4", false],
+    ],
+  )
+})
+
+test("an open pull request no reason tells is tagged with the status of its leaf or of its feature branch; everything is said merged once none is left open", async () => {
+  /**
+   * @param {Parameters<typeof buildFactsOfReportedLeaf>[1]} pullRequestOfLeaf4
+   * @param {Parameters<typeof buildPrFacts>[0]} changesOfFeatureBranchPullRequest
+   * @returns {Promise<{ sentenceOfEmptyQueue: string | null, pullRequestsWaitingOnOthers: (string | null)[][] }>}
+   */
+  const readSectionYours = async (
+    pullRequestOfLeaf4,
+    changesOfFeatureBranchPullRequest,
+  ) => {
+    const page = await openPage({
+      projectLanguage: "en",
+      pageData: buildFollowPageData({
+        state: buildFollowedState({
+          factsOfLeaves: {
+            2: buildFactsOfReportedLeaf("2", { state: "MERGED" }),
+            3: buildFactsOfReportedLeaf("3", { state: "MERGED" }),
+            4: buildFactsOfReportedLeaf("4", pullRequestOfLeaf4),
+          },
+          factsOfFeatureBranches: {
+            [FEATURE_BRANCH]: {
+              isPushed: true,
+              pr: buildPrFacts({
+                number: 2140,
+                base: "main",
+                ...changesOfFeatureBranchPullRequest,
+              }),
+            },
+          },
+        }),
+      }),
+    })
+    return {
+      sentenceOfEmptyQueue: page.get("queue-empty").hidden
+        ? null
+        : page.get("queue-empty").textContent,
+      pullRequestsWaitingOnOthers: page
+        .findAll("#queue-waiting-on-others .pull-request-waiting")
+        .map((card) =>
+          readTexts(/** @type {HTMLElement[]} */ ([...card.children])),
+        ),
+    }
+  }
+  // Reviewed, and it targets the main branch instead of the feature branch.
+  assert.deepEqual(
+    await readSectionYours({ ...MARKED_READY, base: "main" }, { checks: [] }),
+    {
+      sentenceOfEmptyQueue: "Nothing waits for you.",
+      pullRequestsWaitingOnOthers: [
+        ["Failed: Draft PR and self-review", "4 · Seed report", "#2104"],
+        [
+          "Waits for a merge",
+          "feature/NC-1499",
+          "#2140 · waits for 4 to be merged",
+        ],
+      ],
+    },
+  )
+  // Every leaf merged, and the pull request of the feature branch, still open, has no
+  // check yet: not everything is merged.
+  assert.deepEqual(
+    await readSectionYours({ state: "MERGED" }, { checks: null }),
+    {
+      sentenceOfEmptyQueue: "Nothing waits for you.",
+      pullRequestsWaitingOnOthers: [["Waiting", "feature/NC-1499", "#2140"]],
+    },
+  )
+  assert.deepEqual(
+    await readSectionYours({ state: "MERGED" }, { state: "MERGED" }),
+    {
+      sentenceOfEmptyQueue: "Everything is merged.",
+      pullRequestsWaitingOnOthers: [],
+    },
   )
 })

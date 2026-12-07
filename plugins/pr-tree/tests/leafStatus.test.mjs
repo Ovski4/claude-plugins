@@ -7,7 +7,10 @@ import { buildCheckRun } from "./support/githubFixtures.mjs"
 import {
   computeStateOfPlan,
   FACTS_OF_LEAF_NEVER_LAUNCHED,
+  NC_1435_CHECKS_RUN,
+  NC_1435_SETUP_RUN,
 } from "./support/leafFactsFixtures.mjs"
+import { buildQuestion } from "./support/questionFixtures.mjs"
 import {
   buildFactsOfReportedLeaf,
   buildStackedPlan,
@@ -45,7 +48,7 @@ test("a leaf never launched is launchable, blocked by what it needs, or only pla
   )
 })
 
-test("a leaf goes from running to reported, to review, ready, mergeable and merged; a failed step shows first", () => {
+test("a leaf goes from running to reported, to review, ready, mergeable and merged; reviewed with a failed CI, it waits for the developer's request for changes", () => {
   const leaf3AtEachMoment = [
     // Its agent is at work.
     buildFactsOfReportedLeaf("3", null, { report: null }),
@@ -77,7 +80,58 @@ test("a leaf goes from running to reported, to review, ready, mergeable and merg
       "ready",
       "mergeable",
       "merged",
-      "failed",
+      "ci-failed",
+    ],
+  )
+})
+
+test("a question for the developer comes before a failed step, which comes before a question for the orchestrator, ready, running and reported; the developer's queue and count agree", () => {
+  const ciFailed = { checks: [buildCheckRun("e2e", "FAILURE")] }
+  const checksRunFailed = {
+    ...NC_1435_CHECKS_RUN,
+    commands: [{ ...NC_1435_CHECKS_RUN.commands[0], exitCode: 1 }],
+  }
+  const leaf2AtEachMoment = [
+    // Its CI failed: an open question first, then a question answered.
+    buildFactsOfReportedLeaf("2", ciFailed, {
+      questions: [buildQuestion("2/1", "open")],
+    }),
+    buildFactsOfReportedLeaf("2", ciFailed, {
+      questions: [buildQuestion("2/1", "answered")],
+    }),
+    // Reviewed, and it targets the main branch instead of the feature branch.
+    buildFactsOfReportedLeaf("2", { ...MARKED_READY, base: "main" }),
+    // Its CI failed while its agent is at work, then before the orchestrator's check.
+    buildFactsOfReportedLeaf("2", ciFailed, { report: null }),
+    buildFactsOfReportedLeaf("2", ciFailed, { check: null }),
+    // Its checks failed, and it has no pull request.
+    buildFactsOfReportedLeaf("2", null, {
+      runs: [NC_1435_SETUP_RUN, checksRunFailed],
+    }),
+  ]
+  assert.deepEqual(
+    leaf2AtEachMoment.map((factsOfLeaf2) => {
+      const state = computeStateOfPlan({
+        plan: buildStackedPlan(),
+        factsOfLeaves: {
+          2: factsOfLeaf2,
+          3: buildFactsOfReportedLeaf("3", null),
+          4: buildFactsOfReportedLeaf("4", null),
+        },
+      })
+      return [
+        listLeavesOfState(state)[0].status,
+        state.developerQueue.map(({ type }) => type).join(", "),
+        state.counts.yours,
+      ]
+    }),
+    [
+      ["question", "answer", 1],
+      ["failed", "", 0],
+      ["failed", "", 0],
+      ["failed", "", 0],
+      ["failed", "", 0],
+      ["failed", "", 0],
     ],
   )
 })

@@ -17,6 +17,14 @@ import { UNDECIDED } from "./stepOutcome.mjs"
  */
 
 /**
+ * The states of the step that hold the merge of a pull request: checks still running, a
+ * failure, or a cancelled run the orchestrator starts again. A pull request without any
+ * check is not held: the step then shows among the steps not done.
+ * @type {readonly string[]}
+ */
+export const CI_STATES_THAT_HOLD_THE_MERGE = ["running", "failed", "cancelled"]
+
+/**
  * Failed when a check failed. Else running while one runs. Else cancelled when one was
  * cancelled: nothing failed, the run is to start again, which is no failure of the
  * leaf. Else done. Undecided, with empty lists, while the commit has no check.

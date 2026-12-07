@@ -2,6 +2,7 @@
 // The panel of the Follow view: what is known of the picked leaf, or of the picked
 // feature branch's pull request: its facts, the developer's move when there is one,
 // each step with its proof line, and the drift from the plan.
+import { DEVELOPER_MOVE_OF_LEAF_STATUS } from "../../lib/developerMoveOfLeafStatus.mjs"
 import {
   describeDrift,
   describeLeafStatus,
@@ -81,9 +82,10 @@ const drawPullRequestFact = ({ translate }, pullRequest) =>
     : createElement("span", { text: translate("node.noPr") })
 
 /**
- * The developer's move on a pull request: the link that opens it where they act.
+ * The developer's move on a pull request: the link that opens it where they act, and,
+ * but for a merge, what they do there.
  * @param {FollowView} view
- * @param {"review" | "merge" | null} move
+ * @param {"review" | "merge" | "ci-failed" | null} move
  * @param {PrFacts | null} pullRequest
  * @returns {(HTMLElement | null)[]}
  */
@@ -95,12 +97,12 @@ function drawDevelopersMove({ translate }, move, pullRequest) {
       translate(`node.move.${move}`, { number: pullRequest.number }),
       "developers-move",
     ),
-    move === "review"
-      ? createElement("p", {
+    move === "merge"
+      ? null
+      : createElement("p", {
           className: "page-hint",
-          text: translate("node.move.review.hint"),
-        })
-      : null,
+          text: translate(`node.move.${move}.hint`),
+        }),
   ]
 }
 
@@ -134,12 +136,7 @@ function drawLeafNode(view, leaf) {
     /** @type {import("../../lib/computeState.mjs").State} */ (
       view.state
     ).drift.filter((driftItem) => driftItem.leaf === leaf.id)
-  const move =
-    leaf.status === "to-review"
-      ? "review"
-      : leaf.status === "mergeable"
-        ? "merge"
-        : null
+  const move = DEVELOPER_MOVE_OF_LEAF_STATUS[leaf.status] ?? null
   /** @param {string} content */
   const text = (content) => document.createTextNode(content)
   return [

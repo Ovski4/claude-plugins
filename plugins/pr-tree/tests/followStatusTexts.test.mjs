@@ -178,7 +178,10 @@ test("a feature branch is merged, to merge, failed or waiting; an empty queue sa
   )
   /** @param {object} counts */
   const describeQueue = (counts) =>
-    describeEmptyQueue(/** @type {any} */ ({ counts }), FRENCH)
+    describeEmptyQueue(
+      /** @type {any} */ ({ counts, pullRequestsWaitingOnOthers: [] }),
+      FRENCH,
+    )
   assert.deepEqual(
     [
       describeQueue({ leaves: 3, merged: 3, running: 0 }),

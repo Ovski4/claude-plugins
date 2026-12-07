@@ -1,13 +1,16 @@
 // @ts-check
 // What waits for the developer, in the order to do it: what the page puts first. Pure.
+import { DEVELOPER_MOVE_OF_LEAF_STATUS } from "./developerMoveOfLeafStatus.mjs"
 import { findStepOfChecklist } from "./stepCatalog.mjs"
 
 /**
  * @typedef {object} QueueItem
- * @property {"decide" | "approve" | "answer" | "pick-wave" | "merge" | "review"} type
+ * @property {"decide" | "approve" | "answer" | "pick-wave" | "ci-failed" | "merge" | "review"} type
  *   `decide`: a question of the plan has no answer. `approve`: the plan is a draft that
  *   breaks no rule. `answer`: a question of a leaf waits for the developer's answer.
- *   `pick-wave`: leaves can be launched, a slot is free and none is picked. `merge`: a
+ *   `pick-wave`: leaves can be launched, a slot is free and none is picked. `ci-failed`: a
+ *   reviewed pull request whose last commit failed a check cannot be merged as it is, and
+ *   the developer asks for changes on it. `merge`: a
  *   pull request can be merged now. `review`: a leaf's pull request waits for the
  *   developer's review
  * @property {{ kind: "leaf", id: string } | { kind: "integration", branch: string } | null} node
@@ -29,16 +32,19 @@ import { findStepOfChecklist } from "./stepCatalog.mjs"
  *   for: under the plan's `quickReviewUnder`
  * @property {string | null} since when it became the developer's move, as far as a
  *   step dates it; null otherwise
+ * @property {string[]} [stepsNotDone] for the merge of a leaf, the steps before the
+ *   developer's review that are not done: the developer merges knowing them
  */
 
 // The plan comes first: nothing starts without it. Then a question that waits and a
-// free slot hold agents' work back; a merge is quick and unblocks other leaves; a review
-// is the long task.
+// free slot hold agents' work back, as does a failed CI until the developer asks for
+// changes; a merge is quick and unblocks other leaves; a review is the long task.
 const TYPES_IN_ORDER = [
   "decide",
   "approve",
   "answer",
   "pick-wave",
+  "ci-failed",
   "merge",
   "review",
 ]
@@ -136,13 +142,8 @@ export function buildDeveloperQueue({
             isQuick: false,
             since: question.askedAt,
           })
-      const type =
-        leaf.status === "mergeable"
-          ? "merge"
-          : leaf.status === "to-review"
-            ? "review"
-            : null
-      if (type === null || !leaf.pr) continue
+      const type = DEVELOPER_MOVE_OF_LEAF_STATUS[leaf.status]
+      if (!type || !leaf.pr) continue
       /** @param {string} stepId */
       const dateOfStep = (stepId) => findStepOfChecklist(leaf.steps, stepId).at
       items.push({
@@ -157,7 +158,14 @@ export function buildDeveloperQueue({
           unblocksOfLeaf.length > 0 &&
           leaf.lines.count !== null &&
           leaf.lines.count < plan.settings.quickReviewUnder,
-        since: dateOfStep(type === "merge" ? "developer-review" : "report"),
+        // A failed CI is not dated: it is the developer's since their review, as far as
+        // a step tells.
+        since: dateOfStep(type === "review" ? "report" : "developer-review"),
+        ...(type === "merge" && {
+          stepsNotDone: /** @type {string[]} */ (
+            findStepOfChecklist(leaf.steps, "merged").facts.stepsNotDone
+          ),
+        }),
       })
     }
     const integrationPr = group.integration?.pr

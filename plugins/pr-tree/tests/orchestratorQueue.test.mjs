@@ -6,6 +6,7 @@ import { test } from "node:test"
 import { hashPlan } from "../scripts/lib/approval.mjs"
 import { describeOrchestratorQueue } from "../scripts/lib/orchestratorQueue.mjs"
 import { buildCheckRun, buildPrFacts } from "./support/githubFixtures.mjs"
+import { buildInboxItem } from "./support/inboxFixtures.mjs"
 import {
   computeStateOfPlan,
   FACTS_OF_LEAF_NEVER_LAUNCHED,
@@ -22,22 +23,6 @@ const CANCELLED_CHECKS = [
   buildCheckRun("lint", "SUCCESS"),
   buildCheckRun("storybook", "CANCELLED"),
 ]
-
-/**
- * @param {string} type
- * @param {object} given the fields of that type
- * @param {string} [consumedAt]
- * @returns {import("../scripts/lib/inbox.mjs").InboxItem}
- */
-const buildInboxItem = (type, given, consumedAt) =>
-  /** @type {import("../scripts/lib/inbox.mjs").InboxItem} */ ({
-    id: `20261127T084500000Z-00-${type}-a1b2c3`,
-    at: "2026-11-27T08:45:00.000Z",
-    via: "page",
-    type,
-    ...given,
-    ...(consumedAt !== undefined && { consumedAt }),
-  })
 
 test("the plan's changes come first, then its approval, the answers to apply, the review comments, the reports to check and the checks to run again", () => {
   const state = computeStateOfPlan({

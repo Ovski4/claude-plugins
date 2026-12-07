@@ -1,10 +1,14 @@
 // @ts-check
 // « À toi »: what waits for the developer, above everything else in the Follow view, in
 // the order to do it. One card per item: a click picks its node in the tree, or shows
-// the Plan view for what is done there; the wave to pick is picked in its card.
+// the Plan view for what is done there; the wave to pick is picked in its card. Under
+// them, greyed, the open pull requests that are not the developer's move, each with what
+// it waits for: every open pull request of the plan is told in this section.
 import {
   buildTextOfWaveToPaste,
   describeEmptyQueue,
+  describeLeafStatus,
+  findIntegrationStatus,
   findNodeInState,
   listLeavesTickedOfWave,
 } from "./followCompose.mjs"
@@ -144,6 +148,102 @@ function drawWaveToPick(view, wave) {
 
 /**
  * @param {FollowView} view
+ * @param {import("../../lib/pullRequestsWaitingOnOthers.mjs").PullRequestWait} wait
+ * @returns {string} "ton commentaire de revue attend une réponse depuis le 27/11/2026
+ *   09:10:00", "attend le merge de 4.1"
+ */
+function describeWaitOfPullRequest(
+  { translate, words },
+  { reason, since, leaves },
+) {
+  const waitsFor = translate(`queue.waitsFor.${reason}`, {
+    leaves: leaves?.join(", ") ?? "",
+  })
+  return since === null
+    ? waitsFor
+    : translate("queue.waitsSince", { waitsFor, time: words.formatTime(since) })
+}
+
+/**
+ * @param {FollowView} view
+ * @param {NonNullable<import("../../lib/developerQueue.mjs").QueueItem["node"]>} node
+ * @returns {HTMLElement} the leaf's id and title, or the feature branch's name
+ */
+function drawNameOfNode(view, node) {
+  const leaf = node.kind === "leaf" ? findLeafOfView(view, node.id) : undefined
+  return leaf
+    ? createElement("strong", { text: `${leaf.id} · ${leaf.title}` })
+    : createElement("code", {
+        text: /** @type {{ branch: string }} */ (node).branch,
+      })
+}
+
+/**
+ * @param {FollowView} view
+ * @param {import("../../lib/pullRequestsWaitingOnOthers.mjs").PullRequestWaitingOnOthers["node"]} node
+ * @returns {string} the words of the tree's last column for the leaf or the feature
+ *   branch: "Échec : PR brouillon et auto-relecture", "En attente"
+ */
+function describeStatusOfNode({ state, translate, labelOfStep }, node) {
+  const nodeInState =
+    /** @type {NonNullable<ReturnType<typeof findNodeInState>>} */ (
+      findNodeInState(/** @type {State} */ (state), node)
+    )
+  return "leaf" in nodeInState
+    ? describeLeafStatus(nodeInState.leaf, labelOfStep, translate)
+    : translate(
+        `integrationStatus.${findIntegrationStatus(
+          /** @type {NonNullable<typeof nodeInState.group.integration>} */ (
+            nodeInState.group.integration
+          ).steps,
+        )}`,
+      )
+}
+
+/**
+ * An open pull request that is not the developer's move, its tag naming why. A click
+ * picks its node in the tree, as a card of the queue does.
+ * @param {FollowView} view
+ * @param {import("../../lib/pullRequestsWaitingOnOthers.mjs").PullRequestWaitingOnOthers} pullRequest
+ * @returns {HTMLLIElement}
+ */
+function drawPullRequestWaitingOnOthers(view, pullRequest) {
+  const { translate } = view
+  const { node } = pullRequest
+  // For `other`, nothing more precise is known: the leaf's or the branch's status is the
+  // tag, and the line under it has only the pull request's number.
+  const [tag, ...waitOfPullRequest] =
+    pullRequest.reason === "other"
+      ? [describeStatusOfNode(view, node)]
+      : [
+          translate(`queue.waitsFor.tag.${pullRequest.reason}`),
+          describeWaitOfPullRequest(view, pullRequest),
+        ]
+  const card = createElement(
+    "button",
+    {
+      type: "button",
+      className: "pull-request-waiting",
+      "data-waits-for": pullRequest.reason,
+    },
+    [
+      createElement("span", { className: "item-badge", text: tag }),
+      drawNameOfNode(view, node),
+      createElement("span", {
+        className: "leaf-detail",
+        text: [
+          translate("queue.context", { number: String(pullRequest.prNumber) }),
+          ...waitOfPullRequest,
+        ].join(" · "),
+      }),
+    ],
+  )
+  card.addEventListener("click", () => view.showNode(node))
+  return createElement("li", {}, [card])
+}
+
+/**
+ * @param {FollowView} view
  * @param {import("../../lib/developerQueue.mjs").QueueItem} item
  * @returns {HTMLLIElement}
  */
@@ -161,17 +261,12 @@ function drawQueueItem(view, item) {
   }
   // Every other item is about a leaf or a feature branch.
   const node = /** @type {NonNullable<typeof item.node>} */ (item.node)
-  const leaf = node.kind === "leaf" ? findLeafOfView(view, node.id) : undefined
   const card = createElement(
     "button",
     { type: "button", className: "queue-item", "data-queue": item.type },
     [
       drawTagOfItem(view, item.type),
-      leaf
-        ? createElement("strong", { text: `${leaf.id} · ${leaf.title}` })
-        : createElement("code", {
-            text: /** @type {{ branch: string }} */ (node).branch,
-          }),
+      drawNameOfNode(view, node),
       createElement("span", {
         className: "leaf-detail",
         text: [
@@ -184,6 +279,22 @@ function drawQueueItem(view, item) {
           ...(item.isQuick ? [translate("queue.quick")] : []),
         ].join(" · "),
       }),
+      item.type === "ci-failed"
+        ? createElement("span", {
+            className: "leaf-detail ci-failed",
+            text: translate("queue.ciFailed"),
+          })
+        : null,
+      item.stepsNotDone?.length
+        ? createElement("span", {
+            className: "leaf-detail steps-not-done",
+            text: translate("queue.stepsNotDone", {
+              steps: item.stepsNotDone
+                .map((stepId) => view.labelOfStep[stepId])
+                .join(", "),
+            }),
+          })
+        : null,
       item.unblocks.length
         ? createElement("span", {
             className: "leaf-detail blocks",
@@ -215,8 +326,9 @@ const drawWaveWaitingNote = ({ translate }, leavesOfWavePicked) =>
 
 /**
  * Draws the queue's heading with its count, then its cards and the wave picked that
- * waits for the orchestrator, or what it says when nothing waits. Nothing while the
- * state is not known.
+ * waits for the orchestrator, or what it says when nothing waits, then the open pull
+ * requests that are not the developer's move: the count leaves them out. Nothing while
+ * the state is not known.
  * @param {FollowView} view
  */
 export function drawQueue(view) {
@@ -231,6 +343,11 @@ export function drawQueue(view) {
     ...(leavesOfWavePicked.length
       ? [drawWaveWaitingNote(view, leavesOfWavePicked)]
       : []),
+  )
+  getElement("queue-waiting-on-others").replaceChildren(
+    ...(state?.pullRequestsWaitingOnOthers ?? []).map((pullRequest) =>
+      drawPullRequestWaitingOnOthers(view, pullRequest),
+    ),
   )
   const emptyText = getElement("queue-empty")
   // The wave's note stands in for it: the developer's pick is still on its way.

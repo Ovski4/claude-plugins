@@ -366,6 +366,10 @@ function describeMoveOfQueueItem(item) {
         /** @type {NonNullable<typeof item.wave>} */ (item.wave)
       return `pick the leaves to launch, ${freeSlots} at most: ${leaves.join(", ")}`
     }
+    case "ci-failed": {
+      const { id } = /** @type {{ id: string }} */ (item.node)
+      return `ask for changes on the leaf ${id}: its CI failed on its last commit, it cannot be merged as it is: #${item.prNumber} ${item.url}`
+    }
     default: {
       const node = /** @type {NonNullable<typeof item.node>} */ (item.node)
       return `${item.type} ${
@@ -379,12 +383,21 @@ function describeMoveOfQueueItem(item) {
 
 /**
  * @param {import("./developerQueue.mjs").QueueItem} item
+ * @param {Record<string, string>} stepLabels per step id
  * @returns {string} "review the leaf 4.2: #2105 https://…; quick, 80 lines; 4.3 waits
- *   for it"
+ *   for it", "merge the leaf 2: #2102 https://…; steps not done: Code and tests, CI of
+ *   the PR"
  */
-const describeQueueItem = (item) =>
+const describeQueueItem = (item, stepLabels) =>
   [
     describeMoveOfQueueItem(item),
+    ...(item.stepsNotDone?.length
+      ? [
+          `steps not done: ${item.stepsNotDone
+            .map((stepId) => stepLabels[stepId])
+            .join(", ")}`,
+        ]
+      : []),
     ...(item.isQuick ? [`quick, ${item.lines} lines`] : []),
     ...(item.unblocks.length
       ? [`${item.unblocks.join(", ")} wait(s) for it`]
@@ -412,7 +425,7 @@ export const describeState = (state, stepLabels) =>
           "Your move, in this order:",
           ...state.developerQueue.map(
             (item, itemIndex) =>
-              `  ${itemIndex + 1}. ${describeQueueItem(item)}`,
+              `  ${itemIndex + 1}. ${describeQueueItem(item, stepLabels)}`,
           ),
         ]
       : []),

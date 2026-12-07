@@ -173,10 +173,18 @@ export function describeDrift({ kind, facts }, labelOfStep, translate) {
 /**
  * @param {State} state
  * @param {Translate} translate
- * @returns {string} what the queue says when nothing waits for the developer
+ * @returns {string} what the queue says when nothing waits for the developer; "all
+ *   merged" once no pull request is left open, a feature branch's included
  */
-export function describeEmptyQueue({ counts }, translate) {
-  if (counts.leaves > 0 && counts.merged === counts.leaves)
+export function describeEmptyQueue(
+  { counts, pullRequestsWaitingOnOthers },
+  translate,
+) {
+  if (
+    counts.leaves > 0 &&
+    counts.merged === counts.leaves &&
+    pullRequestsWaitingOnOthers.length === 0
+  )
     return translate("queue.empty.allMerged")
   return counts.running
     ? translate("queue.empty.agents", { count: counts.running })

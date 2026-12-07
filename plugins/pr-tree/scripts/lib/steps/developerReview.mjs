@@ -4,7 +4,8 @@
 // (`github.reviewedLabel`). Agents open the pull requests with the developer's own
 // account and may do neither: that sign is taken as the developer's review.
 // The review is the developer's move once the agent finished and, in a repo that keeps
-// that step, the orchestrator checked what it reported.
+// that step, the orchestrator checked what it reported, while nothing the developer
+// asked on the pull request waits for the orchestrator.
 import { UNDECIDED } from "./stepOutcome.mjs"
 
 /**
@@ -41,6 +42,7 @@ export function evaluateDeveloperReview(
     isLaunchLive,
     isFollowUpLive,
     hasQuestionWaiting,
+    hasDeveloperRequestWaiting,
   },
 ) {
   // While a follow-up works, what the developer reviewed is being changed: a sign of
@@ -90,9 +92,11 @@ export function evaluateDeveloperReview(
     !stepIds.includes("orchestrator-check") ||
     !stepIds.includes("report") ||
     stateOfEarlierSteps["orchestrator-check"] === "done"
-  // A question that waits comes first: its answer may change what is to review.
+  // A question that waits comes first: its answer may change what is to review. So does
+  // what the developer asked on the pull request: it is about to be answered or changed.
   const isDevelopersMove =
     !hasQuestionWaiting &&
+    !hasDeveloperRequestWaiting &&
     (wasPushedAfterReview || (hasAgentFinished && isCheckedByOrchestrator))
   return { state: isDevelopersMove ? "yours" : null, at: null, facts }
 }

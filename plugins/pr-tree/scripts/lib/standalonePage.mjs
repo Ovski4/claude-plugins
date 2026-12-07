@@ -18,6 +18,8 @@ export const readPageFile = (file) =>
 const PAGE_SCRIPTS = [
   "../lib/planRules/ruleCatalog.mjs",
   "../lib/describeAnswer.mjs",
+  "../lib/developerMoveOfLeafStatus.mjs",
+  "followQueueTexts.mjs",
   "followTexts.mjs",
   "pageTexts.mjs",
   "scripts/browserMemory.mjs",

@@ -3,9 +3,13 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { hashPlan } from "../scripts/lib/approval.mjs"
+import { listLeavesOfState } from "../scripts/lib/computeState.mjs"
 import { NOTHING_OF_A_PULL_REQUEST } from "../scripts/lib/developerQueue.mjs"
 import { describeState } from "../scripts/lib/statusText.mjs"
-import { listEnglishStepLabels } from "../scripts/lib/stepCatalog.mjs"
+import {
+  findStepOfChecklist,
+  listEnglishStepLabels,
+} from "../scripts/lib/stepCatalog.mjs"
 import { buildPrFacts } from "./support/githubFixtures.mjs"
 import {
   computeStateOfPlan,
@@ -70,6 +74,13 @@ test("merges come before reviews, and among reviews the one that unblocks leaves
       lines: 129,
       isQuick: false,
       since: "2026-11-27T10:00:00Z",
+      // What the rule of the step "merged" found not done, as the leaf's checklist says.
+      stepsNotDone: findStepOfChecklist(
+        /** @type {import("../scripts/lib/computeState.mjs").LeafState} */ (
+          listLeavesOfState(state).find((leaf) => leaf.id === "2")
+        ).steps,
+        "merged",
+      ).facts.stepsNotDone,
     },
     {
       type: "review",

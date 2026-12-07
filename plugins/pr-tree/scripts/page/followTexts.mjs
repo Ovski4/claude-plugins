@@ -4,6 +4,8 @@
 // named, filled and counted.
 // The length of this file is not complexity: it is a dictionary.
 
+import { FOLLOW_QUEUE_TEXTS } from "./followQueueTexts.mjs"
+
 /** @type {Record<"fr" | "en", Record<string, string>>} */
 export const FOLLOW_TEXTS = {
   fr: {
@@ -41,34 +43,13 @@ export const FOLLOW_TEXTS = {
       "Des changements sont demandés : l'orchestrateur relance un agent sur cette feuille.",
     "summary.slots.one": "{count} agent au travail sur {total}",
     "summary.slots.several": "{count} agents au travail sur {total}",
-    "queue.tag.decide": "Décider",
-    "queue.tag.approve": "Approuver",
-    "queue.tag.pick-wave": "Choisir la vague",
-    "queue.approve":
-      "Le plan n'enfreint aucune règle : à approuver dans la vue Plan.",
-    "queue.wave.slots.one": "{count} emplacement libre",
-    "queue.wave.slots.several": "{count} emplacements libres",
+    ...FOLLOW_QUEUE_TEXTS.fr,
     "move.wave.send": "Lancer ces feuilles",
     "move.wave.sent": "Vague envoyée : l'orchestrateur lance ces feuilles.",
     "move.wave.waiting": "Vague envoyée : l'orchestrateur lance {leaves}.",
     "summary.merged": "PR mergées : {merged} sur {leaves}",
     "summary.drift.one": "{count} écart avec le plan",
     "summary.drift.several": "{count} écarts avec le plan",
-    "queue.title": "À toi ({count})",
-    "queue.tag.merge": "Merger",
-    "queue.tag.review": "Relire",
-    "queue.tag.answer": "Répondre",
-    "queue.context": "#{number}",
-    "queue.lines.one": "{count} ligne",
-    "queue.lines.several": "{count} lignes",
-    "queue.quick": "rapide",
-    "queue.blocks.one": "bloque {count} feuille",
-    "queue.blocks.several": "bloque {count} feuilles",
-    "queue.empty": "Rien ne t'attend.",
-    "queue.empty.agents.one": "Rien ne t'attend. {count} agent travaille.",
-    "queue.empty.agents.several":
-      "Rien ne t'attend. {count} agents travaillent.",
-    "queue.empty.allMerged": "Tout est mergé.",
     "tree.title": "Arbre",
     "filters.title": "Affichage de l'arbre",
     "filters.waiting": "Seulement ce qui m'attend",
@@ -92,6 +73,7 @@ export const FOLLOW_TEXTS = {
     "status.merged": "Mergée",
     "status.failed": "Échec : {step}",
     "status.mergeable": "Prête à merger",
+    "status.ci-failed": "Relue · CI en échec",
     "status.to-review": "À relire",
     "status.question": "Question pour toi",
     "status.question.answered": "Réponse envoyée",
@@ -145,6 +127,9 @@ export const FOLLOW_TEXTS = {
     "node.move.review.hint":
       "Marque-la « prête » quand tu es satisfait : c'est ce qui la compte comme relue.",
     "node.move.merge": "Ouvrir #{number} pour la merger",
+    "node.move.ci-failed": "Ouvrir #{number} pour voir sa CI en échec",
+    "node.move.ci-failed.hint":
+      "Elle ne peut pas être mergée telle quelle : demande des changements ci-dessous pour qu'un agent corrige sa CI.",
     "node.steps.agent": "Étapes de l'agent",
     "node.steps.after": "Après l'agent",
     "node.steps.integration": "Étapes de la branche",
@@ -301,34 +286,13 @@ export const FOLLOW_TEXTS = {
       "Changes are requested: the orchestrator launches an agent on this leaf again.",
     "summary.slots.one": "{count} of {total} agents at work",
     "summary.slots.several": "{count} of {total} agents at work",
-    "queue.tag.decide": "Decide",
-    "queue.tag.approve": "Approve",
-    "queue.tag.pick-wave": "Pick the wave",
-    "queue.approve": "The plan breaks no rule: approve it in the Plan view.",
-    "queue.wave.slots.one": "{count} free slot",
-    "queue.wave.slots.several": "{count} free slots",
+    ...FOLLOW_QUEUE_TEXTS.en,
     "move.wave.send": "Launch these leaves",
     "move.wave.sent": "Wave sent: the orchestrator launches these leaves.",
     "move.wave.waiting": "Wave sent: the orchestrator launches {leaves}.",
     "summary.merged": "Merged PRs: {merged} of {leaves}",
     "summary.drift.one": "{count} drift from the plan",
     "summary.drift.several": "{count} drifts from the plan",
-    "queue.title": "Yours ({count})",
-    "queue.tag.merge": "Merge",
-    "queue.tag.review": "Review",
-    "queue.tag.answer": "Answer",
-    "queue.context": "#{number}",
-    "queue.lines.one": "{count} line",
-    "queue.lines.several": "{count} lines",
-    "queue.quick": "quick",
-    "queue.blocks.one": "holds {count} leaf",
-    "queue.blocks.several": "holds {count} leaves",
-    "queue.empty": "Nothing waits for you.",
-    "queue.empty.agents.one":
-      "Nothing waits for you. {count} agent is at work.",
-    "queue.empty.agents.several":
-      "Nothing waits for you. {count} agents are at work.",
-    "queue.empty.allMerged": "Everything is merged.",
     "tree.title": "Tree",
     "filters.title": "Display of the tree",
     "filters.waiting": "Only what waits for me",
@@ -352,6 +316,7 @@ export const FOLLOW_TEXTS = {
     "status.merged": "Merged",
     "status.failed": "Failed: {step}",
     "status.mergeable": "Ready to merge",
+    "status.ci-failed": "Reviewed · CI failed",
     "status.to-review": "To review",
     "status.question": "Question for you",
     "status.question.answered": "Answer sent",
@@ -404,6 +369,9 @@ export const FOLLOW_TEXTS = {
     "node.move.review.hint":
       "Mark it “ready for review” when you are satisfied: that is what counts it as reviewed.",
     "node.move.merge": "Open #{number} to merge it",
+    "node.move.ci-failed": "Open #{number} to see its failed CI",
+    "node.move.ci-failed.hint":
+      "It cannot be merged as it is: ask for changes below, so that an agent fixes its CI.",
     "node.steps.agent": "Steps of the agent",
     "node.steps.after": "After the agent",
     "node.steps.integration": "Steps of the branch",

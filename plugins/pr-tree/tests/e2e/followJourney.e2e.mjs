@@ -24,7 +24,7 @@ const MARKED_READY_AT = "2026-11-26T14:28:02Z"
 const WAVE_OF_4_1 = "Pick the wave"
 const LAUNCH_OF_4_1 = "4.1 · Planning typesLaunch these leaves"
 
-test("the page follows a leaf from its agent's last steps to its merge: PR opened, CI cancelled, marked ready, merged; then GitHub unreachable and the server stopped", async (testContext) => {
+test("the page follows a leaf from its agent's last steps to its merge: PR opened, CI cancelled, marked ready, CI failed, merged; then GitHub unreachable and the server stopped", async (testContext) => {
   const { repo, openPullRequestAndReport } =
     createRepoWithLeafReadyForItsPullRequest(testContext)
   // The page opens on the Follow view; the agent has every step before its PR done.
@@ -56,6 +56,12 @@ test("the page follows a leaf from its agent's last steps to its merge: PR opene
       }),
     })
 
+  /** The open PRs listed under the developer's queue, each as its card's text. */
+  const listPullRequestsWaitingOnOthers = () =>
+    page
+      .locator("#queue-waiting-on-others .pull-request-waiting")
+      .allTextContents()
+
   await expectPageToShow("#live-text", /^Live · read /)
   await expectPageToShow(
     `${leafRow} .node-status`,
@@ -84,6 +90,7 @@ test("the page follows a leaf from its agent's last steps to its merge: PR opene
     `${WAVE_OF_4_1}2 free slots${LAUNCH_OF_4_1}`,
     "Review4.2 · Compact day timeline#2105 · 2 lines",
   ])
+  assert.deepEqual(await listPullRequestsWaitingOnOthers(), [])
   await page.locator('#queue [data-queue="review"]').click()
   await expectPageToShow(
     '#follow-panel li[data-step="pr"] .proof-line',
@@ -129,6 +136,29 @@ test("the page follows a leaf from its agent's last steps to its merge: PR opene
   assert.deepEqual(await page.locator("#queue .queue-item").allTextContents(), [
     `${WAVE_OF_4_1}2 free slots${LAUNCH_OF_4_1}`,
   ])
+  // Its merge waits for the leaf 4.1 it needs: it stays in the section, greyed, out of
+  // the count, and says so.
+  assert.deepEqual(await listPullRequestsWaitingOnOthers(), [
+    "Waits for a merge4.2 · Compact day timeline#2105 · waits for 4.1 to be merged",
+  ])
+
+  // A check of its last commit fails: whatever the leaf 4.1, the developer is to ask for
+  // changes, and the card says it is not to merge.
+  changePullRequest(
+    {
+      isDraft: false,
+      events: [buildReadyEvent(MARKED_READY_AT)],
+      checks: [buildCheckRun("lint", "FAILURE")],
+    },
+    LAST_PUSHED_AT,
+  )
+  await expectPageToShow(`${leafRow} .node-status`, "Reviewed · CI failed")
+  assert.equal(await page.title(), "(2) PR tree — NC-1499")
+  assert.deepEqual(await page.locator("#queue .queue-item").allTextContents(), [
+    `${WAVE_OF_4_1}2 free slots${LAUNCH_OF_4_1}`,
+    "CI failed4.2 · Compact day timeline#2105 · 2 linesits CI failed on its last commit: it cannot be merged as it is, ask for changes",
+  ])
+  assert.deepEqual(await listPullRequestsWaitingOnOthers(), [])
 
   // The PR is merged.
   changePullRequest({
@@ -148,6 +178,7 @@ test("the page follows a leaf from its agent's last steps to its merge: PR opene
       .textContent(),
     "done",
   )
+  assert.deepEqual(await listPullRequestsWaitingOnOthers(), [])
 
   // GitHub stops answering: the page says so and keeps what was read before.
   writeGithubAnswers(repo, { failure: "gh: HTTP 502: Bad Gateway" })

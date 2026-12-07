@@ -14,6 +14,10 @@ import { findBranchOfLaunchedLeaf, isLaunchLive } from "./launches.mjs"
 import { findLeafPlace } from "./leafPlace.mjs"
 import { findLeafStatus } from "./leafStatus.mjs"
 import { buildOrchestratorQueue } from "./orchestratorQueue.mjs"
+import {
+  findWhatDeveloperAskedThatWaits,
+  listPullRequestsWaitingOnOthers,
+} from "./pullRequestsWaitingOnOthers.mjs"
 import { findWhoQuestionsWaitFor } from "./questions.mjs"
 import {
   isSelfReviewRequired,
@@ -155,6 +159,9 @@ function summarizeWaitingInInbox(inboxItems, planHash) {
  * @property {Group[]} groups feature branches first, the main branch last
  * @property {import("./developerQueue.mjs").QueueItem[]} developerQueue what waits for
  *   the developer, in the order to do it
+ * @property {import("./pullRequestsWaitingOnOthers.mjs").PullRequestWaitingOnOthers[]} pullRequestsWaitingOnOthers
+ *   the open pull requests no item of `developerQueue` is about, each with what it
+ *   waits for: with `developerQueue`, every open pull request of the plan is told
  * @property {import("./orchestratorQueue.mjs").OrchestratorItem[]} orchestratorQueue
  *   what waits for the orchestrator, in the order to do it
  * @property {WaitingInInbox} waitingInInbox what the developer decided and the
@@ -162,8 +169,9 @@ function summarizeWaitingInInbox(inboxItems, planHash) {
  * @property {import("./drift.mjs").DriftItem[]} drift where the leaves depart from the
  *   approved plan
  * @property {{ leaves: number, merged: number, running: number, yours: number }} counts
- *   `running`: the leaves whose status is "running". `yours`: those that wait for the
- *   developer's answer, review or merge
+ *   `running`: the leaves whose status is "running". `yours`: the leaves an item of
+ *   `developerQueue` is about: those that wait for the developer's answer, review or
+ *   merge, or for their request for changes on a reviewed pull request whose CI failed
  * @property {{ taken: number, total: number }} slots `taken`: the agents at work, each
  *   holding a slot until its launch ends. `total`: the plan's agents per wave
  */
@@ -196,6 +204,9 @@ const RULE_OF_STEP = {
  * @param {import("./settings.mjs").Settings} settings
  * @param {import("./leafPlace.mjs").LeafPlace} place where the leaf stands among the
  *   leaves of its plan
+ * @param {boolean} [hasDeveloperRequestWaiting] whether a review comment of the
+ *   developer, or their request for changes, waits for the orchestrator on the leaf's
+ *   pull request; false by default, for the agent's commands, which read neither
  * @returns {LeafChecklist}
  */
 export function computeLeafChecklist(
@@ -204,6 +215,7 @@ export function computeLeafChecklist(
   planSettings,
   settings,
   place,
+  hasDeveloperRequestWaiting = false,
 ) {
   const lastLaunch = leafFacts.launches.at(-1)
   const excludedGlobs = settings.lineCap.excluded
@@ -232,6 +244,7 @@ export function computeLeafChecklist(
         isLaunchLive: false,
         isFollowUpLive: false,
         hasQuestionWaiting: false,
+        hasDeveloperRequestWaiting: false,
         stateOfEarlierSteps: {},
       }).state === "done",
   })
@@ -240,6 +253,7 @@ export function computeLeafChecklist(
     isLaunchLive: isLive,
     isFollowUpLive: isLive && lastLaunch?.kind === "follow-up",
     hasQuestionWaiting: questionsWaitFor !== null,
+    hasDeveloperRequestWaiting,
   }
   // The rules run in checklist order: each is told what the earlier ones decided.
   /** @type {Record<string, import("./steps/stepOutcome.mjs").StepOutcome>} */
@@ -411,6 +425,10 @@ export function computeState({
         launchesOfPlan,
         mergedLeafIds,
       }),
+      findWhatDeveloperAskedThatWaits(leaf.id, {
+        reviewCommentsToHandle,
+        inboxItems,
+      }) !== null,
     )
     const needs = leaf.needs.map((neededLeafId) => ({
       leaf: neededLeafId,
@@ -425,7 +443,7 @@ export function computeState({
         launch: checklist.launch,
         needs,
         isPlanApproved: approvalState === "approved",
-        hasQuestionWaiting: checklist.questionsWaitFor !== null,
+        questionsWaitFor: checklist.questionsWaitFor,
       }),
       pr: leafFacts.pr,
       needs,
@@ -487,6 +505,18 @@ export function computeState({
     mainBranch: settings.mainBranch,
     now,
   })
+  const developerQueue = buildDeveloperQueue({
+    groups,
+    plan,
+    canPlanBeApproved:
+      approvalState !== "approved" &&
+      render?.planHash === planHash &&
+      render.problems.length === 0,
+    waitingInInbox,
+    // What the orchestrator has to offer is what the developer has to pick.
+    waveToOffer: orchestratorQueue.find((item) => item.type === "offer-wave")
+      ?.wave,
+  })
   return {
     story: plan.story,
     generatedAt: now,
@@ -499,17 +529,13 @@ export function computeState({
     },
     sources: { github: githubHealth },
     groups,
-    developerQueue: buildDeveloperQueue({
+    developerQueue,
+    pullRequestsWaitingOnOthers: listPullRequestsWaitingOnOthers({
       groups,
-      plan,
-      canPlanBeApproved:
-        approvalState !== "approved" &&
-        render?.planHash === planHash &&
-        render.problems.length === 0,
-      waitingInInbox,
-      // What the orchestrator has to offer is what the developer has to pick.
-      waveToOffer: orchestratorQueue.find((item) => item.type === "offer-wave")
-        ?.wave,
+      developerQueue,
+      orchestratorQueue,
+      reviewCommentsToHandle,
+      inboxItems,
     }),
     orchestratorQueue,
     waitingInInbox,
@@ -530,12 +556,11 @@ export function computeState({
       leaves: leaves.length,
       merged: countLeavesWithStatus("merged"),
       running: countLeavesWithStatus("running"),
-      yours:
-        countLeavesWithStatus("mergeable", "to-review") +
-        leaves.filter(
-          (leaf) =>
-            leaf.status === "question" && leaf.questionsWaitFor === "developer",
-        ).length,
+      yours: new Set(
+        developerQueue.flatMap(({ node }) =>
+          node?.kind === "leaf" ? [node.id] : [],
+        ),
+      ).size,
     },
     slots,
   }
