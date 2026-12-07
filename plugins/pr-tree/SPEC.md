@@ -1590,6 +1590,7 @@ scripts/
   page/
     page.html                structure of the two views
     pageHeader.html          header, fingerprint bubble, settings panel
+    favicon.svg              tab icon, pasted in each page as a data link
     pageBase.css             copy of the inventory skill's base (§ 16.1)
     page.css                 this page's own styles
     page/                    the page's script, one module per part, none over 600 lines (§ 24):

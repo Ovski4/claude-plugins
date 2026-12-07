@@ -47,15 +47,23 @@ const PAGE_SCRIPTS = [
   "scripts/main.mjs",
 ]
 
-// Each comment of page/page.html is replaced: by the repo's language, the header, the
+// Each comment of page/page.html is replaced: by the repo's language, the tab icon, the header, the
 // styles, the scripts, and the data the scripts draw.
 const PLACEHOLDERS_IN_PAGE = {
   projectLanguage: "/*PROJECT_LANGUAGE*/",
+  favicon: "<!--PAGE_FAVICON-->",
   header: "<!--PAGE_HEADER-->",
   styles: "/*PAGE_STYLES*/",
   script: "/*PAGE_SCRIPT*/",
   data: "/*PAGE_DATA*/",
 }
+
+/**
+ * @returns {string} the tab icon of every page pr-tree serves, as a link holding the
+ *   drawing itself: a page fetches nothing, and a standalone file keeps its icon
+ */
+export const buildFaviconLink = () =>
+  `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(readPageFile("favicon.svg"))}" />`
 
 /**
  * A module as the page takes it. The scripts of the page are modules, so that the tests
@@ -105,6 +113,7 @@ export function buildStandalonePage({ projectLanguage, pageData }) {
   const pageDataAsJson = JSON.stringify(pageData).replace(/</g, "\\u003c")
   return readPageFile("page.html")
     .replace(PLACEHOLDERS_IN_PAGE.projectLanguage, projectLanguage)
+    .replace(PLACEHOLDERS_IN_PAGE.favicon, buildFaviconLink)
     .replace(PLACEHOLDERS_IN_PAGE.header, () => readPageFile("pageHeader.html"))
     .replace(
       PLACEHOLDERS_IN_PAGE.styles,

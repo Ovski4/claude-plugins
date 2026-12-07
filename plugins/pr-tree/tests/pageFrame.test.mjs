@@ -106,6 +106,11 @@ test("the page is one file: its scripts are pasted without their imports and exp
   assert.doesNotMatch(pageScript, /^(import|export) /m)
   assert.match(pageScript, /\nstartPage\(\)\n/)
   assert.doesNotMatch(page, /\/\*PAGE_|<!--PAGE_/)
+  assert.ok(
+    page.includes(
+      '<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg',
+    ),
+  )
   for (const moduleText of [
     'import { a as b } from "./a.mjs"\n',
     'import "./a.mjs"\n',

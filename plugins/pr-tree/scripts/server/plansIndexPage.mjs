@@ -2,7 +2,7 @@
 // The server's home page when the clone holds several plans: the stories, each with
 // where its plan stands and a link to its page. Plain HTML, without a script: it is read
 // in the repo's language, and drawn again at each visit.
-import { readPageFile } from "../lib/standalonePage.mjs"
+import { buildFaviconLink, readPageFile } from "../lib/standalonePage.mjs"
 import { PAGE_TEXTS } from "../page/pageTexts.mjs"
 
 const TEXTS = {
@@ -68,6 +68,7 @@ export function buildPlansIndexPage({ language, plans, token }) {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${texts.title}</title>
+    ${buildFaviconLink()}
     <style>
 ${readPageFile("pageBase.css")}
 .plans-index { width: 100%; border-collapse: collapse; }
