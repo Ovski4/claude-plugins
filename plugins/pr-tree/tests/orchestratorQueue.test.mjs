@@ -85,6 +85,8 @@ test("the plan's changes come first, then its approval, the answers to apply, th
         pr: 2103,
         threadUrl:
           "https://github.com/example-org/navixis/pull/2103#discussion_r1",
+        file: "services/frontend/src/dayTimeline.tsx",
+        line: 42,
         comment: {
           id: "PRRC_3",
           url: "https://github.com/example-org/navixis/pull/2103#discussion_r3",
@@ -108,6 +110,23 @@ test("the plan's changes come first, then its approval, the answers to apply, th
             text: "🤖 Two ways:\n1. Wrap\n2. Hide",
           },
         ],
+      },
+      // A second comment of the same pull request, about a whole file: the same item.
+      {
+        leaf: "3",
+        pr: 2103,
+        threadUrl:
+          "https://github.com/example-org/navixis/pull/2103#discussion_r5",
+        file: "services/frontend/src/weekGrid.tsx",
+        line: null,
+        comment: {
+          id: "PRRC_5",
+          url: "https://github.com/example-org/navixis/pull/2103#discussion_r5",
+          author: "dev-account",
+          writtenAt: "2026-11-27T08:57:00Z",
+          text: "Rename it to WeekGrid.",
+        },
+        earlierComments: [],
       },
     ],
   })
@@ -145,14 +164,16 @@ test("the plan's changes come first, then its approval, the answers to apply, th
       "   Do: pr-tree inbox done NC-1499 20261127T084500000Z-00-plan-approved-a1b2c3",
       "7. apply-answer: the developer answered the question 3/1 « Keep the 24 columns on a phone? »: « No, 12 — Twelve is enough. »",
       "   Do: act on the answer, then: pr-tree question apply NC-1499 3/1 --how <commit|no-change|new-leaf|designer-asked|brief-note>",
-      "8. review-comment: the developer wrote in a review thread of the pull request #2103 of the leaf 3",
-      "   Thread: https://github.com/example-org/navixis/pull/2103#discussion_r1",
+      "8. review-comment: the developer wrote 2 review comments on the pull request #2103 of the leaf 3",
+      "   In services/frontend/src/dayTimeline.tsx, line 42: https://github.com/example-org/navixis/pull/2103#discussion_r1",
       "   Before: a deleted account, 2026-11-27T08:30:00Z: « Overflows on a phone. »",
       "   Before: dev-account, 2026-11-27T08:40:00Z: « 🤖 Two ways:",
       "     1. Wrap",
       "     2. Hide »",
       "   Comment PRRC_3: dev-account, 2026-11-27T08:55:00Z: « 1 »",
-      "   Do: act on it, then mark it handled: reply in its thread with a comment that starts with « 🤖 », or run pr-tree review-comment done NC-1499 PRRC_3",
+      "   In services/frontend/src/weekGrid.tsx: https://github.com/example-org/navixis/pull/2103#discussion_r5",
+      "   Comment PRRC_5: dev-account, 2026-11-27T08:57:00Z: « Rename it to WeekGrid. »",
+      '   Do: act on the 2 together. A question: answer it in its thread, with a comment that starts with « 🤖 ». The changes asked: give them all to ONE follow-up agent, never one agent per comment (one commit per comment is fine): pr-tree launch 3 --story NC-1499 --follow-up "<each change asked, with its thread>". Then mark handled the comments you did not answer in their thread (those answered are left out by themselves): pr-tree review-comment done NC-1499 PRRC_3 PRRC_5',
       "9. check-report: the agent of the leaf 2 reported, and its work is not checked at the last commit of its pull request #2102",
       "   Do: pr-tree check 2 --story NC-1499",
       "10. rerun-ci: a check of the pull request #2102 of the leaf 2 was cancelled",

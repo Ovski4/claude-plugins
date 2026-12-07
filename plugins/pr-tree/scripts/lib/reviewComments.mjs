@@ -1,7 +1,9 @@
 // @ts-check
 // The developer's comments in the review threads of a plan's open pull requests that
 // the orchestrator has not handled yet: how the developer answers, on GitHub, a question
-// the orchestrator asked in a thread (« 1 ») or asks for a change there.
+// the orchestrator asked in a thread (« 1 ») or asks for a change there. The comments of
+// a review the developer has not submitted are not among them: GitHub is not read for
+// them (githubFacts.mjs), so those of one review reach the orchestrator together.
 //
 // Everything is posted under the developer's GitHub account, agents and orchestrator
 // included, so the author's login cannot tell them apart: a comment an agent posts
@@ -31,6 +33,9 @@ const WATCH_FILE = "review-comments.json"
  * @property {string} leaf the leaf whose pull request it is in
  * @property {number} pr the pull request's number
  * @property {string} threadUrl the address of the thread's first comment
+ * @property {string} file the file the thread is about, from the repo's root
+ * @property {number | null} line the line of the file the thread is about; null for a
+ *   thread about the whole file
  * @property {import("./githubFacts.mjs").ReviewComment} comment the developer's
  * @property {import("./githubFacts.mjs").ReviewComment[]} earlierComments the comments
  *   of the thread before it, oldest first, as far as they were read: the first one and
@@ -116,6 +121,8 @@ export function findReviewCommentsToHandle({ pullRequests, watch }) {
                   leaf,
                   pr: number,
                   threadUrl: thread.url,
+                  file: thread.file,
+                  line: thread.line,
                   comment,
                   earlierComments: thread.comments.slice(0, position),
                 },

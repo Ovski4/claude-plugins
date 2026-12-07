@@ -40,7 +40,7 @@ const listProblemsOfLeaf = (leafState, kind) =>
         leafState.launch.since === null &&
           "it was never launched: a follow-up takes up a leaf whose agent finished",
         leafState.launch.live &&
-          "its agent is still at work: a follow-up waits for its report, or for its launch to be ended",
+          "its agent is still at work: a follow-up waits for its launch to end, by its agent's report, by the orchestrator's check of a follow-up's work (pr-tree check), or by pr-tree launch --end",
         leafState.status === "merged" &&
           "its pull request is merged: what is left goes to another leaf",
       ]

@@ -39,6 +39,8 @@ const buildComment = (id, text, at, author = "dev-account") => ({
 const buildThread = (comments, isResolved = false) => ({
   url: comments[0].url,
   isResolved,
+  file: "services/frontend/src/dayTimeline.tsx",
+  line: 42,
   comments,
 })
 
@@ -107,6 +109,8 @@ test("the developer's answer to an agent's question waits, with the thread's ear
         leaf: "4.2",
         pr: 2105,
         threadUrl: finding.url,
+        file: "services/frontend/src/dayTimeline.tsx",
+        line: 42,
         comment: answer,
         earlierComments: [finding, question],
       },

@@ -2,7 +2,7 @@
 // The follow-up of pr-tree launch: an agent takes up a leaf whose agent finished, to
 // apply an answer of the developer or a change they asked for. It works in the leaf's
 // worktree, on its branch, from a short brief; a pull request that was ready is made a
-// draft again, so that its review is asked again once the follow-up reports.
+// draft again, so that its review is asked again once the follow-up's work is checked.
 import fs from "node:fs"
 import path from "node:path"
 import { buildFollowUpBrief } from "../lib/brief.mjs"
@@ -112,7 +112,7 @@ export function launchFollowUp({
     `The leaf ${leaf.id} is taken up in slot ${slot}, in its worktree ${worktree}.`,
     ...(isMadeDraftAgain
       ? [
-          `Its pull request #${pullRequest.number} is a draft again: its review is asked again once the follow-up reports.`,
+          `Its pull request #${pullRequest.number} is a draft again: its review is asked again once the follow-up's work is checked.`,
         ]
       : []),
     `Its brief: ${briefFile}`,

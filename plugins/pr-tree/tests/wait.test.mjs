@@ -1,6 +1,6 @@
 // @ts-check
-// pr-tree wait run as a process, the developer's review comments it wakes on, and the
-// remote read again with each poll of GitHub.
+// pr-tree wait run as a process, the developer's review comments it wakes on, those of
+// one submitted review together, and the remote read again with each poll of GitHub.
 import assert from "node:assert/strict"
 import fs from "node:fs"
 import path from "node:path"
@@ -86,7 +86,7 @@ test("a reading of the state that asks GitHub reads the remote again", (testCont
   assert.equal(hasFetchedBranch(), true)
 })
 
-test("wait ends on the developer's answer in a review thread, until it is marked handled or an agent replies", async (testContext) => {
+test("wait ends on the developer's submitted review comments, all of a pull request in one item, until they are marked handled or an agent replies", async (testContext) => {
   const { repo, openPullRequestAndReport } =
     createRepoWithLeafReadyForItsPullRequest(testContext)
   // The review threads are asked at every reading of the state.
@@ -111,6 +111,44 @@ test("wait ends on the developer's answer in a review thread, until it is marked
     repo.runPrTree("", "next", "NC-1499").output,
     /review-comment/,
   )
+  const question = buildReviewComment({
+    id: "PRRC_2",
+    text: "> 🤖 _AI-generated_\n\nTwo ways:\n1. Wrap the hours\n2. Hide them",
+    at: "2026-12-01T08:05:00Z",
+  })
+  // The developer writes their review: until they submit it, nothing waits.
+  /** @param {"PENDING" | "SUBMITTED"} state of the review the two comments are of */
+  const buildCommentsOfReview = (state) => ({
+    answer: buildReviewComment({
+      id: "PRRC_3",
+      text: "1",
+      at: new Date().toISOString(),
+      state,
+    }),
+    request: buildReviewComment({
+      id: "PRRC_6",
+      text: "Rename it to DayTimeline.",
+      at: new Date().toISOString(),
+      state,
+    }),
+  })
+  /** @param {ReturnType<typeof buildCommentsOfReview>} commentsOfReview */
+  const writeThreadsWithReview = ({ answer, request }) =>
+    writeReviewThreadAnswers(repo, {
+      2105: [
+        buildThreadOfComments([oldFinding, question, answer]),
+        buildThreadOfComments([request], false, {
+          path: "services/frontend/src/dayTimeline.tsx",
+          line: null,
+          originalLine: null,
+        }),
+      ],
+    })
+  writeThreadsWithReview(buildCommentsOfReview("PENDING"))
+  assert.doesNotMatch(
+    repo.runPrTree("", "next", "NC-1499").output,
+    /review-comment/,
+  )
 
   const waiting = repo.startPrTree(
     "",
@@ -121,19 +159,8 @@ test("wait ends on the developer's answer in a review thread, until it is marked
     "--poll",
     "0.1",
   )
-  const question = buildReviewComment({
-    id: "PRRC_2",
-    text: "> 🤖 _AI-generated_\n\nTwo ways:\n1. Wrap the hours\n2. Hide them",
-    at: "2026-12-01T08:05:00Z",
-  })
-  const answer = buildReviewComment({
-    id: "PRRC_3",
-    text: "1",
-    at: new Date().toISOString(),
-  })
-  writeReviewThreadAnswers(repo, {
-    2105: [buildThreadOfComments([oldFinding, question, answer])],
-  })
+  const { answer, request } = buildCommentsOfReview("SUBMITTED")
+  writeThreadsWithReview({ answer, request })
   const { exitCode, output } = await waiting
   assert.equal(exitCode, 0)
   assert.match(
@@ -141,8 +168,8 @@ test("wait ends on the developer's answer in a review thread, until it is marked
     new RegExp(
       [
         "^What waits for the orchestrator on NC-1499, in the order to do it:",
-        "1\\. review-comment: the developer wrote in a review thread of the pull request #2105 of the leaf 4\\.2",
-        "   Thread: https://github\\.com/example-org/navixis/pull/2077#discussion_PRRC_1",
+        "1\\. review-comment: the developer wrote 2 review comments on the pull request #2105 of the leaf 4\\.2",
+        "   In services/frontend/src/dayTimeline\\.tsx, line 42: https://github\\.com/example-org/navixis/pull/2077#discussion_PRRC_1",
         "   Before: dev-account, 2026-12-01T08:00:00Z: « The hours overflow on a phone\\. »",
         "   Before: dev-account, 2026-12-01T08:05:00Z: « > 🤖 _AI-generated_",
         "     ",
@@ -150,26 +177,33 @@ test("wait ends on the developer's answer in a review thread, until it is marked
         "     1\\. Wrap the hours",
         "     2\\. Hide them »",
         `   Comment PRRC_3: dev-account, ${answer.createdAt.replaceAll(".", "\\.")}: « 1 »`,
-        "   Do: act on it, then mark it handled: reply in its thread with a comment that starts with « 🤖 », or run pr-tree review-comment done NC-1499 PRRC_3",
+        "   In services/frontend/src/dayTimeline\\.tsx: https://github\\.com/example-org/navixis/pull/2077#discussion_PRRC_6",
+        `   Comment PRRC_6: dev-account, ${request.createdAt.replaceAll(".", "\\.")}: « Rename it to DayTimeline\\. »`,
+        '   Do: act on the 2 together\\. A question: answer it in its thread, with a comment that starts with « 🤖 »\\. The changes asked: give them all to ONE follow-up agent, never one agent per comment \\(one commit per comment is fine\\): pr-tree launch 4\\.2 --story NC-1499 --follow-up "<each change asked, with its thread>"\\. Then mark handled the comments you did not answer in their thread \\(those answered are left out by themselves\\): pr-tree review-comment done NC-1499 PRRC_3 PRRC_6',
         "2\\. offer-wave: ",
       ].join("\n"),
     ),
   )
 
-  /** @param {string} commentId */
-  const markHandled = (commentId) => {
+  /** @param {string[]} commentIds */
+  const markHandled = (...commentIds) => {
     const { exitCode, output, errorOutput } = repo.runPrTree(
       "",
       "review-comment",
       "done",
       "NC-1499",
-      commentId,
+      ...commentIds,
     )
     return `${exitCode} ${output}${errorOutput}`
   }
+  assert.match(
+    markHandled("PRRC_1", "PRRC_2"),
+    /^2 No review comment PRRC_1, PRRC_2 waits for the orchestrator on NC-1499: /,
+  )
+  // The ids of the item, with one that does not wait: the others are marked.
   assert.equal(
-    markHandled("PRRC_3"),
-    "0 The review comment PRRC_3 is handled.\n",
+    markHandled("PRRC_3", "PRRC_6", "PRRC_1"),
+    "0 The review comments PRRC_3, PRRC_6 are handled.\nNot waiting, so left as they are (answered, resolved or handled already): PRRC_1.\n",
   )
   assert.match(
     markHandled("PRRC_3"),
@@ -192,7 +226,7 @@ test("wait ends on the developer's answer in a review thread, until it is marked
   })
   assert.match(
     repo.runPrTree("", "next", "NC-1499").output,
-    /review-comment done NC-1499 PRRC_4\n/,
+    /review-comment: the developer wrote a review comment on the pull request #2105 of the leaf 4\.2\n(.*\n)+ {3}Do: act on it\. .* pr-tree review-comment done NC-1499 PRRC_4\n/,
   )
   const reply = buildReviewComment({
     id: "PRRC_5",

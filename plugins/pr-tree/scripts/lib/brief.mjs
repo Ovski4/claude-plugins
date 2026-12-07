@@ -12,6 +12,7 @@ import { fillBriefSlots } from "./briefFixed.mjs"
 import { locatePlanFolder } from "./plan.mjs"
 import { describeLineWeights } from "./countLeafLines.mjs"
 import { describeAnswer } from "./describeAnswer.mjs"
+import { AGENT_COMMENT_MARKER } from "./reviewComments.mjs"
 import { PROMPTS_FOLDER } from "./settings.mjs"
 import { isSelfReviewRequired, listStepsOfLeaf } from "./stepCatalog.mjs"
 import {
@@ -322,7 +323,8 @@ export function buildBrief(facts) {
 }
 
 /**
- * The brief of a follow-up: an agent takes up a leaf whose first agent finished.
+ * The brief of a follow-up: an agent takes up a leaf whose first agent finished. Its
+ * steps end with the run of the leaf's checks.
  * @param {object} facts
  * @param {{ key: string }} facts.story
  * @param {import("./plan.mjs").Leaf} facts.leaf
@@ -379,8 +381,10 @@ export const buildFollowUpBrief = ({
     "## Steps",
     "",
     "1. One commit per change, then push.",
-    "2. `pr-tree run checks`, then `pr-tree gate`.",
-    "3. Reply in the PR threads you settle, and resolve them.",
-    "4. Write your report and register it with `pr-tree report <file>`: it is your last act.",
+    `2. Reply in the PR threads you settle, each reply starting with « ${AGENT_COMMENT_MARKER} », and resolve them.`,
+    "3. Only when a question is left for the developer: write a report that asks it, and register it with `pr-tree report <file>`.",
+    // Last, whatever the follow-up is for: the leaf's step "checks" is done only by a
+    // run on the branch's last commit.
+    "4. Checks, last, on your last commit: `pr-tree run checks`, then `pr-tree gate`. A commit made afterwards asks for them again.",
     "",
   ].join("\n")

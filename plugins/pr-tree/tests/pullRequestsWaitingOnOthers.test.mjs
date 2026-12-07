@@ -37,6 +37,8 @@ const buildReviewCommentToHandle = (leafId, commentId, writtenAt) => ({
   leaf: leafId,
   pr: 2100 + Number(leafId),
   threadUrl: `https://github.com/example-org/navixis/pull/${2100 + Number(leafId)}#discussion_${commentId}`,
+  file: "services/frontend/src/dayTimeline.tsx",
+  line: 42,
   comment: {
     id: commentId,
     url: `https://github.com/example-org/navixis/pull/${2100 + Number(leafId)}#discussion_${commentId}`,

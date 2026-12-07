@@ -14,8 +14,9 @@ import { findStepOfChecklist } from "./stepCatalog.mjs"
  * @typedef {"apply-correction" | "approve-plan" | "apply-answer" | "review-comment" | "check-report" | "rerun-ci" | "launch-follow-up" | "launch" | "offer-wave" | "open-integration-pr" | "cleanup" | "stalled" | "retarget"} OrchestratorItemType
  * `apply-correction`: the developer asked to change the plan. `approve-plan`: they
  * approved it. `apply-answer`: they answered a leaf's question. `review-comment`: they
- * wrote in a review thread of a leaf's open pull request, an answer to the
- * orchestrator's question there or a request of their own. `check-report`: an
+ * wrote in the review threads of a leaf's open pull request, answers to the
+ * orchestrator's questions there or requests of their own; one item holds every
+ * comment of the pull request that waits. `check-report`: an
  * agent reported and nobody checked its work. `rerun-ci`: a check of a pull request was
  * cancelled. `launch-follow-up`: the developer asked for changes on a leaf they read.
  * `launch`: they picked a leaf to launch and a slot is free. `offer-wave`: a slot is
@@ -33,8 +34,9 @@ import { findStepOfChecklist } from "./stepCatalog.mjs"
  * @property {string} reason why it waits, in one line
  * @property {string} action what the orchestrator does, with the commands to run
  * @property {WaveToOffer} [wave] for `offer-wave`: what the developer picks from
- * @property {import("./reviewComments.mjs").ReviewCommentToHandle} [reviewComment] for
- *   `review-comment`: the comment, its thread and what was written before it there
+ * @property {import("./reviewComments.mjs").ReviewCommentToHandle[]} [reviewComments]
+ *   for `review-comment`: every comment of the developer that waits on the leaf's pull
+ *   request, each with its thread and what was written before it there
  */
 /**
  * @typedef {object} WaveToOffer
@@ -116,14 +118,15 @@ function describeChangeOfPlan(item) {
 export function buildOrchestratorQueue(facts) {
   const { story, plan, groups, inboxItems, reviewCommentsToHandle } = facts
   const items = listItemsOfBranches(facts)
+  /** @type {Map<number, import("./reviewComments.mjs").ReviewCommentToHandle[]>} */
+  const reviewCommentsOfPr = new Map()
   for (const reviewComment of reviewCommentsToHandle)
-    items.push({
-      type: "review-comment",
-      leaf: reviewComment.leaf,
-      reason: `the developer wrote in a review thread of the pull request #${reviewComment.pr} of the leaf ${reviewComment.leaf}`,
-      action: `act on it, then mark it handled: reply in its thread with a comment that starts with « ${AGENT_COMMENT_MARKER} », or run pr-tree review-comment done ${story} ${reviewComment.comment.id}`,
+    reviewCommentsOfPr.set(reviewComment.pr, [
+      ...(reviewCommentsOfPr.get(reviewComment.pr) ?? []),
       reviewComment,
-    })
+    ])
+  for (const reviewComments of reviewCommentsOfPr.values())
+    items.push(buildReviewCommentItem(story, reviewComments))
   for (const item of inboxItems) {
     if (TYPES_THAT_CHANGE_THE_PLAN.includes(item.type))
       items.push({
@@ -213,6 +216,32 @@ const buildRerunAction = (branch) =>
   `gh run list --branch ${branch} --status cancelled, then for each run: gh run rerun <run>`
 
 /**
+ * One item for every comment of the developer that waits on one pull request: the
+ * comments of a review arrive together when the developer submits it, and one agent
+ * taking them all costs one launch, one run of the CI and one check, where an agent per
+ * comment costs as many of each.
+ * @param {string} story the story's key
+ * @param {import("./reviewComments.mjs").ReviewCommentToHandle[]} reviewComments those
+ *   of one pull request, at least one
+ * @returns {OrchestratorItem}
+ */
+function buildReviewCommentItem(story, reviewComments) {
+  const [{ leaf, pr }] = reviewComments
+  const count = reviewComments.length
+  return {
+    type: "review-comment",
+    leaf,
+    reason: `the developer wrote ${count === 1 ? "a review comment" : `${count} review comments`} on the pull request #${pr} of the leaf ${leaf}`,
+    action: [
+      `${count === 1 ? "act on it" : `act on the ${count} together`}. A question: answer it in its thread, with a comment that starts with « ${AGENT_COMMENT_MARKER} ».`,
+      `The changes asked: give them all to ONE follow-up agent, never one agent per comment (one commit per comment is fine): pr-tree launch ${leaf} --story ${story} --follow-up "<each change asked, with its thread>".`,
+      `Then mark handled the comments you did not answer in their thread (those answered are left out by themselves): pr-tree review-comment done ${story} ${reviewComments.map(({ comment }) => comment.id).join(" ")}`,
+    ].join(" "),
+    reviewComments,
+  }
+}
+
+/**
  * @param {import("./githubFacts.mjs").ReviewComment} comment
  * @returns {string} who wrote it, when, and its text, whose later lines are indented
  *   under the item they belong to
@@ -222,15 +251,17 @@ const describeReviewComment = ({ author, writtenAt, text }) =>
 
 /**
  * @param {import("./reviewComments.mjs").ReviewCommentToHandle} reviewComment
- * @returns {string[]} the thread and the comments of a `review-comment` item, for the
- *   orchestrator to know what the developer answers
+ * @returns {string[]} where a comment of a `review-comment` item is, its thread and
+ *   what was written there, for the orchestrator to know what the developer answers
  */
 const describeReviewCommentOfItem = ({
   threadUrl,
+  file,
+  line,
   comment,
   earlierComments,
 }) => [
-  `   Thread: ${threadUrl}`,
+  `   In ${file}${line === null ? "" : `, line ${line}`}: ${threadUrl}`,
   ...earlierComments.map(
     (earlierComment) => `   Before: ${describeReviewComment(earlierComment)}`,
   ),
@@ -249,11 +280,9 @@ export const describeOrchestratorQueue = (story, queue) =>
     : [
         `What waits for the orchestrator on ${story}, in the order to do it:`,
         ...queue.flatMap(
-          ({ type, reason, action, reviewComment }, position) => [
+          ({ type, reason, action, reviewComments = [] }, position) => [
             `${position + 1}. ${type}: ${reason}`,
-            ...(reviewComment
-              ? describeReviewCommentOfItem(reviewComment)
-              : []),
+            ...reviewComments.flatMap(describeReviewCommentOfItem),
             `   Do: ${action}`,
           ],
         ),

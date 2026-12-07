@@ -28,14 +28,16 @@ import { execFileSync } from "node:child_process"
  *   it was made a draft afterwards
  * @property {string | null} lastMarkedReadyAt when it was last marked "ready for
  *   review"; null for one that never was
- * @property {number} selfReviewCount the reviews its own author submitted
+ * @property {number} selfReviewCount the reviews its own author submitted; one they
+ *   started and did not submit is not counted
  * @property {{ name: string, addedAt: string | null }[]} labels the labels on it, each
  *   with when it was last put on; null when that is older than the last 20 label events
  * @property {string[]} authorComments the texts of the comments its own author wrote on
  *   its conversation, the last 50
  * @property {number} resolvedThreadCount
  * @property {{ url: string, isByAuthor: boolean }[]} openThreads the review threads not
- *   resolved; `isByAuthor`: the pull request's author started it
+ *   resolved; `isByAuthor`: the pull request's author started it. A thread started in
+ *   a review not submitted is in neither (isOfSubmittedReview)
  * @property {number} imageCount the images of its description
  * @property {{ name: string, result: CheckResult }[]} checks the checks of its last commit
  * @property {string | null} lastPushedAt when its branch last received a push, ISO
@@ -49,10 +51,10 @@ import { execFileSync } from "node:child_process"
 const PULL_REQUEST_FIELDS = `
   number url baseRefName headRefOid isDraft state mergedAt body additions
   author { login }
-  reviews(first: 50) { nodes { author { login } } }
+  reviews(first: 50) { nodes { state author { login } } }
   comments(last: 50) { nodes { author { login } body } }
   reviewThreads(first: 50) {
-    nodes { isResolved comments(first: 1) { nodes { url author { login } } } }
+    nodes { isResolved comments(first: 1) { nodes { state url author { login } } } }
   }
   commits(last: 1) {
     nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
@@ -117,6 +119,17 @@ const RESULT_OF_COMMIT_STATUS = /** @type {Record<string, CheckResult>} */ ({
 })
 
 /**
+ * GitHub shows the comments of a review that is started and not submitted ("Start a
+ * review", state PENDING) to their author alone. The scripts ask GitHub with the
+ * developer's own account, so they receive the developer's: none is read, so that the
+ * comments of one review all arrive together, once the developer submits it.
+ * @param {{ state?: string }} written a review, or a comment of a review thread, as a
+ *   query returns it
+ * @returns {boolean} false for a review not submitted yet, and for a comment of one
+ */
+const isOfSubmittedReview = (written) => written.state !== "PENDING"
+
+/**
  * @param {any} check a check run, or a commit status set by an older integration
  * @returns {PrFacts["checks"][number]}
  */
@@ -149,7 +162,10 @@ function readPullRequest(pullRequest) {
     written.author !== null &&
     written.author.login === pullRequest.author?.login
   const [firstDraftOrReadyEvent] = pullRequest.firstDraftOrReadyEvent.nodes
-  const threads = pullRequest.reviewThreads.nodes
+  const threads = pullRequest.reviewThreads.nodes.filter(
+    (/** @type {any} */ thread) =>
+      isOfSubmittedReview(thread.comments.nodes[0]),
+  )
   return {
     number: pullRequest.number,
     url: pullRequest.url,
@@ -172,7 +188,9 @@ function readPullRequest(pullRequest) {
           (/** @type {any} */ event) => event.label.name === name,
         )?.createdAt ?? null,
     })),
-    selfReviewCount: pullRequest.reviews.nodes.filter(isByAuthor).length,
+    selfReviewCount: pullRequest.reviews.nodes
+      .filter(isOfSubmittedReview)
+      .filter(isByAuthor).length,
     authorComments: pullRequest.comments.nodes
       .filter(isByAuthor)
       .map((/** @type {{ body: string }} */ comment) => comment.body),
@@ -236,15 +254,22 @@ export const readLastPushOfBranchActivity = (activities) =>
  * @typedef {object} ReviewThread
  * @property {string} url the address of its first comment, which opens the thread
  * @property {boolean} isResolved
+ * @property {string} file the file it is about, from the repo's root:
+ *   "services/frontend/src/WeekGrid.tsx"
+ * @property {number | null} line the line of the file it is about, in the pull request
+ *   as it is, or as it was when the thread started once the line is gone; null for a
+ *   thread about the whole file
  * @property {ReviewComment[]} comments oldest first: its first comment and its last
- *   ones, up to REVIEW_COMMENTS_READ_PER_THREAD; those in between are not read
+ *   ones, up to REVIEW_COMMENTS_READ_PER_THREAD; those in between are not read, nor
+ *   those of a review not submitted (isOfSubmittedReview)
  */
 /**
  * @typedef {object} ReviewThreadsOfPr
  * @property {string | null} author the login of the pull request's author; null once
  *   their account is deleted
  * @property {ReviewThread[]} threads its last review threads, up to
- *   REVIEW_THREADS_READ_PER_PR, oldest first
+ *   REVIEW_THREADS_READ_PER_PR, oldest first, without those started in a review not
+ *   submitted
  */
 
 // The review threads are asked every 30 seconds by default, and GitHub prices a query by
@@ -274,12 +299,12 @@ export function buildReviewThreadsQuery(prCount) {
     "fragment reviewThreadsOfPr on PullRequest {",
     "  author { login }",
     `  reviewThreads(last: ${REVIEW_THREADS_READ_PER_PR}) { nodes {`,
-    "    isResolved",
+    "    isResolved path line originalLine",
     "    opening: comments(first: 1) { nodes { ...reviewComment } }",
     `    latest: comments(last: ${REVIEW_COMMENTS_READ_PER_THREAD}) { nodes { ...reviewComment } }`,
     "  } }",
     "}",
-    "fragment reviewComment on PullRequestReviewComment { id url body createdAt author { login } }",
+    "fragment reviewComment on PullRequestReviewComment { id url state body createdAt author { login } }",
   ].join("\n")
 }
 
@@ -303,11 +328,14 @@ function readReviewThread(thread) {
   const [opening] = thread.opening.nodes
   // A thread of a few comments returns its first one in both lists.
   const latest = thread.latest.nodes.filter(
-    (/** @type {any} */ comment) => comment.id !== opening.id,
+    (/** @type {any} */ comment) =>
+      comment.id !== opening.id && isOfSubmittedReview(comment),
   )
   return {
     url: opening.url,
     isResolved: thread.isResolved,
+    file: thread.path,
+    line: thread.line ?? thread.originalLine ?? null,
     comments: [opening, ...latest].map(readReviewComment),
   }
 }
@@ -325,7 +353,11 @@ export const readReviewThreadsAnswer = (answer, numbers) =>
         String(number),
         {
           author: pullRequest.author?.login ?? null,
-          threads: pullRequest.reviewThreads.nodes.map(readReviewThread),
+          threads: pullRequest.reviewThreads.nodes
+            .filter((/** @type {any} */ thread) =>
+              isOfSubmittedReview(thread.opening.nodes[0]),
+            )
+            .map(readReviewThread),
         },
       ]
     }),

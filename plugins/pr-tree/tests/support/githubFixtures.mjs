@@ -28,12 +28,20 @@ export const buildReadyEvent = (at) => ({
  * @param {boolean} isResolved
  * @param {string | null} authorLogin who started it; null for a deleted account
  * @param {number} [position] tells its URL from the other threads'
+ * @param {"SUBMITTED" | "PENDING"} [state] PENDING: started in a review its author has
+ *   not submitted
  */
-export const buildReviewThread = (isResolved, authorLogin, position = 1) => ({
+export const buildReviewThread = (
+  isResolved,
+  authorLogin,
+  position = 1,
+  state = "SUBMITTED",
+) => ({
   isResolved,
   comments: {
     nodes: [
       {
+        state,
         url: `https://github.com/example-org/navixis/pull/2077#discussion_r${position}`,
         author: authorLogin === null ? null : { login: authorLogin },
       },
@@ -49,15 +57,19 @@ export const buildReviewThread = (isResolved, authorLogin, position = 1) => ({
  * @param {string} comment.at when it was written
  * @param {string | null} [comment.login] its author; the pull request's author by
  *   default, null for a deleted account
+ * @param {"SUBMITTED" | "PENDING"} [comment.state] PENDING: of a review its author has
+ *   not submitted
  */
 export const buildReviewComment = ({
   id,
   text,
   at,
   login = "dev-account",
+  state = "SUBMITTED",
 }) => ({
   id,
   url: `https://github.com/example-org/navixis/pull/2077#discussion_${id}`,
+  state,
   body: text,
   createdAt: at,
   author: login === null ? null : { login },
@@ -67,9 +79,21 @@ export const buildReviewComment = ({
  * A review thread as the query of the review threads returns it, every comment read.
  * @param {ReturnType<typeof buildReviewComment>[]} comments oldest first
  * @param {boolean} [isResolved]
+ * @param {{ path: string, line: number | null, originalLine: number | null }} [place]
+ *   the file and the line it is about; `line` is null once the line is gone from the
+ *   pull request
  */
-export const buildThreadOfComments = (comments, isResolved = false) => ({
+export const buildThreadOfComments = (
+  comments,
+  isResolved = false,
+  place = {
+    path: "services/frontend/src/dayTimeline.tsx",
+    line: 42,
+    originalLine: 40,
+  },
+) => ({
   isResolved,
+  ...place,
   opening: { nodes: comments.slice(0, 1) },
   latest: { nodes: comments.slice(-10) },
 })
@@ -86,6 +110,8 @@ export const buildThreadOfComments = (comments, isResolved = false) => ({
  * @param {string} [changes.body]
  * @param {string} [changes.headCommit]
  * @param {string[]} [changes.reviewAuthors] the login of each review's author
+ * @param {string[]} [changes.pendingReviewAuthors] the login of the author of each
+ *   review started and not submitted
  * @param {number} [changes.deletedAccountReviewCount] the reviews whose author's
  *   account was deleted since
  * @param {ReturnType<typeof buildReviewThread>[]} [changes.threads]
@@ -110,6 +136,7 @@ export const buildPullRequestNode = ({
   comments = [],
   labels = [],
   reviewAuthors = ["dev-account"],
+  pendingReviewAuthors = [],
   deletedAccountReviewCount = 0,
   threads = [],
   checks = [
@@ -145,8 +172,16 @@ export const buildPullRequestNode = ({
   },
   reviews: {
     nodes: [
-      ...reviewAuthors.map((login) => ({ author: { login } })),
+      ...reviewAuthors.map((login) => ({
+        state: "COMMENTED",
+        author: { login },
+      })),
+      ...pendingReviewAuthors.map((login) => ({
+        state: "PENDING",
+        author: { login },
+      })),
       ...Array.from({ length: deletedAccountReviewCount }, () => ({
+        state: "COMMENTED",
         author: null,
       })),
     ],

@@ -211,6 +211,8 @@ test("under what waits for the developer, each other open pull request is tagged
             pr: 2103,
             threadUrl:
               "https://github.com/example-org/navixis/pull/2103#discussion_r1",
+            file: "services/frontend/src/dayTimeline.tsx",
+            line: 42,
             comment: {
               id: "PRRC_1",
               url: "https://github.com/example-org/navixis/pull/2103#discussion_r1",

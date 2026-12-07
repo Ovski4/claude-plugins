@@ -4,8 +4,9 @@
 // slot, writes its brief with what is only known now, and records the launch. Starting
 // the agent is the orchestrator's act, with the brief as the agent's only context.
 // With --end, --agent or --usage it notes something of the leaf's last launch instead:
-// that it is ended because its agent will not report, the tool's reference to the
-// agent, what the agent cost.
+// that it is ended because its agent will not report and no check of the orchestrator
+// ends it (`pr-tree check` ends a follow-up whose work it accepts), the tool's reference
+// to the agent, what the agent cost.
 // With --follow-up "<what to do>" it takes up a leaf whose agent finished
 // (launchFollowUp.mjs).
 import fs from "node:fs"
@@ -30,12 +31,15 @@ import {
   listLaunchProblems,
   recordLaunch,
 } from "../lib/launching.mjs"
-import { appendLaunchNote, readLaunches } from "../lib/launches.mjs"
+import {
+  appendLaunchNote,
+  describeLaunchNote,
+  readAgentUsage,
+  readLaunches,
+} from "../lib/launches.mjs"
 import { openLeafOfPlan } from "../lib/mainCheckout.mjs"
 import { launchFollowUp } from "./launchFollowUp.mjs"
 import { listAnswersForBriefOf, readQuestions } from "../lib/questions.mjs"
-
-const USAGE_PATTERN = /^[a-z]+=\d+(,[a-z]+=\d+)*$/i
 
 /**
  * Notes what is learnt of the leaf's last launch after it was recorded.
@@ -55,6 +59,10 @@ function noteLastLaunch({ story, leafId, planFolder, readState, noted }) {
   const isAgentAtWork = () => findLeafState(readState(), leafId).launch.live
   /** @param {string | undefined} words */
   const isBlank = (words) => words !== undefined && words.trim() === ""
+  const { usage, problem: usageProblem } =
+    noted.usage === undefined
+      ? { usage: undefined, problem: null }
+      : readAgentUsage(noted.usage)
   failOnProblems(
     `Nothing is noted of the leaf ${leafId} of ${story}`,
     keepProblems([
@@ -66,40 +74,23 @@ function noteLastLaunch({ story, leafId, planFolder, readState, noted }) {
         !isBlank(noted.end) &&
         !isAgentAtWork() &&
         "its launch cannot be ended: no agent is at work on it",
-      noted.usage !== undefined &&
-        !USAGE_PATTERN.test(noted.usage) &&
-        `"${noted.usage}" is not what an agent cost: give names and whole numbers, as tokens=120302,seconds=346`,
+      usageProblem,
     ]),
     EXIT_CODE_NOT_USABLE,
   )
-  const usage =
-    noted.usage === undefined
-      ? undefined
-      : Object.fromEntries(
-          noted.usage.split(",").map((pair) => {
-            const [name, amount] = pair.split("=")
-            return [name, Number(amount)]
-          }),
-        )
+  const whatIsNoted = {
+    endReason: noted.end,
+    agent: noted.agent,
+    usage: usage ?? undefined,
+  }
   appendLaunchNote(planFolder, {
     leaf: leafId,
     launchAt: /** @type {import("../lib/launches.mjs").Launch} */ (lastLaunch)
       .at,
     at: new Date().toISOString(),
-    endReason: noted.end,
-    agent: noted.agent,
-    usage,
+    ...whatIsNoted,
   })
-  return keepProblems([
-    noted.end !== undefined &&
-      `The launch of the leaf ${leafId} is ended: ${noted.end}. Its slot is free; the leaf keeps what its agent recorded.`,
-    noted.agent !== undefined &&
-      `The agent of the leaf ${leafId} is ${noted.agent}.`,
-    usage !== undefined &&
-      `The agent of the leaf ${leafId} cost ${Object.entries(usage)
-        .map(([name, amount]) => `${amount} ${name}`)
-        .join(", ")}.`,
-  ])
+  return describeLaunchNote(leafId, whatIsNoted)
 }
 
 /** @type {import("../cli.mjs").Command} */

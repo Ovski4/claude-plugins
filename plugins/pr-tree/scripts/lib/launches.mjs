@@ -3,7 +3,11 @@
 // on a leaf. It is what tells which leaf a branch belongs to: a branch name is never
 // parsed.
 import path from "node:path"
-import { EXIT_CODE_NOT_USABLE, failOnProblems } from "./commandFailure.mjs"
+import {
+  EXIT_CODE_NOT_USABLE,
+  failOnProblems,
+  keepProblems,
+} from "./commandFailure.mjs"
 import { appendJsonLine, readJsonLines } from "./jsonFiles.mjs"
 import { LEAF_ID } from "./plan.mjs"
 import {
@@ -30,8 +34,10 @@ import {
  * @property {string} base the ref the branch was created from and its PR targets:
  *   "origin/feature/NC-1520", or the branch of the leaf it is stacked on. The leaf's
  *   diff and its line count are measured against it.
- * @property {{ at: string, reason: string }} [ended] set when the orchestrator ended
- *   the launch because its agent will not report: when, and why in its words
+ * @property {{ at: string, reason: string }} [ended] set once the launch was ended
+ *   without a report of its agent: when, and why. The orchestrator ends it with
+ *   `pr-tree launch --end`, in its own words; `pr-tree check` ends a follow-up whose
+ *   work it accepts ("follow-up checked at 10e7f9c")
  * @property {string} [agent] the reference the plan's tool gives to the agent, which a
  *   follow-up resumes
  * @property {Record<string, number>} [usage] what the agent cost, as the tool reports
@@ -85,6 +91,47 @@ const LAUNCH_NOTE_SHAPE = objectOf({
  */
 export const appendLaunchNote = (planFolder, note) =>
   appendJsonLine(path.join(planFolder, LAUNCH_NOTES_FILE), note)
+
+const AGENT_USAGE_PATTERN = /^[a-z]+=\d+(,[a-z]+=\d+)*$/i
+
+/**
+ * @param {string} usageWords what an agent cost, as the option --usage gives it:
+ *   "tokens=120302,seconds=346"
+ * @returns {{ usage: Record<string, number>, problem: null } | { usage: null, problem: string }}
+ *   `problem`: why the words are refused, when they are not names with whole numbers
+ */
+export const readAgentUsage = (usageWords) =>
+  AGENT_USAGE_PATTERN.test(usageWords)
+    ? {
+        usage: Object.fromEntries(
+          usageWords.split(",").map((pair) => {
+            const [name, amount] = pair.split("=")
+            return [name, Number(amount)]
+          }),
+        ),
+        problem: null,
+      }
+    : {
+        usage: null,
+        problem: `"${usageWords}" is not what an agent cost: give names and whole numbers, as tokens=120302,seconds=346`,
+      }
+
+/**
+ * @param {string} leafId
+ * @param {Pick<LaunchNote, "endReason" | "agent" | "usage">} noted what a command just
+ *   noted of the leaf's last launch
+ * @returns {string[]} what the command prints of it, one line per thing noted
+ */
+export const describeLaunchNote = (leafId, { endReason, agent, usage }) =>
+  keepProblems([
+    endReason !== undefined &&
+      `The launch of the leaf ${leafId} is ended: ${endReason}. Its slot is free; the leaf keeps what its agent recorded.`,
+    agent !== undefined && `The agent of the leaf ${leafId} is ${agent}.`,
+    usage !== undefined &&
+      `The agent of the leaf ${leafId} cost ${Object.entries(usage)
+        .map(([name, amount]) => `${amount} ${name}`)
+        .join(", ")}.`,
+  ])
 
 /**
  * @param {string} planFolder
@@ -168,11 +215,11 @@ export const findLastLaunchOfLeaf = (launches, leafId) =>
  * @param {boolean} facts.isPrStepDone whether the leaf's pull request is opened and
  *   reviewed by its author
  * @param {boolean} facts.isPrMerged whether the leaf's pull request is merged
- * @returns {boolean} false once the orchestrator ended the launch, the leaf's pull
+ * @returns {boolean} false once the launch is ended (`ended`), the leaf's pull
  *   request is merged (nothing is left to work on), or its agent finished. With the report step: a report accepted after the launch, an earlier one
  *   being of an earlier launch. Without it: a first run finishes when its pull request
  *   is opened and reviewed by its author; a follow-up, whose pull request is there
- *   from the start, only ends when the orchestrator ends it.
+ *   from the start, only ends when it is ended.
  */
 export function isLaunchLive(
   launch,

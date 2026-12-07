@@ -109,6 +109,8 @@ test("reviews, threads and images are counted; a thread says whether the author 
       mergedAt: "2026-11-26T14:28:41Z",
       body: 'Before ![before](https://example.com/a.png) and after <img src="https://example.com/b.png">.',
       reviewAuthors: ["dev-account", "another-reviewer", "dev-account"],
+      // A review started and not submitted is no review yet, nor are its threads.
+      pendingReviewAuthors: ["dev-account"],
       // A review whose author's account was deleted is nobody's own review.
       deletedAccountReviewCount: 1,
       threads: [
@@ -116,6 +118,8 @@ test("reviews, threads and images are counted; a thread says whether the author 
         buildReviewThread(false, "dev-account", 2),
         buildReviewThread(false, "another-reviewer", 3),
         buildReviewThread(false, null, 4),
+        buildReviewThread(false, "dev-account", 5, "PENDING"),
+        buildReviewThread(true, "dev-account", 6, "PENDING"),
       ],
     }),
   )
@@ -324,6 +328,62 @@ test("the review threads of several pull requests are asked in one query, each p
   )
   assert.match(query, /opening: comments\(first: 1\)/)
   assert.match(query, /latest: comments\(last: 10\)/)
+  // Where each thread is, and whether each comment's review is submitted.
+  assert.match(query, /isResolved path line originalLine\n/)
+  assert.match(query, /on PullRequestReviewComment \{ id url state body /)
+})
+
+test("the comments of a review not submitted are not read: neither a thread it starts, nor its reply in an older thread", () => {
+  const finding = buildReviewComment({
+    id: "PRRC_1",
+    text: "The hours overflow on a phone.",
+    at: "2026-12-07T09:00:00Z",
+  })
+  /** @param {string} id */
+  const buildPendingComment = (id) =>
+    buildReviewComment({
+      id,
+      text: "Rename it.",
+      at: "2026-12-07T09:10:00Z",
+      state: "PENDING",
+    })
+  const answer = {
+    data: {
+      repository: {
+        pr0: {
+          author: { login: "dev-account" },
+          reviewThreads: {
+            nodes: [
+              buildThreadOfComments([finding, buildPendingComment("PRRC_2")]),
+              buildThreadOfComments([
+                buildPendingComment("PRRC_3"),
+                buildPendingComment("PRRC_4"),
+              ]),
+            ],
+          },
+        },
+      },
+    },
+  }
+  assert.deepEqual(
+    readReviewThreadsAnswer(answer, [2105])["2105"].threads.map((thread) =>
+      thread.comments.map(({ id }) => id),
+    ),
+    [["PRRC_1"]],
+  )
+  // The same comments once their review is submitted.
+  const submittedAnswer = JSON.parse(
+    JSON.stringify(answer).replaceAll('"PENDING"', '"SUBMITTED"'),
+  )
+  assert.deepEqual(
+    readReviewThreadsAnswer(submittedAnswer, [2105])["2105"].threads.map(
+      (thread) => thread.comments.map(({ id }) => id),
+    ),
+    [
+      ["PRRC_1", "PRRC_2"],
+      ["PRRC_3", "PRRC_4"],
+    ],
+  )
 })
 
 test("a review thread gives its first comment and its last ones, each once, oldest first", (testContext) => {
@@ -352,7 +412,14 @@ test("a review thread gives its first comment and its last ones, each once, olde
   )
   writeReviewThreadAnswers(repo, {
     2105: [buildThreadOfComments([finding, question], true)],
-    2106: [buildThreadOfComments([finding, ...lateComments])],
+    // A thread whose line is gone from the pull request keeps the line it started on.
+    2106: [
+      buildThreadOfComments([finding, ...lateComments], false, {
+        path: "services/frontend/src/weekGrid.tsx",
+        line: null,
+        originalLine: 17,
+      }),
+    ],
   })
   const threadsOfPr = fetchReviewThreadsOfPullRequests(
     repo.root,
@@ -364,6 +431,8 @@ test("a review thread gives its first comment and its last ones, each once, olde
       {
         url: "https://github.com/example-org/navixis/pull/2077#discussion_PRRC_1",
         isResolved: true,
+        file: "services/frontend/src/dayTimeline.tsx",
+        line: 42,
         comments: [
           {
             id: "PRRC_1",
@@ -393,6 +462,10 @@ test("a review thread gives its first comment and its last ones, each once, olde
       ["PRRC_1", "dev-account"],
       ...lateComments.slice(1).map(({ id }) => [id, null]),
     ],
+  )
+  assert.deepEqual(
+    [threadsOfPr["2106"].threads[0].file, threadsOfPr["2106"].threads[0].line],
+    ["services/frontend/src/weekGrid.tsx", 17],
   )
   assert.deepEqual(threadsOfPr["2107"], { author: "dev-account", threads: [] })
   assert.deepEqual(readGithubCalls(repo), ["api graphql"])
