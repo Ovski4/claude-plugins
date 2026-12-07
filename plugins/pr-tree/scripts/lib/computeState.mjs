@@ -62,7 +62,7 @@ import {
  * @property {string} ticket
  * @property {import("./stepCatalog.mjs").LeafKind} kind
  * @property {string} lane
- * @property {{ count: number | null, rawCount: number | null, weightedShares: import("./countLeafLines.mjs").WeightedShare[], countedOn: "branch" | "pr" | null, estimate: number, target: number, limit: number }} lines
+ * @property {({ count: number, rawCount: number, weightedShares: import("./countLeafLines.mjs").WeightedShare[], countedOn: "branch" | "pr" } | { count: null, rawCount: null, weightedShares: [], countedOn: null }) & { estimate: number, target: number, limit: number }} lines
  *   `count`: the leaf's weighted size as measured, null before it has a branch.
  *   `rawCount`: the same lines each counted 1. `weightedShares`: those counted with a
  *   weight other than 1
@@ -294,10 +294,14 @@ export function computeLeafChecklist(
     kind: leaf.kind,
     lane: leaf.lane,
     lines: {
-      count: size?.lines ?? null,
-      rawCount: size?.rawLines ?? null,
-      weightedShares: size?.weightedShares ?? [],
-      countedOn: size?.countedOn ?? null,
+      ...(size
+        ? {
+            count: size.lines,
+            rawCount: size.rawLines,
+            weightedShares: size.weightedShares,
+            countedOn: size.countedOn,
+          }
+        : { count: null, rawCount: null, weightedShares: [], countedOn: null }),
       estimate: leaf.estimateLines,
       target: planSettings.lineTarget,
       limit: planSettings.lineLimit,

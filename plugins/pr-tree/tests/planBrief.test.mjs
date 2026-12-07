@@ -50,3 +50,22 @@ test("the brief of a plan lists every rule once, and says so when the repo offer
   )
   assert.match(brief, /\n## Other plans of this clone\n\n- none\n$/)
 })
+
+test("the brief of a plan names the files left out of a leaf's size and the weight of each glob", () => {
+  const brief = buildPlanBrief({
+    story: { key: "week-view", title: "Week view" },
+    specsSources: [],
+    settings: buildSettings({
+      lineCap: {
+        excluded: ["**/*.css", "**/*.snap"],
+        weights: [{ glob: "**/*.test.*", weight: 0.5 }],
+      },
+    }),
+    planSettings: buildPlan().settings,
+    otherStories: [],
+  })
+  assert.match(
+    brief,
+    /\n- a leaf's estimate counts its added or modified lines the way `pr-tree lines` will count them: \*\*\/\*\.css, \*\*\/\*\.snap left out; each line of the files these globs match counts its weight: \*\*\/\*\.test\.\* at 0\.5 \(the first glob that matches decides\); every other line counts 1\n/,
+  )
+})

@@ -132,8 +132,12 @@ function drawLeafRowOfTree(view, leaf) {
   const driftCount = /** @type {import("../../lib/computeState.mjs").State} */ (
     view.state
   ).drift.filter((driftItem) => driftItem.leaf === leaf.id).length
+  // `leaf.steps` holds the whole catalog, and the step "code" applies to every kind of
+  // leaf: it is there, with facts that are {} until the leaf has a size.
   /** @type {Partial<import("../../lib/steps/code.mjs").CodeFacts>} */
-  const size = leaf.steps.find((step) => step.id === "code")?.facts ?? {}
+  const size = /** @type {import("../../lib/computeState.mjs").StepState} */ (
+    leaf.steps.find((step) => step.id === "code")
+  ).facts
   // A size GitHub gave counts the excluded files: it gets no colour of a zone. A size
   // the developer accepted over the limit fails nothing: it takes the colour of a size
   // over the target, a warning.
@@ -172,9 +176,10 @@ function drawLeafRowOfTree(view, leaf) {
         title:
           leaf.lines.countedOn === "pr"
             ? translate("tree.linesOfPr")
-            : leaf.lines.weightedShares.length
+            : leaf.lines.countedOn === "branch" &&
+                leaf.lines.weightedShares.length
               ? translate("tree.linesWeighted", {
-                  raw: leaf.lines.rawCount ?? 0,
+                  raw: leaf.lines.rawCount,
                   shares: describeWeightedShares(
                     leaf.lines.weightedShares,
                     view.words,
