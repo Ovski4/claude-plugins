@@ -121,3 +121,10 @@ export async function openPage({
     settle: () => new Promise((resolve) => setImmediate(resolve)),
   }
 }
+
+/**
+ * @param {Element[]} elements
+ * @returns {(string | null)[]} the text of each
+ */
+export const readTexts = (elements) =>
+  elements.map((element) => element.textContent)
