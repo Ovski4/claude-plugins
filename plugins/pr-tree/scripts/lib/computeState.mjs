@@ -347,6 +347,8 @@ export const findLeafState = (state, leafId) =>
  *   inbox the orchestrator has not acted on yet
  * @param {Record<string, import("./orchestratorQueueOfBranches.mjs").LeftInClone>} facts.leftInCloneOfLeaves
  *   per leaf id
+ * @param {import("./reviewComments.mjs").ReviewCommentToHandle[]} [facts.reviewCommentsToHandle]
+ *   the developer's review comments the orchestrator has not handled; none by default
  * @param {import("./planRender.mjs").PlanRender | null} facts.render the last render of
  *   the plan; null when it never was
  * @param {string} facts.now ISO 8601 in UTC
@@ -361,6 +363,7 @@ export function computeState({
   githubHealth,
   inboxItems,
   leftInCloneOfLeaves,
+  reviewCommentsToHandle = [],
   render,
   now,
 }) {
@@ -475,6 +478,7 @@ export function computeState({
     inboxItems,
     factsOfLeaves,
     leftInCloneOfLeaves,
+    reviewCommentsToHandle,
     slots,
     mainBranch: settings.mainBranch,
     now,

@@ -17,7 +17,9 @@ import {
 // in Claude Code.
 const DEFAULT_TIMEOUT_SECONDS = 540
 // How often the plan folder and Git are read again. GitHub is asked at its own pace,
-// the settings' `github.pollSeconds`, whatever this is.
+// whatever this is: the pull requests every `github.pollSeconds` of the settings, the
+// review threads of the open ones every `github.reviewCommentPollSeconds`, so that the
+// developer's answer in a thread ends the wait within that time.
 const DEFAULT_POLL_SECONDS = 5
 
 // A shorter pause would read Git without rest; a longer wait than a day is a mistake.

@@ -5,6 +5,8 @@
 // - pullRequests.json: per head branch, the pull requests GitHub would return for it, as
 //   the GraphQL query's nodes; a branch not named there has none;
 // - activity.json: per branch, its activity list; a branch not named there is refused;
+// - reviewThreads.json: per pull request's number, its review threads as the GraphQL
+//   query's nodes; a pull request not named there has none;
 // - "pr ready <number> --undo" makes that pull request of pullRequests.json a draft;
 // - failure.txt: when it exists, every call fails with its text, as `gh` does when it is
 //   not signed in or GitHub is unreachable.
@@ -43,6 +45,24 @@ if (callArguments[0] === "pr") {
     locate("pullRequests.json"),
     JSON.stringify(pullRequestsOfBranch),
   )
+} else if (
+  callArguments[1] === "graphql" &&
+  callArguments.some((argument) => /^pr\d+=/.test(argument))
+) {
+  const threadsOfPr = readAnswers("reviewThreads.json")
+  const repository = Object.fromEntries(
+    callArguments
+      .map((argument) => /^(pr\d+)=(\d+)$/.exec(argument))
+      .flatMap((match) => (match ? [match] : []))
+      .map(([, alias, number]) => [
+        alias,
+        {
+          author: { login: "dev-account" },
+          reviewThreads: { nodes: threadsOfPr[number] ?? [] },
+        },
+      ]),
+  )
+  process.stdout.write(JSON.stringify({ data: { repository } }))
 } else if (callArguments[1] === "graphql") {
   const pullRequestsOfBranch = readAnswers("pullRequests.json")
   const repository = Object.fromEntries(

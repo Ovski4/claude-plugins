@@ -103,8 +103,12 @@ const PAGE_LANGUAGES = /** @type {const} */ (["fr", "en"])
  * @property {import("./stepCatalog.mjs").StepOverrides} steps
  * @property {{ baseUrl: string, statuses: Record<string, Record<string, string>> } | null} jira
  *   null: the repo does not use Jira
- * @property {{ pollSeconds: number, selfReviewMarker: string, reviewedLabel: string | null }} github `pollSeconds`:
- *   how long an answer of GitHub is reused. `selfReviewMarker`: a comment of a PR's
+ * @property {{ pollSeconds: number, reviewCommentPollSeconds: number, selfReviewMarker: string, reviewedLabel: string | null }} github `pollSeconds`:
+ *   how long an answer of GitHub is reused (60 by default). `reviewCommentPollSeconds`:
+ *   how long the review threads of the plan's open pull requests are reused, so how
+ *   soon `pr-tree wait` sees the developer's answer in one (30 by default); each reading
+ *   is one query of about one point of GitHub's hourly allowance per open pull request.
+ *   `selfReviewMarker`: a comment of a PR's
  *   author holding this text counts as the author's self-review, as a review would, for
  *   tools that post their review as a comment ("Claude PR Review" by default).
  *   `reviewedLabel`: how the developer says they reviewed a leaf's PR. null (the
@@ -174,6 +178,7 @@ const SETTINGS_SHAPE = objectOf({
   github: optional(
     objectOf({
       pollSeconds: optional(wholeNumber),
+      reviewCommentPollSeconds: optional(wholeNumber),
       selfReviewMarker: optional(filledText),
       reviewedLabel: optional(filledText),
     }),
@@ -197,6 +202,7 @@ const DEFAULT_AGENTS_PER_WAVE = 2
 const DEFAULT_QUICK_REVIEW_UNDER = 100
 const DEFAULT_ORCHESTRATOR_LEAF_UNDER = 80
 const DEFAULT_GITHUB_POLL_SECONDS = 60
+const DEFAULT_REVIEW_COMMENT_POLL_SECONDS = 30
 const DEFAULT_SERVER_PORT = 4777
 
 /**
@@ -238,6 +244,7 @@ function applyDefaults(fileContent) {
     jira: fileContent.jira ? { statuses: {}, ...fileContent.jira } : null,
     github: {
       pollSeconds: DEFAULT_GITHUB_POLL_SECONDS,
+      reviewCommentPollSeconds: DEFAULT_REVIEW_COMMENT_POLL_SECONDS,
       selfReviewMarker: "Claude PR Review",
       reviewedLabel: null,
       ...fileContent.github,

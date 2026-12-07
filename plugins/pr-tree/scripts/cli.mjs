@@ -28,6 +28,7 @@ import {
 import { planRenderCommand } from "./commands/planRender.mjs"
 import { prContextCommand } from "./commands/prContext.mjs"
 import { reportCommand } from "./commands/report.mjs"
+import { reviewCommentDoneCommand } from "./commands/reviewComment.mjs"
 import { runCommand } from "./commands/run.mjs"
 import { serveCommand } from "./commands/serve.mjs"
 import { settingsCheckCommand } from "./commands/settingsCheck.mjs"
@@ -81,6 +82,7 @@ const COMMANDS = {
   "inbox done": inboxDoneCommand,
   "question answer": questionAnswerCommand,
   "question apply": questionApplyCommand,
+  "review-comment done": reviewCommentDoneCommand,
   check: checkCommand,
   next: nextCommand,
   wait: waitCommand,

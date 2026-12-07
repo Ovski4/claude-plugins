@@ -8,6 +8,7 @@ import path from "node:path"
 import { test } from "node:test"
 import {
   readGithubFacts,
+  readReviewThreads,
   refreshPullRequestOfBranch,
   refreshPullRequestOrFail,
 } from "../scripts/lib/githubCache.mjs"
@@ -257,4 +258,53 @@ test("a command that needs a pull request now stops on a GitHub that fails with 
     exitCode: 2,
   })
   assert.throws(refresh(new TypeError("a mistake of the code")), TypeError)
+})
+
+test("the review threads are kept apart from the pull requests, at their own pace, and kept after a failure", (testContext) => {
+  const planFolder = fs.mkdtempSync(path.join(os.tmpdir(), "pr-tree-cache-"))
+  testContext.after(() => fs.rmSync(planFolder, { recursive: true }))
+  /** @type {number[][]} */
+  const askedNumbers = []
+  /** @type {Error | null} */
+  let failure = null
+  /**
+   * @param {string} now
+   * @param {number[]} [numbers]
+   */
+  const read = (now, numbers = [2105]) =>
+    readReviewThreads({
+      mainCheckout: "/repo",
+      planFolder,
+      numbers,
+      pollSeconds: 30,
+      now,
+      fetchReviewThreads(_repoFolder, numbersAsked) {
+        askedNumbers.push(numbersAsked)
+        if (failure) throw failure
+        return Object.fromEntries(
+          numbersAsked.map((number) => [
+            String(number),
+            { author: "dev-account", threads: [] },
+          ]),
+        )
+      },
+    })
+  const noThread = { author: "dev-account", threads: [] }
+  assert.deepEqual(read("2026-12-04T10:00:00.000Z"), { 2105: noThread })
+  // Within 30 seconds the answer is reused; a pull request not asked yet is asked.
+  read("2026-12-04T10:00:29.000Z")
+  assert.deepEqual(read("2026-12-04T10:00:29.000Z", [2105, 2106]), {
+    2105: noThread,
+    2106: noThread,
+  })
+  // A failing GitHub leaves what was read; a pull request never read has no threads.
+  failure = new GithubFailure("gh: HTTP 502: Bad Gateway")
+  assert.deepEqual(read("2026-12-04T10:01:00.000Z", [2105, 2106, 2107]), {
+    2105: noThread,
+    2106: noThread,
+  })
+  assert.deepEqual(askedNumbers, [[2105], [2105, 2106], [2105, 2106, 2107]])
+  // The pull requests' cache is another file.
+  assert.deepEqual(fs.readdirSync(planFolder), ["github-review-threads.json"])
+  assert.deepEqual(read("2026-12-04T10:01:00.000Z", []), {})
 })

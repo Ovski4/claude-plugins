@@ -39,7 +39,7 @@ const buildInboxItem = (type, given, consumedAt) =>
     ...(consumedAt !== undefined && { consumedAt }),
   })
 
-test("the plan's changes come first, then its approval, the answers to apply, the reports to check and the checks to run again", () => {
+test("the plan's changes come first, then its approval, the answers to apply, the review comments, the reports to check and the checks to run again", () => {
   const state = computeStateOfPlan({
     plan: buildStackedPlan(),
     factsOfLeaves: {
@@ -94,6 +94,37 @@ test("the plan's changes come first, then its approval, the answers to apply, th
       // Not the orchestrator's to apply from the inbox: the question carries it.
       buildInboxItem("answer", { question: "3/1", option: 1 }),
     ],
+    reviewCommentsToHandle: [
+      {
+        leaf: "3",
+        pr: 2103,
+        threadUrl:
+          "https://github.com/example-org/navixis/pull/2103#discussion_r1",
+        comment: {
+          id: "PRRC_3",
+          url: "https://github.com/example-org/navixis/pull/2103#discussion_r3",
+          author: "dev-account",
+          writtenAt: "2026-11-27T08:55:00Z",
+          text: "1",
+        },
+        earlierComments: [
+          {
+            id: "PRRC_1",
+            url: "https://github.com/example-org/navixis/pull/2103#discussion_r1",
+            author: null,
+            writtenAt: "2026-11-27T08:30:00Z",
+            text: "Overflows on a phone.",
+          },
+          {
+            id: "PRRC_2",
+            url: "https://github.com/example-org/navixis/pull/2103#discussion_r2",
+            author: "dev-account",
+            writtenAt: "2026-11-27T08:40:00Z",
+            text: "🤖 Two ways:\n1. Wrap\n2. Hide",
+          },
+        ],
+      },
+    ],
   })
   assert.deepEqual(
     state.orchestratorQueue.map(({ type, leaf }) => [type, leaf]),
@@ -105,6 +136,7 @@ test("the plan's changes come first, then its approval, the answers to apply, th
       ["apply-correction", null],
       ["approve-plan", null],
       ["apply-answer", "3"],
+      ["review-comment", "3"],
       ["check-report", "2"],
       ["rerun-ci", "2"],
       ["rerun-ci", null],
@@ -128,11 +160,19 @@ test("the plan's changes come first, then its approval, the answers to apply, th
       "   Do: pr-tree inbox done NC-1499 20261127T084500000Z-00-plan-approved-a1b2c3",
       "7. apply-answer: the developer answered the question 3/1 « Keep the 24 columns on a phone? »: « No, 12 — Twelve is enough. »",
       "   Do: act on the answer, then: pr-tree question apply NC-1499 3/1 --how <commit|no-change|new-leaf|designer-asked|brief-note>",
-      "8. check-report: the agent of the leaf 2 reported, and its work is not checked at the last commit of its pull request #2102",
+      "8. review-comment: the developer wrote in a review thread of the pull request #2103 of the leaf 3",
+      "   Thread: https://github.com/example-org/navixis/pull/2103#discussion_r1",
+      "   Before: a deleted account, 2026-11-27T08:30:00Z: « Overflows on a phone. »",
+      "   Before: dev-account, 2026-11-27T08:40:00Z: « 🤖 Two ways:",
+      "     1. Wrap",
+      "     2. Hide »",
+      "   Comment PRRC_3: dev-account, 2026-11-27T08:55:00Z: « 1 »",
+      "   Do: act on it, then mark it handled: reply in its thread with a comment that starts with « 🤖 », or run pr-tree review-comment done NC-1499 PRRC_3",
+      "9. check-report: the agent of the leaf 2 reported, and its work is not checked at the last commit of its pull request #2102",
       "   Do: pr-tree check 2 --story NC-1499",
-      "9. rerun-ci: a check of the pull request #2102 of the leaf 2 was cancelled",
+      "10. rerun-ci: a check of the pull request #2102 of the leaf 2 was cancelled",
       "   Do: gh run list --branch NC-1434-seed-serial-selection --status cancelled, then for each run: gh run rerun <run>",
-      "10. rerun-ci: a check of the pull request #2110 of feature/NC-1499 was cancelled",
+      "11. rerun-ci: a check of the pull request #2110 of feature/NC-1499 was cancelled",
       "   Do: gh run list --branch feature/NC-1499 --status cancelled, then for each run: gh run rerun <run>",
     ].join("\n"),
   )

@@ -64,10 +64,11 @@ test("status shows the feature branch's checklist and the drift Git shows of a l
     ],
   )
   // One call for the leaf's branch and the feature branch, then the last push of the
-  // one pull request that is ready.
+  // one pull request that is ready, then the review threads of the leaf's open one.
   assert.deepEqual(readGithubCalls(repo), [
     "api graphql",
     "api repos/{owner}/{repo}/activity?ref=feature%2FNC-1520&per_page=10",
+    "api graphql",
   ])
 })
 

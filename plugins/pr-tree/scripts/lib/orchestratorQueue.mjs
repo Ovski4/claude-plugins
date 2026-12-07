@@ -7,12 +7,15 @@
 // `sync-jira` (the reading of Jira); `retrospective`.
 import { listItemsOfBranches } from "./orchestratorQueueOfBranches.mjs"
 import { describeAnswer } from "./describeAnswer.mjs"
+import { AGENT_COMMENT_MARKER } from "./reviewComments.mjs"
 import { findStepOfChecklist } from "./stepCatalog.mjs"
 
 /**
- * @typedef {"apply-correction" | "approve-plan" | "apply-answer" | "check-report" | "rerun-ci" | "launch-follow-up" | "launch" | "offer-wave" | "open-integration-pr" | "cleanup" | "stalled" | "retarget"} OrchestratorItemType
+ * @typedef {"apply-correction" | "approve-plan" | "apply-answer" | "review-comment" | "check-report" | "rerun-ci" | "launch-follow-up" | "launch" | "offer-wave" | "open-integration-pr" | "cleanup" | "stalled" | "retarget"} OrchestratorItemType
  * `apply-correction`: the developer asked to change the plan. `approve-plan`: they
- * approved it. `apply-answer`: they answered a leaf's question. `check-report`: an
+ * approved it. `apply-answer`: they answered a leaf's question. `review-comment`: they
+ * wrote in a review thread of a leaf's open pull request, an answer to the
+ * orchestrator's question there or a request of their own. `check-report`: an
  * agent reported and nobody checked its work. `rerun-ci`: a check of a pull request was
  * cancelled. `launch-follow-up`: the developer asked for changes on a leaf they read.
  * `launch`: they picked a leaf to launch and a slot is free. `offer-wave`: a slot is
@@ -30,6 +33,8 @@ import { findStepOfChecklist } from "./stepCatalog.mjs"
  * @property {string} reason why it waits, in one line
  * @property {string} action what the orchestrator does, with the commands to run
  * @property {WaveToOffer} [wave] for `offer-wave`: what the developer picks from
+ * @property {import("./reviewComments.mjs").ReviewCommentToHandle} [reviewComment] for
+ *   `review-comment`: the comment, its thread and what was written before it there
  */
 /**
  * @typedef {object} WaveToOffer
@@ -46,6 +51,7 @@ const TYPES_IN_ORDER = /** @type {OrchestratorItemType[]} */ ([
   "apply-correction",
   "approve-plan",
   "apply-answer",
+  "review-comment",
   "check-report",
   "rerun-ci",
   "launch-follow-up",
@@ -94,6 +100,8 @@ function describeChangeOfPlan(item) {
  * @property {Record<string, import("./leafFacts.mjs").LeafFacts>} factsOfLeaves per leaf id
  * @property {Record<string, import("./orchestratorQueueOfBranches.mjs").LeftInClone>} leftInCloneOfLeaves
  *   per leaf id
+ * @property {import("./reviewComments.mjs").ReviewCommentToHandle[]} reviewCommentsToHandle
+ *   the developer's review comments the orchestrator has not handled
  * @property {{ taken: number, total: number }} slots the agents at work, and how many
  *   the plan lets work together
  * @property {string} mainBranch the branch the feature branches go to
@@ -106,8 +114,16 @@ function describeChangeOfPlan(item) {
  *   inbox's order, then the plan's
  */
 export function buildOrchestratorQueue(facts) {
-  const { story, plan, groups, inboxItems } = facts
+  const { story, plan, groups, inboxItems, reviewCommentsToHandle } = facts
   const items = listItemsOfBranches(facts)
+  for (const reviewComment of reviewCommentsToHandle)
+    items.push({
+      type: "review-comment",
+      leaf: reviewComment.leaf,
+      reason: `the developer wrote in a review thread of the pull request #${reviewComment.pr} of the leaf ${reviewComment.leaf}`,
+      action: `act on it, then mark it handled: reply in its thread with a comment that starts with « ${AGENT_COMMENT_MARKER} », or run pr-tree review-comment done ${story} ${reviewComment.comment.id}`,
+      reviewComment,
+    })
   for (const item of inboxItems) {
     if (TYPES_THAT_CHANGE_THE_PLAN.includes(item.type))
       items.push({
@@ -197,6 +213,31 @@ const buildRerunAction = (branch) =>
   `gh run list --branch ${branch} --status cancelled, then for each run: gh run rerun <run>`
 
 /**
+ * @param {import("./githubFacts.mjs").ReviewComment} comment
+ * @returns {string} who wrote it, when, and its text, whose later lines are indented
+ *   under the item they belong to
+ */
+const describeReviewComment = ({ author, writtenAt, text }) =>
+  `${author ?? "a deleted account"}, ${writtenAt}: « ${text.trim().replaceAll("\n", "\n     ")} »`
+
+/**
+ * @param {import("./reviewComments.mjs").ReviewCommentToHandle} reviewComment
+ * @returns {string[]} the thread and the comments of a `review-comment` item, for the
+ *   orchestrator to know what the developer answers
+ */
+const describeReviewCommentOfItem = ({
+  threadUrl,
+  comment,
+  earlierComments,
+}) => [
+  `   Thread: ${threadUrl}`,
+  ...earlierComments.map(
+    (earlierComment) => `   Before: ${describeReviewComment(earlierComment)}`,
+  ),
+  `   Comment ${comment.id}: ${describeReviewComment(comment)}`,
+]
+
+/**
  * @param {string} story the story's key
  * @param {OrchestratorItem[]} queue
  * @returns {string} the queue for the orchestrator: each item with why it waits, then
@@ -207,10 +248,15 @@ export const describeOrchestratorQueue = (story, queue) =>
     ? `Nothing waits for the orchestrator on ${story}. Run pr-tree wait ${story} to be told when something does.`
     : [
         `What waits for the orchestrator on ${story}, in the order to do it:`,
-        ...queue.flatMap(({ type, reason, action }, position) => [
-          `${position + 1}. ${type}: ${reason}`,
-          `   Do: ${action}`,
-        ]),
+        ...queue.flatMap(
+          ({ type, reason, action, reviewComment }, position) => [
+            `${position + 1}. ${type}: ${reason}`,
+            ...(reviewComment
+              ? describeReviewCommentOfItem(reviewComment)
+              : []),
+            `   Do: ${action}`,
+          ],
+        ),
       ].join("\n")
 
 // The types the orchestrator cannot end by itself: a wave to offer waits for the

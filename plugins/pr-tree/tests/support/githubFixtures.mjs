@@ -42,6 +42,39 @@ export const buildReviewThread = (isResolved, authorLogin, position = 1) => ({
 })
 
 /**
+ * One comment of a review thread, as the query of the review threads returns it.
+ * @param {object} comment
+ * @param {string} comment.id
+ * @param {string} comment.text
+ * @param {string} comment.at when it was written
+ * @param {string | null} [comment.login] its author; the pull request's author by
+ *   default, null for a deleted account
+ */
+export const buildReviewComment = ({
+  id,
+  text,
+  at,
+  login = "dev-account",
+}) => ({
+  id,
+  url: `https://github.com/example-org/navixis/pull/2077#discussion_${id}`,
+  body: text,
+  createdAt: at,
+  author: login === null ? null : { login },
+})
+
+/**
+ * A review thread as the query of the review threads returns it, every comment read.
+ * @param {ReturnType<typeof buildReviewComment>[]} comments oldest first
+ * @param {boolean} [isResolved]
+ */
+export const buildThreadOfComments = (comments, isResolved = false) => ({
+  isResolved,
+  opening: { nodes: comments.slice(0, 1) },
+  latest: { nodes: comments.slice(-10) },
+})
+
+/**
  * A pull request: by default the draft an agent just opened for the leaf 4.2, reviewed
  * by its own author, its checks green.
  * @param {object} [changes]
@@ -176,6 +209,22 @@ export function writeGithubAnswers(
   fs.writeFileSync(locate("activity.json"), JSON.stringify(activity))
   if (failure === null) fs.rmSync(locate("failure.txt"), { force: true })
 }
+
+/**
+ * Writes the review threads GitHub answers from now on, leaving its other answers as
+ * they are.
+ * @param {{ githubAnswersFolder: string }} repo
+ * @param {Record<string, object[]>} threadsOfPr per pull request's number, its review
+ *   threads (buildThreadOfComments); a pull request not named here has none
+ */
+export const writeReviewThreadAnswers = (
+  { githubAnswersFolder },
+  threadsOfPr,
+) =>
+  fs.writeFileSync(
+    `${githubAnswersFolder}/reviewThreads.json`,
+    JSON.stringify(threadsOfPr),
+  )
 
 /**
  * Makes the functions a test calls itself, and not through a command, reach the

@@ -1,7 +1,8 @@
 // @ts-check
 // Everything the scripts know of one plan, gathered once: what each leaf's folder holds,
 // what Git says of its branch, what GitHub says of its pull request and of the feature
-// branches', and the plan as it was approved.
+// branches', the developer's review comments waiting for the orchestrator, and the plan
+// as it was approved.
 import { computeState } from "./computeState.mjs"
 import fs from "node:fs"
 import {
@@ -9,7 +10,7 @@ import {
   hasLocalBranch,
   hasRemoteBranch,
 } from "./gitFacts.mjs"
-import { readGithubFacts } from "./githubCache.mjs"
+import { readGithubFacts, readReviewThreads } from "./githubCache.mjs"
 import { readInboxItems } from "./inbox.mjs"
 import { readQuestions } from "./questions.mjs"
 import {
@@ -19,6 +20,10 @@ import {
 } from "./launches.mjs"
 import { readLeafFacts } from "./leafFacts.mjs"
 import { readApprovedPlan, readPlanRender } from "./planRender.mjs"
+import {
+  findReviewCommentsToHandle,
+  readReviewCommentWatch,
+} from "./reviewComments.mjs"
 import { findTargetBranches } from "./targetBranches.mjs"
 
 /**
@@ -36,7 +41,54 @@ import { findTargetBranches } from "./targetBranches.mjs"
  *   inbox the orchestrator has not acted on yet
  * @property {Record<string, import("./orchestratorQueueOfBranches.mjs").LeftInClone>} leftInCloneOfLeaves
  *   per leaf id
+ * @property {import("./reviewComments.mjs").ReviewCommentToHandle[]} reviewCommentsToHandle
+ *   the developer's comments in the review threads of the leaves' open pull requests
+ *   that the orchestrator has not handled
  */
+
+/**
+ * @param {object} input
+ * @param {string} input.mainCheckout
+ * @param {string} input.planFolder
+ * @param {Record<string, import("./leafFacts.mjs").LeafFacts>} input.factsOfLeaves per
+ *   leaf id
+ * @param {number} input.pollSeconds the settings' `github.reviewCommentPollSeconds`
+ * @param {string} input.now ISO 8601 in UTC
+ * @returns {import("./reviewComments.mjs").ReviewCommentToHandle[]}
+ */
+function readReviewCommentsToHandle({
+  mainCheckout,
+  planFolder,
+  factsOfLeaves,
+  pollSeconds,
+  now,
+}) {
+  const openPullRequests = Object.entries(factsOfLeaves).flatMap(
+    ([leaf, { pr }]) =>
+      pr?.state === "open" ? [{ leaf, number: pr.number }] : [],
+  )
+  // A plan without an open pull request starts no watch: its first one is watched from
+  // when it is read.
+  if (openPullRequests.length === 0) return []
+  const watch = readReviewCommentWatch(planFolder, now)
+  const threadsOfPr = readReviewThreads({
+    mainCheckout,
+    planFolder,
+    numbers: openPullRequests.map(({ number }) => number),
+    pollSeconds,
+    now,
+  })
+  return findReviewCommentsToHandle({
+    pullRequests: openPullRequests
+      .filter(({ number }) => String(number) in threadsOfPr)
+      .map(({ leaf, number }) => ({
+        leaf,
+        number,
+        ...threadsOfPr[String(number)],
+      })),
+    watch,
+  })
+}
 
 /**
  * @param {string} mainCheckout
@@ -89,22 +141,23 @@ export function readFactsOfPlan({
   })
   // The remote's branches are read again with each poll of GitHub, before Git is read.
   if (health.readAt === now) fetchRemoteIfReachable(mainCheckout)
+  const factsOfLeaves = Object.fromEntries(
+    plan.leaves.map((leaf) => [
+      leaf.id,
+      readLeafFacts(
+        mainCheckout,
+        planFolder,
+        leaf.id,
+        launches,
+        questions,
+        prOfBranch,
+      ),
+    ]),
+  )
   return {
     approvedPlan: readApprovedPlan(planFolder),
     render: readPlanRender(planFolder),
-    factsOfLeaves: Object.fromEntries(
-      plan.leaves.map((leaf) => [
-        leaf.id,
-        readLeafFacts(
-          mainCheckout,
-          planFolder,
-          leaf.id,
-          launches,
-          questions,
-          prOfBranch,
-        ),
-      ]),
-    ),
+    factsOfLeaves,
     factsOfFeatureBranches: Object.fromEntries(
       featureBranches.map(({ branch }) => [
         branch,
@@ -130,6 +183,13 @@ export function readFactsOfPlan({
         ]
       }),
     ),
+    reviewCommentsToHandle: readReviewCommentsToHandle({
+      mainCheckout,
+      planFolder,
+      factsOfLeaves,
+      pollSeconds: settings.github.reviewCommentPollSeconds,
+      now,
+    }),
   }
 }
 

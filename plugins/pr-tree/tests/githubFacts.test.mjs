@@ -4,19 +4,25 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
   buildPullRequestsQuery,
+  buildReviewThreadsQuery,
   fetchPullRequestOfEachBranch,
+  fetchReviewThreadsOfPullRequests,
   GithubFailure,
   readLastPushOfBranchActivity,
   readPullRequestsAnswer,
+  readReviewThreadsAnswer,
 } from "../scripts/lib/githubFacts.mjs"
 import {
   buildCheckRun,
   buildPullRequestNode,
   buildReadyEvent,
+  buildReviewComment,
   buildReviewThread,
+  buildThreadOfComments,
   readGithubCalls,
   useGithubStandInInThisProcess,
   writeGithubAnswers,
+  writeReviewThreadAnswers,
 } from "./support/githubFixtures.mjs"
 import { createTemporaryRepo } from "./support/temporaryRepo.mjs"
 
@@ -304,4 +310,102 @@ test("a label gives when it was last put on, unless that is older than the label
     { name: "reviewed", addedAt: "2026-11-27T10:12:29Z" },
     { name: "frontend", addedAt: null },
   ])
+})
+
+test("the review threads of several pull requests are asked in one query, each pull request under its own name", () => {
+  const query = buildReviewThreadsQuery(2)
+  assert.match(
+    query,
+    /^query \(\$owner: String!, \$name: String!, \$pr0: Int!, \$pr1: Int!\) \{/,
+  )
+  assert.match(
+    query,
+    /\n {4}pr1: pullRequest\(number: \$pr1\) \{ \.\.\.reviewThreadsOfPr \}/,
+  )
+  assert.match(query, /opening: comments\(first: 1\)/)
+  assert.match(query, /latest: comments\(last: 10\)/)
+})
+
+test("a review thread gives its first comment and its last ones, each once, oldest first", (testContext) => {
+  const repo = createTemporaryRepo(testContext)
+  useGithubStandInInThisProcess(testContext, repo)
+  assert.deepEqual(fetchReviewThreadsOfPullRequests(repo.root, []), {})
+  assert.deepEqual(readGithubCalls(repo), [])
+
+  const finding = buildReviewComment({
+    id: "PRRC_1",
+    text: "The hours overflow on a phone.",
+    at: "2026-12-04T09:00:00Z",
+  })
+  const question = buildReviewComment({
+    id: "PRRC_2",
+    text: "> 🤖 _AI-generated_\n1. Wrap the hours\n2. Hide them",
+    at: "2026-12-04T09:05:00Z",
+  })
+  const lateComments = Array.from({ length: 11 }, (_, position) =>
+    buildReviewComment({
+      id: `PRRC_${position + 10}`,
+      text: `Comment ${position + 10}`,
+      at: "2026-12-04T10:00:00Z",
+      login: null,
+    }),
+  )
+  writeReviewThreadAnswers(repo, {
+    2105: [buildThreadOfComments([finding, question], true)],
+    2106: [buildThreadOfComments([finding, ...lateComments])],
+  })
+  const threadsOfPr = fetchReviewThreadsOfPullRequests(
+    repo.root,
+    [2105, 2106, 2107],
+  )
+  assert.deepEqual(threadsOfPr["2105"], {
+    author: "dev-account",
+    threads: [
+      {
+        url: "https://github.com/example-org/navixis/pull/2077#discussion_PRRC_1",
+        isResolved: true,
+        comments: [
+          {
+            id: "PRRC_1",
+            url: "https://github.com/example-org/navixis/pull/2077#discussion_PRRC_1",
+            author: "dev-account",
+            writtenAt: "2026-12-04T09:00:00Z",
+            text: "The hours overflow on a phone.",
+          },
+          {
+            id: "PRRC_2",
+            url: "https://github.com/example-org/navixis/pull/2077#discussion_PRRC_2",
+            author: "dev-account",
+            writtenAt: "2026-12-04T09:05:00Z",
+            text: "> 🤖 _AI-generated_\n1. Wrap the hours\n2. Hide them",
+          },
+        ],
+      },
+    ],
+  })
+  // The first comment, then the last 10: the one in between is not read.
+  assert.deepEqual(
+    threadsOfPr["2106"].threads[0].comments.map(({ id, author }) => [
+      id,
+      author,
+    ]),
+    [
+      ["PRRC_1", "dev-account"],
+      ...lateComments.slice(1).map(({ id }) => [id, null]),
+    ],
+  )
+  assert.deepEqual(threadsOfPr["2107"], { author: "dev-account", threads: [] })
+  assert.deepEqual(readGithubCalls(repo), ["api graphql"])
+  // A pull request whose author's account was deleted since.
+  assert.deepEqual(
+    readReviewThreadsAnswer(
+      {
+        data: {
+          repository: { pr0: { author: null, reviewThreads: { nodes: [] } } },
+        },
+      },
+      [2105],
+    ),
+    { 2105: { author: null, threads: [] } },
+  )
 })

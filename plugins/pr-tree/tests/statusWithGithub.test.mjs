@@ -60,7 +60,8 @@ test("status shows the pull request of a launched leaf, its checks and whose mov
     repo.runPrTree("", "status", "NC-1499", "--json").output,
   ).groups[0].leaves[1].steps[12]
   assert.equal(state, "waiting")
-  assert.deepEqual(readGithubCalls(repo), ["api graphql"])
+  // The pull requests, then the review threads of the open one, each asked once.
+  assert.deepEqual(readGithubCalls(repo), ["api graphql", "api graphql"])
 })
 
 test("status says so when GitHub cannot be read, and keeps what it read before", (testContext) => {

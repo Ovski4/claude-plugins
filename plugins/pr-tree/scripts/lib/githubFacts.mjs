@@ -1,6 +1,7 @@
 // @ts-check
 // What the scripts ask GitHub, through the `gh` command the developer is signed in with:
-// the pull request of each branch of a plan, and the pushes a branch received. The only
+// the pull request of each branch of a plan, the pushes a branch received, and the
+// comments of the review threads of the plan's open pull requests. The only
 // module that calls GitHub. Reading an answer is pure and apart from asking for it, so
 // that the rules are tested on answers kept as files.
 import { execFileSync } from "node:child_process"
@@ -223,6 +224,113 @@ export const readLastPushOfBranchActivity = (activities) =>
     ["push", "force_push"].includes(activity.activity_type),
   )?.timestamp ?? null
 
+/**
+ * @typedef {object} ReviewComment one comment of a review thread
+ * @property {string} id GitHub's id of it ("PRRC_kwDO…"), as `review-comment done` takes it
+ * @property {string} url
+ * @property {string | null} author its author's login; null once their account is deleted
+ * @property {string} writtenAt ISO 8601
+ * @property {string} text its Markdown, as written
+ */
+/**
+ * @typedef {object} ReviewThread
+ * @property {string} url the address of its first comment, which opens the thread
+ * @property {boolean} isResolved
+ * @property {ReviewComment[]} comments oldest first: its first comment and its last
+ *   ones, up to REVIEW_COMMENTS_READ_PER_THREAD; those in between are not read
+ */
+/**
+ * @typedef {object} ReviewThreadsOfPr
+ * @property {string | null} author the login of the pull request's author; null once
+ *   their account is deleted
+ * @property {ReviewThread[]} threads its last review threads, up to
+ *   REVIEW_THREADS_READ_PER_PR, oldest first
+ */
+
+// The review threads are asked every 30 seconds by default, and GitHub prices a query by
+// the connections it may return: each thread costs two connections of comments. 50
+// threads leave room for a leaf's pull request; the last 10 comments of a thread hold
+// the exchange being answered, its first one the finding it is about.
+const REVIEW_THREADS_READ_PER_PR = 50
+const REVIEW_COMMENTS_READ_PER_THREAD = 10
+
+/**
+ * One query for the review threads of several pull requests, each asked under its own
+ * name, "pr0", "pr1". The numbers travel as variables.
+ * @param {number} prCount
+ * @returns {string} the GraphQL query; its variables are $owner, $name, $pr0…
+ */
+export function buildReviewThreadsQuery(prCount) {
+  const positions = Array.from({ length: prCount }, (_, position) => position)
+  return [
+    `query ($owner: String!, $name: String!, ${positions.map((position) => `$pr${position}: Int!`).join(", ")}) {`,
+    "  repository(owner: $owner, name: $name) {",
+    ...positions.map(
+      (position) =>
+        `    pr${position}: pullRequest(number: $pr${position}) { ...reviewThreadsOfPr }`,
+    ),
+    "  }",
+    "}",
+    "fragment reviewThreadsOfPr on PullRequest {",
+    "  author { login }",
+    `  reviewThreads(last: ${REVIEW_THREADS_READ_PER_PR}) { nodes {`,
+    "    isResolved",
+    "    opening: comments(first: 1) { nodes { ...reviewComment } }",
+    `    latest: comments(last: ${REVIEW_COMMENTS_READ_PER_THREAD}) { nodes { ...reviewComment } }`,
+    "  } }",
+    "}",
+    "fragment reviewComment on PullRequestReviewComment { id url body createdAt author { login } }",
+  ].join("\n")
+}
+
+/**
+ * @param {any} comment a review comment as the query returns it
+ * @returns {ReviewComment}
+ */
+const readReviewComment = (comment) => ({
+  id: comment.id,
+  url: comment.url,
+  author: comment.author?.login ?? null,
+  writtenAt: comment.createdAt,
+  text: comment.body,
+})
+
+/**
+ * @param {any} thread a review thread as the query returns it
+ * @returns {ReviewThread}
+ */
+function readReviewThread(thread) {
+  const [opening] = thread.opening.nodes
+  // A thread of a few comments returns its first one in both lists.
+  const latest = thread.latest.nodes.filter(
+    (/** @type {any} */ comment) => comment.id !== opening.id,
+  )
+  return {
+    url: opening.url,
+    isResolved: thread.isResolved,
+    comments: [opening, ...latest].map(readReviewComment),
+  }
+}
+
+/**
+ * @param {any} answer what GitHub answered to the query of buildReviewThreadsQuery
+ * @param {number[]} numbers the pull requests asked, in the query's order
+ * @returns {Record<string, ReviewThreadsOfPr>} per pull request's number
+ */
+export const readReviewThreadsAnswer = (answer, numbers) =>
+  Object.fromEntries(
+    numbers.map((number, position) => {
+      const pullRequest = answer.data.repository[`pr${position}`]
+      return [
+        String(number),
+        {
+          author: pullRequest.author?.login ?? null,
+          threads: pullRequest.reviewThreads.nodes.map(readReviewThread),
+        },
+      ]
+    }),
+  )
+
 /** GitHub could not be asked, or refused: not signed in, no network, a rate limit. */
 export class GithubFailure extends Error {}
 
@@ -330,4 +438,33 @@ export function fetchPullRequestOfEachBranch(repoFolder, branches) {
         // Left null: the rule that needs the last push says what it falls back on.
       }
   return prOfBranch
+}
+
+/**
+ * Asks GitHub for the review threads of several pull requests, in one query.
+ * @param {string} repoFolder a checkout of the repo
+ * @param {number[]} numbers the pull requests; none asks nothing
+ * @returns {Record<string, ReviewThreadsOfPr>} per pull request's number
+ * @throws {GithubFailure}
+ */
+export function fetchReviewThreadsOfPullRequests(repoFolder, numbers) {
+  if (numbers.length === 0) return {}
+  return readReviewThreadsAnswer(
+    runGh(repoFolder, [
+      "api",
+      "graphql",
+      "-F",
+      "owner={owner}",
+      "-F",
+      "name={repo}",
+      "-f",
+      `query=${buildReviewThreadsQuery(numbers.length)}`,
+      // -F sends a number as a number, as the query's Int! asks.
+      ...numbers.flatMap((number, position) => [
+        "-F",
+        `pr${position}=${number}`,
+      ]),
+    ]),
+    numbers,
+  )
 }
