@@ -6,5 +6,6 @@
     "name": "Baptiste Bouchereau",
     "url": "https://github.com/ovski4"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "skills": "./adapters/claude-code/skills/"
 }

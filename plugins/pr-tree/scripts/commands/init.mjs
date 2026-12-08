@@ -13,22 +13,21 @@ import {
   SETTINGS_PATH,
 } from "../lib/settings.mjs"
 
+const CLAUDE_CODE_TOOLS_FILE = new URL(
+  "../../adapters/claude-code/settings.tools.json",
+  import.meta.url,
+)
+
 /**
- * The settings a repo starts from: no package yet, and Claude Code as the tool, a cheaper
- * model writing and a stronger one reviewing.
+ * @returns {object} the settings a repo starts from: no package yet, and Claude Code as
+ *   the tool, with the models and the step names its adapter gives
  */
-const STARTING_SETTINGS = {
+const buildStartingSettings = () => ({
   mainBranch: "main",
   packages: {},
-  tools: {
-    "claude-code": {
-      label: "Claude Code",
-      models: { orchestrator: "opus", agent: "sonnet", review: "opus" },
-      steps: { simplify: "/simplify", review: "/code-review medium" },
-    },
-  },
+  tools: JSON.parse(fs.readFileSync(CLAUDE_CODE_TOOLS_FILE, "utf8")),
   defaultTool: "claude-code",
-}
+})
 
 /** @type {import("../cli.mjs").Command} */
 export const initCommand = {
@@ -51,7 +50,7 @@ export const initCommand = {
     const outcomes = [
       writeUnlessThere(
         SETTINGS_PATH,
-        `${JSON.stringify(STARTING_SETTINGS, null, 2)}\n`,
+        `${JSON.stringify(buildStartingSettings(), null, 2)}\n`,
       ),
       writeUnlessThere(BRIEF_FIXED_PATH, readDefaultBriefFixed()),
     ]
