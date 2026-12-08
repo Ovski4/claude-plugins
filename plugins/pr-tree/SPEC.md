@@ -2425,6 +2425,10 @@ Left out of this batch, to judge again after M5's acceptance: a dry run of each 
 
 § 29.4 added: the two skills, the tool's default mapping and `adapters/README.md`. The skills' folder is the developer's choice of 2026-12-08 (`adapters/claude-code/skills/`, named by `skills` in `plugin.json`).
 
+### 26.19 2026-12-08 — The plugin is in the marketplace
+
+§ 29.5 added. As Q2 was answered (§ 26.3): `pr-tree` joins `.claude-plugin/marketplace.json` with M5, at version 0.1.0.
+
 ## 27. M2 and M3 as built: departures and gaps filled
 
 Written 2026-12-02, when M3 (§ 18) was finished on the branch `pr-tree`. As § 25 does for M1, this section records where the code departs from the sections above or fills a gap they left. **This section wins over the one it names.** The steps are named by their id: the checklist has 14 steps since `smoke` was added (§ 26.3, Q7), so the numbers of § 8.1 are one short from `simplify` on.
@@ -2773,3 +2777,12 @@ Not shown yet: a fresh agent that plans and runs a story from these two files al
 | § 14.2         | `tests/claudeCodeAdapter.test.mjs` fails when a skill does not point to its instruction file, names a command the CLI does not have, holds a sentence of its instruction file, or passes 40 lines.                                                                                                                                                         | A rule copied into a skill is a rule another tool does not get.                                                                                                  |
 
 Not shown yet: the two commands appearing in a Claude Code session that installed the plugin. `claude plugin validate` passes on the folder; the install waits for the plugin's entry in the marketplace.
+
+### 29.5 The README and the marketplace
+
+| Amends     | As built                                                                                                                                                                                                                                                                                          | Why                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| § 14.2, Q2 | `pr-tree` is the fourth plugin of `.claude-plugin/marketplace.json`, and a row of the repository's README. Its version stays 0.1.0: it is the first one published.                                                                                                                                | Q2.                                                                |
+| § 14.2     | The plugin's README gains the install lines and "Use it in Claude Code": the two commands by their full names, `/pr-tree:pr-tree-plan` and `/pr-tree:pr-tree-run`, what each skill is, and where a repo's and a developer's own rules go. Its code section names `instructions/` and `adapters/`. | The README is for people; no rule of the job lives in it (§ 14.1). |
+
+Shown on 2026-12-08: `claude plugin validate` passes on the marketplace and on the plugin; installed from the marketplace into an empty configuration folder, the plugin is enabled, its two `SKILL.md` are in the installed copy, and the installed `bin/pr-tree.mjs` runs `settings check` on a repo. Not shown: the two commands listed in a session, which needs a signed-in session started after the install.

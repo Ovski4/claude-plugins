@@ -5,7 +5,7 @@ draft PR each. `pr-tree` keeps, for each leaf, the checklist of what its agent d
 the proof of each step, so that the developer and the session that orchestrates the agents
 know what happened without rebuilding it by hand.
 
-The full design is in [SPEC.md](SPEC.md). **Its first four steps are built** (SPEC § 18):
+The full design is in [SPEC.md](SPEC.md). **Its first five steps are built** (SPEC § 18):
 
 - **the core** (M1): an agent records its steps from its worktree, a gate refuses the PR
   while a step is missing, and `status` prints each leaf's checklist;
@@ -17,10 +17,42 @@ The full design is in [SPEC.md](SPEC.md). **Its first four steps are built** (SP
 - **the loop** (M4): the page sends the developer's moves (corrections, approval,
   answers, changes asked, the wave picked) to the plan's inbox; `next` and `wait` tell
   the orchestrator what to do, and `launch`, `check`, `question apply` and `cleanup` do
-  it. It is accepted on throwaway repos; its run on a real story is still to come.
+  it. It is accepted on a real story of 14 leaves;
+- **the instructions and the Claude Code adapter** (M5): two files say all an
+  orchestrator does to plan and to run a story, whatever the AI tool, and two skills
+  give them to Claude Code. A story planned and run by a session that read nothing else
+  is still to come.
 
-The skills that teach the orchestrator and the agents to use it (M5) are not built yet;
-the last section lists what else is not.
+The last section lists what is not built.
+
+## Install
+
+In Claude Code:
+
+```
+/plugin marketplace add ovski4/claude-plugins
+/plugin install pr-tree@ovski4
+```
+
+Then start a new session: the plugin loads when a session starts.
+
+## Use it in Claude Code
+
+Once per repo, run `pr-tree init` (below) and fill `.pr-tree/settings.json`. Then, for a
+story:
+
+| Command                                                | What Claude does                                                                                                                                                                                                    |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/pr-tree:pr-tree-plan <story> [approved specs file]…` | Reads the specs and the code, writes the plan, has it checked, and gives you the page where you correct and approve it.                                                                                             |
+| `/pr-tree:pr-tree-run <story>`                         | Launches one background agent per leaf you pick, checks each report, carries your answers and your review comments to follow-up agents, and cleans up after each merge. You answer, review and merge: nothing else. |
+
+Each skill is a few lines: it tells Claude to read `instructions/plan.md` or
+`instructions/run.md`, which hold every rule of the job, then says how their words are
+done in Claude Code (`adapters/claude-code/`). Another AI tool gets the same
+instructions through an adapter of its own: [adapters/README.md](adapters/README.md).
+
+What your agents must know of your repo goes in `.pr-tree/brief-fixed.md`; your own
+standing rules, in `standingRules` of your preferences (see Settings).
 
 Two rules run through everything:
 
@@ -430,6 +462,9 @@ branch.
 
 ```
 bin/pr-tree.mjs           the command
+instructions/             all an orchestrator reads to plan a story (plan.md) and to run it (run.md)
+adapters/                 per AI tool: how it loads the instructions and starts an agent
+  claude-code/              its two skills, and the entry of the settings' `tools` that init writes
 scripts/
   cli.mjs                 finds the command asked, turns how it stops into an exit code
   commands/               one file per command: reads, calls lib, writes, prints
