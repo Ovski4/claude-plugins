@@ -256,7 +256,7 @@ test("a follow-up to launch, a merged leaf to clean up, an agent that left no tr
       "3. launch-follow-up: the developer asked for changes on the leaf 9, « Gone. », and the plan no longer has it",
       "   Do: tell the developer, then: pr-tree inbox done NC-1499 20261127T084500000Z-00-changes-requested-a1b2c3",
       "4. cleanup: the leaf 2 is merged, and this clone still has its worktree and its branch",
-      "   Do: pr-tree cleanup 2 --story NC-1499",
+      "   Do: pr-tree cleanup 2 --story NC-1499; it checks by itself that no process runs from the worktree, and refuses when one does: stopping them (--stop-processes) is the developer's call, ask them first",
       "5. stalled: the agent of the leaf 4 left no commit and no recorded run for 40 minutes",
       '   Do: look at the agent; if it died: pr-tree launch 4 --story NC-1499 --end "<why>"',
       "6. retarget: the leaf 2, which the leaf 3 is stacked on, is merged, and the pull request #2103 still targets NC-1434-seed-serial-selection",
@@ -402,11 +402,11 @@ test("a feature branch whose leaves are all merged asks for its pull request, un
         "1. open-integration-pr: every leaf of feature/NC-1499 is merged, and the branch has no pull request into main",
         "   Do: open the pull request of feature/NC-1499 into main, through the repo's own procedure for pull requests",
         "2. cleanup: the leaf 4 is merged, and this clone still has its branch",
-        "   Do: pr-tree cleanup 4 --story NC-1499",
+        "   Do: pr-tree cleanup 4 --story NC-1499; it checks by itself that no process runs from the worktree, and refuses when one does: stopping them (--stop-processes) is the developer's call, ask them first",
       ],
       [
         "1. cleanup: the leaf 4 is merged, and this clone still has its branch",
-        "   Do: pr-tree cleanup 4 --story NC-1499",
+        "   Do: pr-tree cleanup 4 --story NC-1499; it checks by itself that no process runs from the worktree, and refuses when one does: stopping them (--stop-processes) is the developer's call, ask them first",
       ],
     ],
   )

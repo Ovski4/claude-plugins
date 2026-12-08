@@ -22,7 +22,7 @@ import {
   isWrittenAddress,
   listPlans,
 } from "./routes.mjs"
-import { LOCAL_ADDRESS, TOKEN_HEADER } from "./serverFile.mjs"
+import { drawToken, LOCAL_ADDRESS, TOKEN_HEADER } from "./serverFile.mjs"
 import { createStateFeeds } from "./stateFeeds.mjs"
 
 /** What every answer carries: nothing is kept by the browser nor sent on to other sites. */
@@ -143,6 +143,8 @@ function answerPage(mainCheckout, storyAsked, token) {
  * @param {number} input.port the port to listen on; 0 for any free one
  * @param {boolean} input.canTryNextPorts whether a taken port makes the next ones be
  *   tried, or the start fail
+ * @param {string} [input.token] what every request must carry; drawn when none is
+ *   given
  * @param {number} [input.refreshMs] how often the state of a story a page listens to is
  *   computed again
  * @param {number} [input.heartbeatMs] how often a listening page is told the server is alive
@@ -156,11 +158,11 @@ export async function startServer({
   homeFolder,
   port,
   canTryNextPorts,
+  token = drawToken(),
   refreshMs = 10_000,
   heartbeatMs = 15_000,
   reuseMs = 1000,
 }) {
-  const token = crypto.randomBytes(24).toString("base64url")
   const stateFeeds = createStateFeeds({
     mainCheckout,
     refreshMs,

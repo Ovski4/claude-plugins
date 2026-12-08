@@ -1,7 +1,8 @@
 // @ts-check
 // pr-tree inbox: the items of a plan's inbox, from a shell.
 // - inbox add <story> --type <type> …: writes an item the developer gave in the chat,
-//   as the page does when they give it there;
+//   as the page does when they give it there; before a pick of leaves is refused for
+//   a needed leaf not merged, GitHub is asked at once about that leaf;
 // - inbox list <story> [--all]: prints the items the orchestrator has not acted on yet,
 //   or all of them;
 // - inbox done <story> <id>: marks an item as acted on.
@@ -16,6 +17,10 @@ import {
   readInboxItems,
 } from "../lib/inbox.mjs"
 import { openStoryPlan } from "../lib/mainCheckout.mjs"
+import {
+  describeMergesNotAskedAgain,
+  readStateOnceNeededMergesAreAsked,
+} from "../lib/neededMerges.mjs"
 
 /**
  * @param {string | undefined} word a value of the command line
@@ -63,13 +68,42 @@ export const inboxAddCommand = {
       currentFolder,
       story,
     )
+    const itemAsGiven = readGivenItem(options, plan)
+    const readState = buildStateReader({
+      mainCheckout,
+      planFolder,
+      plan,
+      settings,
+    })
+    /** @type {string | null} */
+    let githubFailureOnNeededMerges = null
     const [item] = await keepGivenItems({
-      itemsAsGiven: [readGivenItem(options, plan)],
+      itemsAsGiven: [itemAsGiven],
       via: "chat",
       settings,
       planFolder,
       plan,
-      readState: buildStateReader({ mainCheckout, planFolder, plan, settings }),
+      // A request for changes reads the state too, and names no leaf to launch.
+      readState() {
+        const { state, githubFailure } = readStateOnceNeededMergesAreAsked({
+          mainCheckout,
+          planFolder,
+          state: readState(),
+          leafIds:
+            /** @type {string[] | undefined} */ (itemAsGiven.leaves) ?? [],
+          readState,
+        })
+        githubFailureOnNeededMerges = githubFailure
+        return state
+      },
+    }).catch((error) => {
+      throw githubFailureOnNeededMerges !== null &&
+        error instanceof CommandFailure
+        ? new CommandFailure(
+            `${error.message}\n${describeMergesNotAskedAgain(githubFailureOnNeededMerges)}`,
+            error.exitCode,
+          )
+        : error
     })
     print(`Kept in the inbox of ${story}: ${describeInboxItem(item)}`)
   },

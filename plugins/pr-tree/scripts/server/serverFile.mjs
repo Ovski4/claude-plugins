@@ -1,7 +1,9 @@
 // @ts-check
-// server.json: what tells a clone that its server runs, and where. Written when the
-// server starts and removed when it stops, so that a second `pr-tree serve` finds the
-// first instead of starting another.
+// server.json: what tells a clone where its server runs, and the token of its page.
+// Written when the server starts, so that a second `pr-tree serve` finds the first
+// instead of starting another; kept when it stops, so that the next start takes the
+// same token and the address the developer kept still opens the page.
+import crypto from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
 import { readJsonFileIfThere } from "../lib/jsonFiles.mjs"
@@ -11,7 +13,8 @@ import { LOCAL_FOLDER } from "../lib/settings.mjs"
  * @typedef {object} ServerFile
  * @property {number} port
  * @property {number} pid the process of the server
- * @property {string} token what every request must carry, random per start
+ * @property {string} token what every request must carry: random, and the same from
+ *   one start to the next while the file is there
  * @property {string} startedAt ISO 8601 in UTC
  */
 
@@ -21,6 +24,12 @@ export const LOCAL_ADDRESS = "127.0.0.1"
 export const TOKEN_HEADER = "x-pr-tree-token"
 // How long a server named by server.json is given to answer before it is taken for gone.
 const LONGEST_WAIT_FOR_RUNNING_SERVER_MS = 2000
+
+// What `drawToken` gives: 24 random bytes in base64url.
+const TOKEN_FORM = /^[\w-]{32}$/
+
+/** @returns {string} a token nothing can guess */
+export const drawToken = () => crypto.randomBytes(24).toString("base64url")
 
 /** @param {string} mainCheckout */
 const locateServerFile = (mainCheckout) =>
@@ -58,19 +67,30 @@ export async function findRunningServer(mainCheckout) {
 
 /**
  * @param {string} mainCheckout
+ * @returns {string | null} the token of the clone's last server; null when no
+ *   server.json is there, or when what it holds as a token is not one `drawToken`
+ *   could have given
+ */
+export function readKeptToken(mainCheckout) {
+  /** @type {{ token?: unknown } | null} */
+  const serverFile = readJsonFileIfThere(locateServerFile(mainCheckout))
+  const keptToken = serverFile?.token
+  return typeof keptToken === "string" && TOKEN_FORM.test(keptToken)
+    ? keptToken
+    : null
+}
+
+/**
+ * @param {string} mainCheckout
  * @param {ServerFile} serverFile
  */
 export function writeServerFile(mainCheckout, serverFile) {
   const file = locateServerFile(mainCheckout)
   fs.mkdirSync(path.dirname(file), { recursive: true })
   // It holds the token: only the developer's own account reads it, from its first byte.
-  // The file a server that was killed left behind may be readable by others: removed.
+  // The file of the last server may be readable by others: removed.
   fs.rmSync(file, { force: true })
   fs.writeFileSync(file, `${JSON.stringify(serverFile, null, 2)}\n`, {
     mode: 0o600,
   })
 }
-
-/** @param {string} mainCheckout */
-export const removeServerFile = (mainCheckout) =>
-  fs.rmSync(locateServerFile(mainCheckout), { force: true })

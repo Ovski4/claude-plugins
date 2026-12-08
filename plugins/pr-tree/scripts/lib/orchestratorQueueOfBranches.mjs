@@ -154,7 +154,7 @@ export function listItemsOfBranches({
           type: "cleanup",
           leaf: leaf.id,
           reason: `the leaf ${leaf.id} is merged, and this clone still has ${[hasWorktree && "its worktree", hasLocalBranch && "its branch"].filter(Boolean).join(" and ")}`,
-          action: `pr-tree cleanup ${leaf.id} --story ${story}`,
+          action: `pr-tree cleanup ${leaf.id} --story ${story}; it checks by itself that no process runs from the worktree, and refuses when one does: stopping them (--stop-processes) is the developer's call, ask them first`,
         })
       if (leaf.launch.live) {
         const minutesWithoutTrace = countMinutesWithoutTrace(

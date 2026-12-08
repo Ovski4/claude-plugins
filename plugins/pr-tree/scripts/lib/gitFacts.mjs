@@ -195,6 +195,15 @@ export function readWorktreeState(worktree) {
 }
 
 /**
+ * @param {string} folder a folder that exists
+ * @returns {boolean} whether Git works in it as the root of a checkout: false for a
+ *   subfolder of a checkout, and for a folder outside any, as a removed worktree's
+ *   folder is once something wrote there again
+ */
+export const isCheckoutRoot = (folder) =>
+  tryGit(folder, "rev-parse", "--show-prefix") === ""
+
+/**
  * Whether a tracked file of the worktree holds an edit that is not committed, staged or
  * not. Git compares every tracked file: asked only by the commands that need the answer.
  * @param {string} worktree

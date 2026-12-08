@@ -233,11 +233,26 @@ test("wait ends on the developer's submitted review comments, all of a pull requ
     text: "🤖 Hidden in 4d5e6f7.",
     at: new Date().toISOString(),
   })
+  const threadWithReply = [...threadWithSecondAnswer, reply]
   writeReviewThreadAnswers(repo, {
-    2105: [buildThreadOfComments([...threadWithSecondAnswer, reply])],
+    2105: [buildThreadOfComments(threadWithReply)],
   })
   assert.doesNotMatch(
     repo.runPrTree("", "next", "NC-1499").output,
     /review-comment/,
+  )
+
+  // A comment that asks for nothing is marked handled alone.
+  const thanks = buildReviewComment({
+    id: "PRRC_7",
+    text: "Thanks.",
+    at: new Date().toISOString(),
+  })
+  writeReviewThreadAnswers(repo, {
+    2105: [buildThreadOfComments([...threadWithReply, thanks])],
+  })
+  assert.equal(
+    markHandled("PRRC_7"),
+    "0 The review comment PRRC_7 is handled.\n",
   )
 })

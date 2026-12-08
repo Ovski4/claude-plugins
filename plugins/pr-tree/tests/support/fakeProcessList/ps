@@ -1,0 +1,3 @@
+#!/bin/sh
+# The name the scripts call this command by: see fakeProcessList.mjs.
+exec node "${0%/*}/fakeProcessList.mjs" ps "$@"

@@ -7,8 +7,10 @@ import path from "node:path"
 import { test } from "node:test"
 import { isLaunchLive, readLaunches } from "../scripts/lib/launches.mjs"
 import { findFreeSlot, listLaunchProblems } from "../scripts/lib/launching.mjs"
+import { readStateOnceNeededMergesAreAsked } from "../scripts/lib/neededMerges.mjs"
 import {
   buildPullRequestNode,
+  readGithubCalls,
   writeGithubAnswers,
 } from "./support/githubFixtures.mjs"
 import { buildLeaf, buildPlan } from "./support/planFixtures.mjs"
@@ -395,6 +397,117 @@ test("a leaf planned as stacked whose parent is merged meanwhile starts from its
   assert.match(
     readText("briefs/4.2.md"),
     /^- The PR targets `feature\/NC-1520`\.$/m,
+  )
+})
+
+test("before refusing a leaf for a needed leaf not merged, launch and a pick of leaves ask GitHub about that leaf at once", (testContext) => {
+  const { repo, runPlan } = createRepoWithRemote(testContext)
+  runPlan("approve", "NC-1499", "--authorization", "Go ahead.")
+  repo.runPrTree("", "branch", "NC-1499")
+  repo.runPrTree("", "launch", "4.1")
+  /** @param {Parameters<typeof buildPullRequestNode>[0]} changes */
+  const answerPullRequestOfNeededLeaf = (changes) =>
+    writeGithubAnswers(repo, {
+      pullRequests: {
+        "NC-1520-planning-types": [
+          buildPullRequestNode({
+            number: 2201,
+            base: "feature/NC-1520",
+            ...changes,
+          }),
+        ],
+      },
+    })
+  /** @param {string[]} words what follows "pr-tree" */
+  const run = (...words) => {
+    const { exitCode, output, errorOutput } = repo.runPrTree("", ...words)
+    return `${exitCode} ${output}${errorOutput}`
+  }
+  const pickLeafThatWaits = () =>
+    run("inbox", "add", "NC-1499", "--type", "wave-picked", "--leaves", "4.2")
+  const LAUNCH_REFUSED =
+    "2 The leaf 4.2 of NC-1499 cannot be launched now:\n- it needs leaves that are not merged yet: 4.1\n"
+  const PICK_REFUSED =
+    '2 The item is refused:\n- the leaf 4.2 cannot be launched now: its status is "blocked"\n'
+
+  answerPullRequestOfNeededLeaf({})
+  // The poll every command reuses for the settings' `github.pollSeconds`.
+  repo.runPrTree("", "status", "NC-1499")
+  const callCountOfPoll = readGithubCalls(repo).length
+  // What names no leaf to launch asks GitHub nothing more than the poll.
+  assert.equal(
+    run(
+      "inbox",
+      "add",
+      "NC-1499",
+      "--type",
+      "changes-requested",
+      "--leaf",
+      "4.2",
+      "--words",
+      "Rename it.",
+    ),
+    "2 The item is refused:\n- the leaf 4.2 has no pull request to change\n",
+  )
+  assert.equal(readGithubCalls(repo).length, callCountOfPoll)
+  assert.equal(run("launch", "4.2"), LAUNCH_REFUSED)
+  assert.equal(pickLeafThatWaits(), PICK_REFUSED)
+  assert.equal(readGithubCalls(repo).length, callCountOfPoll + 2)
+
+  const GITHUB_NOT_ASKED =
+    "GitHub could not be asked again whether the needed leaves are merged by now, so this is what it last said: gh: not logged in. Run the command again.\n"
+  writeGithubAnswers(repo, { failure: "gh: not logged in" })
+  assert.equal(run("launch", "4.2"), `${LAUNCH_REFUSED}- ${GITHUB_NOT_ASKED}`)
+  assert.equal(pickLeafThatWaits(), `${PICK_REFUSED}${GITHUB_NOT_ASKED}`)
+
+  // Merged since the poll, which still says "open".
+  answerPullRequestOfNeededLeaf({
+    isDraft: false,
+    state: "MERGED",
+    mergedAt: "2026-11-27T11:00:00Z",
+  })
+  assert.match(
+    pickLeafThatWaits(),
+    /^0 Kept in the inbox of NC-1499: .*leaves: \["4\.2"\]\n$/,
+  )
+  assert.match(
+    run("launch", "4.2"),
+    /^0 The leaf 4\.2 is launched in slot 0: worktree .*\/NC-1499-day-timeline, branch NC-1520-day-timeline created from origin\/feature\/NC-1520\.\n/,
+  )
+})
+
+test("a mistake of the code while GitHub is asked about a needed leaf stops the command with the mistake", () => {
+  const leafOfState = { status: "merged", needs: [], launch: { branch: null } }
+  const state = /** @type {import("../scripts/lib/computeState.mjs").State} */ (
+    /** @type {unknown} */ ({
+      groups: [
+        {
+          leaves: [
+            { ...leafOfState, id: "4.1", launch: { branch: "NC-1520-types" } },
+            {
+              ...leafOfState,
+              id: "4.2",
+              status: "blocked",
+              needs: [{ leaf: "4.1", met: false }],
+            },
+          ],
+        },
+      ],
+    })
+  )
+  assert.throws(
+    () =>
+      readStateOnceNeededMergesAreAsked({
+        mainCheckout: "/repo",
+        planFolder: "/repo/.pr-tree/local/plans/NC-1499",
+        state,
+        leafIds: ["4.2"],
+        readState: () => state,
+        refreshPullRequest() {
+          throw new TypeError("a mistake of the code")
+        },
+      }),
+    TypeError,
   )
 })
 

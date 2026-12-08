@@ -15,6 +15,12 @@ const PR_TREE_COMMAND = fileURLToPath(
 // A stand-in for GitHub's command, first on the PATH of every command the tests run: no
 // test reaches the network. It answers from the files of `githubAnswersFolder`.
 const FAKE_GH_FOLDER = fileURLToPath(new URL("./fakeGh", import.meta.url))
+// Stand-ins for `ps` and `lsof`, on the PATH as the one for GitHub's command is: no
+// test reads the processes of the machine. They answer from the files of
+// `processListFolder`.
+const FAKE_PROCESS_LIST_FOLDER = fileURLToPath(
+  new URL("./fakeProcessList", import.meta.url),
+)
 
 /** A time as the scripts write it: ISO 8601 in UTC. */
 export const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
@@ -26,6 +32,9 @@ export const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
  * @property {string} githubAnswersFolder where a test writes what GitHub answers:
  *   pullRequests.json, activity.json, failure.txt (see tests/support/fakeGh/gh); empty,
  *   GitHub has no pull request. The calls made are listed in its calls.log
+ * @property {string} processListFolder where a test writes the processes that run on
+ *   the machine: processes.json, failure.txt (see
+ *   tests/support/fakeProcessList/fakeProcessList.mjs); empty, none runs
  * @property {NodeJS.ProcessEnv} environment what the commands run with
  * @property {(folder: string, ...gitArguments: string[]) => string} git runs Git in a
  *   folder given from the root ("" for the root itself) or as an absolute path
@@ -58,11 +67,16 @@ export function createTemporaryRepo(testContext) {
   fs.mkdirSync(root)
   fs.mkdirSync(homeFolder)
   fs.mkdirSync(githubAnswersFolder)
+  const processListFolder = path.join(temporaryFolder, "processes")
+  fs.mkdirSync(processListFolder)
   const environment = {
     ...process.env,
     HOME: homeFolder,
-    PATH: `${FAKE_GH_FOLDER}${path.delimiter}${process.env.PATH}`,
+    PATH: [FAKE_GH_FOLDER, FAKE_PROCESS_LIST_FOLDER, process.env.PATH].join(
+      path.delimiter,
+    ),
     PR_TREE_FAKE_GH: githubAnswersFolder,
+    PR_TREE_FAKE_PROCESS_LIST: processListFolder,
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_SYSTEM: "/dev/null",
     GIT_AUTHOR_NAME: "Test Developer",
@@ -94,6 +108,7 @@ export function createTemporaryRepo(testContext) {
     root,
     homeFolder,
     githubAnswersFolder,
+    processListFolder,
     environment,
     git,
     write,

@@ -1,6 +1,7 @@
 // @ts-check
 // pr-tree launch <leaf> [--story <story>]: prepares a leaf for its agent. It checks that
-// the leaf may be launched now, creates its worktree on its own branch, gives it a free
+// the leaf may be launched now (GitHub is asked at once about a needed leaf that the
+// last poll did not see merged), creates its worktree on its own branch, gives it a free
 // slot, writes its brief with what is only known now, and records the launch. Starting
 // the agent is the orchestrator's act, with the brief as the agent's only context.
 // With --end, --agent or --usage it notes something of the leaf's last launch instead:
@@ -38,6 +39,10 @@ import {
   readLaunches,
 } from "../lib/launches.mjs"
 import { openLeafOfPlan } from "../lib/mainCheckout.mjs"
+import {
+  describeMergesNotAskedAgain,
+  readStateOnceNeededMergesAreAsked,
+} from "../lib/neededMerges.mjs"
 import { launchFollowUp } from "./launchFollowUp.mjs"
 import { listAnswersForBriefOf, readQuestions } from "../lib/questions.mjs"
 
@@ -123,7 +128,7 @@ export const launchCommand = {
           noted: { end, agent, usage },
         }).join("\n"),
       )
-    const state = readState()
+    const stateAsLastPolled = readState()
     if (whatFollowUpDoes !== undefined)
       return print(
         launchFollowUp({
@@ -133,16 +138,28 @@ export const launchCommand = {
           plan,
           leaf,
           settings,
-          state,
+          state: stateAsLastPolled,
           whatToDo: whatFollowUpDoes,
           questionId: options.question,
         }).join("\n"),
       )
 
     const cannotLaunchHeading = `The leaf ${leafId} of ${story} cannot be launched now`
+    const { state, githubFailure } = readStateOnceNeededMergesAreAsked({
+      mainCheckout,
+      planFolder,
+      state: stateAsLastPolled,
+      leafIds: [leafId],
+      readState,
+    })
     failOnProblems(
       cannotLaunchHeading,
-      listLaunchProblems({ plan, leaf, state, kind: "first-run" }),
+      [
+        ...listLaunchProblems({ plan, leaf, state, kind: "first-run" }),
+        ...(githubFailure === null
+          ? []
+          : [describeMergesNotAskedAgain(githubFailure)]),
+      ],
       EXIT_CODE_NOT_USABLE,
     )
     // A leaf planned as stacked whose parent's pull request is merged meanwhile starts

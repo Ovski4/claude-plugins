@@ -1,6 +1,6 @@
 // @ts-check
 // `pr-tree serve` run as a real process: it prints the address to open, tells a second
-// `serve` where it runs, and leaves nothing behind once stopped.
+// `serve` where it runs, and keeps its token for its next start.
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
 import fs from "node:fs"
@@ -48,7 +48,7 @@ async function startServeCommand(repo, ...words) {
   }
 }
 
-test("serve prints the address of the page, tells a second serve where it runs, and removes its file when stopped", async (testContext) => {
+test("serve prints the address of the page, tells a second serve where it runs, and keeps its token until a new one is asked for", async (testContext) => {
   const { repo, runPlan } = createRepoWithFilledPlan(testContext)
   runPlan("render", "NC-1499")
   const serverFile = path.join(repo.root, ".pr-tree/local/server.json")
@@ -84,8 +84,39 @@ test("serve prints the address of the page, tells a second serve where it runs, 
     errorOutput: "",
   })
 
+  assert.deepEqual(repo.runPrTree("", "serve", "--new-token"), {
+    exitCode: 2,
+    output: "",
+    errorOutput: `The server of this clone already runs (process ${pid}), and keeps its token while it does: stop it, then run pr-tree serve --new-token.\n`,
+  })
+
   assert.equal(await serve.stop("SIGTERM"), 0)
-  assert.equal(fs.existsSync(serverFile), false)
+  /** @returns {string} the token of the server.json a stopped server leaves */
+  const readKeptToken = () =>
+    JSON.parse(fs.readFileSync(serverFile, "utf8")).token
+  assert.equal(readKeptToken(), token)
+
+  // Started again, the server answers at the address the developer kept, whatever
+  // its port: only the token is checked here, the port being any free one.
+  const startedAgain = await startServeCommand(repo, "--port", "0")
+  testContext.after(() => startedAgain.stop("SIGKILL"))
+  assert.equal(new URL(startedAgain.pageUrl).searchParams.get("t"), token)
+  assert.equal(fs.statSync(serverFile).mode & 0o777, 0o600)
+  assert.equal(await startedAgain.stop("SIGTERM"), 0)
+
+  const withNewToken = await startServeCommand(
+    repo,
+    "--port",
+    "0",
+    "--new-token",
+  )
+  testContext.after(() => withNewToken.stop("SIGKILL"))
+  const newToken = new URL(withNewToken.pageUrl).searchParams.get("t")
+  assert.match(String(newToken), /^[\w-]{32}$/)
+  assert.notEqual(newToken, token)
+  assert.equal((await fetch(withNewToken.pageUrl)).status, 200)
+  assert.equal(await withNewToken.stop("SIGTERM"), 0)
+  assert.equal(readKeptToken(), newToken)
 })
 
 test("serve refuses a port that is not one, and a port asked for that is taken", async (testContext) => {
