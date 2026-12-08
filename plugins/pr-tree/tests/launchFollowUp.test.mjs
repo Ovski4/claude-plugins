@@ -174,10 +174,20 @@ test("a follow-up takes up a reported leaf in its worktree, with a short brief t
     seconds: 140,
   })
 
-  // A follow-up ended, then a PR left a draft and one merged.
+  // A follow-up ended, then a PR left a draft and one merged. In a repo that turned the
+  // review step off meanwhile, the next follow-up has no review of its own commits.
+  const settingsFile = path.join(repo.root, ".pr-tree/settings.json")
+  repo.write(settingsFile, {
+    ...JSON.parse(fs.readFileSync(settingsFile, "utf8")),
+    steps: { review: { enabled: false } },
+  })
   assert.match(
     takeUp("4.2").output,
     /^The leaf 4\.2 is taken up in slot 0, in its worktree .*\nIts brief: .*follow-up-2\.md\n/,
+  )
+  assert.match(
+    fs.readFileSync(path.join(planFolder, "leaves/4.2/follow-up-2.md"), "utf8"),
+    /\n## Steps\n\n1\. One commit per change, then push\.\n2\. Reply in the PR threads you settle, /,
   )
   repo.runPrTree("", "launch", "4.2", "--end", "resumed by hand")
   openPullRequestOfLaunchedLeaf(repo, {

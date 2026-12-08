@@ -203,7 +203,7 @@ export function checkFindingsText(
             head: findingsAcceptedBefore.target.head,
             findings: findingsAcceptedBefore.findings.length,
           },
-        ]
+        ].map((review) => ({ ...review, fileAddedTo: findingsAcceptedBefore }))
       : []
   ).flatMap((review) => {
     const endedOn = git.commits.find((commit) =>
@@ -215,23 +215,25 @@ export function checkFindingsText(
     isSameCommit(review.endedOn, writtenFile.target.base),
   )
   /** @type {FindingsFile} */
-  const findingsFile =
-    reviewAddedTo && findingsAcceptedBefore
-      ? {
-          ...writtenFile,
-          target: {
-            base: findingsAcceptedBefore.target.base,
-            head: writtenFile.target.head,
-          },
-          findings: [
-            ...findingsAcceptedBefore.findings.slice(0, reviewAddedTo.findings),
-            ...writtenFile.findings,
-          ],
-          earlierReviews: reviewsKept
-            .slice(0, reviewsKept.indexOf(reviewAddedTo) + 1)
-            .map(({ head, findings }) => ({ head, findings })),
-        }
-      : writtenFile
+  const findingsFile = reviewAddedTo
+    ? {
+        ...writtenFile,
+        target: {
+          base: reviewAddedTo.fileAddedTo.target.base,
+          head: writtenFile.target.head,
+        },
+        findings: [
+          ...reviewAddedTo.fileAddedTo.findings.slice(
+            0,
+            reviewAddedTo.findings,
+          ),
+          ...writtenFile.findings,
+        ],
+        earlierReviews: reviewsKept
+          .slice(0, reviewsKept.indexOf(reviewAddedTo) + 1)
+          .map(({ head, findings }) => ({ head, findings })),
+      }
+    : writtenFile
   const commitsKeptByOtherStep = findingsOfOtherStep
     ? listCommitOfEachKeptFinding(findingsOfOtherStep, git.commits)
     : []
