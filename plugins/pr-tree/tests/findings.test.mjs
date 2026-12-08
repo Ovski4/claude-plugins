@@ -347,4 +347,17 @@ test("a review of what came since the last accepted one adds its findings to the
       `"target.base" must be the commit the leaf's work starts from, ${NC_1435_GIT_FACTS.mergeBase}, or the commit an accepted review ended on, ${git.commits.find((commit) => commit.sha.startsWith(review.target.head))?.sha}, for a review of what came since: the review is run from the worktree, on the leaf's own diff`,
     ],
   )
+  // An earlier review whose last commit left the branch (a rebase) cannot be added to.
+  const problemsAfterRebase = checkFindingsText(
+    JSON.stringify(reviewOfFollowUp),
+    "review",
+    git,
+    simplify,
+    { ...review, target: { ...review.target, head: "e".repeat(40) } },
+  ).problems
+  assert.equal(problemsAfterRebase.length, 1)
+  assert.match(
+    problemsAfterRebase[0],
+    /^"target\.base" must be the commit the leaf's work starts from, /,
+  )
 })
