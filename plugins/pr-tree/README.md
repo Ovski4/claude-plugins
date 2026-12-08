@@ -38,13 +38,14 @@ Then start a new session: the plugin loads when a session starts.
 
 ## Use it in Claude Code
 
-Once per repo, run `pr-tree init` (below) and fill `.pr-tree/settings.json`. Then, for a
-story:
+In a repo that has no `.pr-tree/settings.json` yet, the first `/pr-tree:pr-tree-plan` writes
+one and stops: you declare your packages in it, with their setup and check commands
+(see Settings). Then, for a story:
 
-| Command                                                | What Claude does                                                                                                                                                                                                    |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/pr-tree:pr-tree-plan <story> [approved specs file]…` | Reads the specs and the code, writes the plan, has it checked, and gives you the page where you correct and approve it.                                                                                             |
-| `/pr-tree:pr-tree-run <story>`                         | Launches one background agent per leaf you pick, checks each report, carries your answers and your review comments to follow-up agents, and cleans up after each merge. You answer, review and merge: nothing else. |
+| Command                                                | What Claude does                                                                                                                                                                                                                                           |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/pr-tree:pr-tree-plan <story> [approved specs file]…` | Reads the specs and the code, writes the plan, has it checked, and gives you the page where you correct and approve it.                                                                                                                                    |
+| `/pr-tree:pr-tree-run <story>`                         | Launches one background agent per leaf you pick, checks each report, carries your answers and your review comments to follow-up agents, and cleans up after each merge. Once the plan is approved, you pick the leaves to start, answer, review and merge. |
 
 Each skill is a few lines: it tells Claude to read `instructions/plan.md` or
 `instructions/run.md`, which hold every rule of the job, then says how their words are

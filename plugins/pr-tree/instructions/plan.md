@@ -6,7 +6,7 @@ Wherever this file writes `pr-tree`, type the command your tool's adapter gives.
 
 ## 1. Start
 
-1. `pr-tree settings check`. Fix nothing yourself in the settings: a problem it lists is the developer's to settle.
+1. `pr-tree settings check`. In a repo without settings, run `pr-tree init`, tell the developer which files it wrote and that the packages are theirs to declare, and stop there. Fix nothing yourself in the settings: a problem the check lists is the developer's to settle.
 2. Ask the developer for the story's key and its sources. A source is an **approved specs file**: a Markdown file with a line `Approved by the developer on <YYYY-MM-DD>` and one `## <Component> — <verdict>` section per part. A draft is refused. If the story has no such file, say so and stop: you do not approve a specs file yourself.
 3. `pr-tree plan init <story> --title "<title>" --specs <file>` (`--specs` once per file). It writes the plan folder `.pr-tree/local/plans/<story>/` with `plan-brief.md` and a `plan.json` without leaves. On a plan that has leaves it keeps them; `--reset` empties it, which you run only when the developer asks.
 4. Read `plan-brief.md` whole: the approved sections, the repo's packages and exclusive resources, the plan's settings, the rules as the checker words them, and the other plans of the clone.

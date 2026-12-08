@@ -2786,3 +2786,5 @@ Not shown yet: the two commands appearing in a Claude Code session that installe
 | § 14.2     | The plugin's README gains the install lines and "Use it in Claude Code": the two commands by their full names, `/pr-tree:pr-tree-plan` and `/pr-tree:pr-tree-run`, what each skill is, and where a repo's and a developer's own rules go. Its code section names `instructions/` and `adapters/`. | The README is for people; no rule of the job lives in it (§ 14.1). |
 
 Shown on 2026-12-08: `claude plugin validate` passes on the marketplace and on the plugin; installed from the marketplace into an empty configuration folder, the plugin is enabled, its two `SKILL.md` are in the installed copy, and the installed `bin/pr-tree.mjs` runs `settings check` on a repo. Not shown: the two commands listed in a session, which needs a signed-in session started after the install.
+
+The entry is written before M5's acceptance (§ 18), not after it as Q2 says: the acceptance is played by a session that installed the plugin from the marketplace, so the entry must exist for it. The branch that holds it is not merged until then.
