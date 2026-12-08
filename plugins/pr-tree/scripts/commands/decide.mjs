@@ -8,6 +8,7 @@ import {
   keepProblems,
 } from "../lib/commandFailure.mjs"
 import { readBriefFixed } from "../lib/briefFixed.mjs"
+import { readPreferences } from "../lib/settings.mjs"
 import { writeBriefs } from "../lib/briefFiles.mjs"
 import { appendLaterDecision } from "../lib/laterDecisions.mjs"
 import { readLaunches } from "../lib/launches.mjs"
@@ -17,7 +18,7 @@ import { openStoryPlan } from "../lib/mainCheckout.mjs"
 export const decideCommand = {
   usage: 'pr-tree decide <story> <leaf> "<what the developer decided>"',
   argumentCount: 3,
-  run([story, leafId, text], { currentFolder, print }) {
+  run([story, leafId, text], { currentFolder, homeFolder, print }) {
     const { mainCheckout, planFolder, plan, settings } = openStoryPlan(
       currentFolder,
       story,
@@ -46,6 +47,8 @@ export const decideCommand = {
       settings,
       plan,
       briefFixed,
+      standingRules: readPreferences(mainCheckout, homeFolder, settings)
+        .standingRules,
     })
     print(
       `Recorded for the leaf ${leafId}: its brief carries the decision, and the plan is unchanged.`,

@@ -4,6 +4,7 @@
 // plans. The orchestrator runs it after each change of plan.json.
 import { locateBriefsFolder, writeBriefs } from "../lib/briefFiles.mjs"
 import { readBriefFixed } from "../lib/briefFixed.mjs"
+import { readPreferences } from "../lib/settings.mjs"
 import {
   CommandFailure,
   EXIT_CODE_NOT_USABLE,
@@ -20,7 +21,7 @@ export const planRenderCommand = {
   usage: "pr-tree plan render <story> [--corrected <leaf id>]…",
   argumentCount: 1,
   listOptions: ["corrected"],
-  run([story], { currentFolder, print, listOptions }) {
+  run([story], { currentFolder, homeFolder, print, listOptions }) {
     const { mainCheckout, settings, planFolder, plan } = openStoryPlan(
       currentFolder,
       story,
@@ -54,6 +55,8 @@ export const planRenderCommand = {
       settings,
       plan,
       briefFixed,
+      standingRules: readPreferences(mainCheckout, homeFolder, settings)
+        .standingRules,
     })
     writePlanIndex(mainCheckout)
     const warningLines = warnings.length

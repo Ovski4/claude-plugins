@@ -20,12 +20,13 @@ const DEFAULT_BRIEF_FIXED_FILE = fileURLToPath(
 /**
  * The slots a fixed text must hold, whatever the repo writes around them: without one of
  * them an agent would not know where to work, what its leaf is, or a rule it may not
- * break.
+ * break, the developer's own standing rules among them.
  */
 export const REQUIRED_BRIEF_SLOTS = /** @type {const} */ ([
   "where",
   "context",
   "leaf",
+  "standingRules",
   "steps",
   "gate",
   "authorization",

@@ -36,6 +36,7 @@ const SETTINGS_OF_NAVIXIS = buildSettings({
  * @param {import("../scripts/lib/plan.mjs").Plan} [options.plan]
  * @param {string} [options.leafId]
  * @param {import("../scripts/lib/settings.mjs").Settings} [options.settings]
+ * @param {string[]} [options.standingRules]
  * @returns {Record<string, string>} per section title, its text; "" for what comes
  *   before the first title
  */
@@ -43,6 +44,7 @@ function buildBriefSections({
   plan = buildPlan(),
   leafId = "4.2",
   settings = SETTINGS_OF_NAVIXIS,
+  standingRules,
 } = {}) {
   const brief = buildBrief({
     plan,
@@ -52,6 +54,7 @@ function buildBriefSections({
     settings,
     mainCheckout: "/home/dev/navixis",
     briefFixed: readDefaultBriefFixed(),
+    standingRules,
   })
   return Object.fromEntries(
     brief.split(/^## /m).map((section, sectionIndex) => {
@@ -71,6 +74,7 @@ test("the brief of a leaf with a screen says where to work, what the leaf is and
     "Context",
     "The leaf",
     "Decided, don't reopen",
+    "The developer's standing rules",
     "No regression (mandatory)",
     "Design (follow the drawing)",
     "Steps, in order",
@@ -118,7 +122,7 @@ Tests expected:
 - draws one block per planning slot
 
 Files you must NOT create or edit (if one needs a change, stop and report):
-- \`services/frontend/src/planning.ts\`
+- of the leaf 4.1: \`services/frontend/src/planning.ts\`
 
 Size: aim under 300 added or modified lines (**/*.css left out), weighted: **/*.test.* at 0.5, **/*.spec.* at 0.5, **/tests/** at 0.5, **/__tests__/** at 0.5, **/test/** at 0.5, **/__mocks__/** at 0.5; about 220 are expected. Between 300 and 400: cut the leaf yourself if the cut is evident, otherwise go on and say in the report why not. Over 400: stop and report. \`pr-tree lines\` prints the count.`,
   )
@@ -144,9 +148,9 @@ A case the drawing does not cover, or a review finding that departs from it: do 
 5. Smoke run: \`pr-tree run smoke\`, which runs \`test -f services/frontend/src/dayTimeline.tsx\`.
 6. Simplify: \`pr-tree step simplify start\`, then \`/simplify\` on your diff. Apply what is right, one commit per kept finding; list the skipped ones with the reason. Write the findings file and register it: \`pr-tree findings simplify <file>\`.
 7. Review: \`pr-tree step review start\`, then \`/code-review medium\`, from inside the worktree, with the diff against \`origin/feature/NC-1520\` as explicit target, and each reviewer you start on the model \`opus\`. Same rules as for the simplify step. Register the findings file: \`pr-tree findings review <file>\`.
-8. Draft PR. If you committed since the last run of the checks, run them again; then \`pr-tree gate\`. Open the PR as a DRAFT with base \`feature/NC-1520\`, through the skill navixis-create-and-review-pr (never a bare \`gh pr create\`). Paste what \`pr-tree pr-context\` prints at the top of its description. Let the self-review be posted on the PR. For each valid finding: one commit, a reply in its thread (fixed how, or why not), then resolve the thread. A thread stays open only when it holds a question for the developer. Never link or mention a local-only file (plans, inventories, specs) in the PR.
+8. Draft PR. If you committed since the last run of the checks, run them again; then \`pr-tree gate\`. Open the PR as a DRAFT with base \`feature/NC-1520\`, through the skill navixis-create-and-review-pr (never a bare \`gh pr create\`), which writes its description. The description must stay readable alone, years later: what the change does and why, and the pull requests it builds on by their number. No word of this plan in it: no leaf id, lane or wave. Let the self-review be posted on the PR. For each valid finding: one commit, a reply in its thread (fixed how, or why not), then resolve the thread. A thread stays open only when it holds a question for the developer. Never link or mention a local-only file (plans, inventories, specs) in the PR.
 9. Captures in the PR's description, through the skill github-pr-screenshots, without asking: the developer's authorization below covers it.
-10. Final report: write it and register it with \`pr-tree report <file>\`. It is your last act.
+10. Final report: first stop every server and watcher you started. Then write the report and register it with \`pr-tree report <file>\`. It is your last act: your last message is the lines that command prints, and nothing more.
 
 Run \`pr-tree gate\` before opening the PR. Do not open the PR if it fails.`,
   )
@@ -182,7 +186,7 @@ test("a leaf without a screen, in a repo that names no tool step and weighs no f
   )
   assert.match(
     sections["The leaf"],
-    /\nTests expected:\n- none\n\nFiles you must NOT create or edit \(if one needs a change, stop and report\):\n- `services\/frontend\/src\/dayTimeline\.tsx`\n- `services\/frontend\/src\/dayTimeline\.test\.tsx`\n\nSize: aim under 300 added or modified lines; about 60 are expected\./,
+    /\nTests expected:\n- none\n\nFiles you must NOT create or edit \(if one needs a change, stop and report\):\n- of the leaf 4\.2: `services\/frontend\/src\/dayTimeline\.tsx`, `services\/frontend\/src\/dayTimeline\.test\.tsx`\n\nSize: aim under 300 added or modified lines; about 60 are expected\./,
   )
   assert.equal(
     sections["Steps, in order"],
@@ -193,8 +197,8 @@ test("a leaf without a screen, in a repo that names no tool step and weighs no f
 3. Checks: \`pr-tree run checks\`.
 4. Simplify: \`pr-tree step simplify start\`, then the prompt \`.pr-tree/prompts/simplify.md\` on your diff. Apply what is right, one commit per kept finding; list the skipped ones with the reason. Write the findings file and register it: \`pr-tree findings simplify <file>\`.
 5. Review: \`pr-tree step review start\`, then the prompt \`.pr-tree/prompts/review.md\`, from inside the worktree, with the diff against \`origin/feature/NC-1520\` as explicit target. Same rules as for the simplify step. Register the findings file: \`pr-tree findings review <file>\`.
-6. Draft PR. If you committed since the last run of the checks, run them again; then \`pr-tree gate\`. Open the PR as a DRAFT with base \`feature/NC-1520\`. Paste what \`pr-tree pr-context\` prints at the top of its description. Let the self-review be posted on the PR. For each valid finding: one commit, a reply in its thread (fixed how, or why not), then resolve the thread. A thread stays open only when it holds a question for the developer. Never link or mention a local-only file (plans, inventories, specs) in the PR.
-7. Final report: write it and register it with \`pr-tree report <file>\`. It is your last act.
+6. Draft PR. If you committed since the last run of the checks, run them again; then \`pr-tree gate\`. Open the PR as a DRAFT with base \`feature/NC-1520\`. The description must stay readable alone, years later: what the change does and why, and the pull requests it builds on by their number. No word of this plan in it: no leaf id, lane or wave. Let the self-review be posted on the PR. For each valid finding: one commit, a reply in its thread (fixed how, or why not), then resolve the thread. A thread stays open only when it holds a question for the developer. Never link or mention a local-only file (plans, inventories, specs) in the PR.
+7. Final report: first stop every server and watcher you started. Then write the report and register it with \`pr-tree report <file>\`. It is your last act: your last message is the lines that command prints, and nothing more.
 
 Run \`pr-tree gate\` before opening the PR. Do not open the PR if it fails.`,
   )
@@ -218,7 +222,33 @@ test("a repo that asks for no self-review gets a PR step without it", () => {
     .find((line) => line.includes("Draft PR."))
   assert.equal(
     prStep,
-    "8. Draft PR. If you committed since the last run of the checks, run them again; then `pr-tree gate`. Open the PR as a DRAFT with base `feature/NC-1520`. Paste what `pr-tree pr-context` prints at the top of its description. Never link or mention a local-only file (plans, inventories, specs) in the PR.",
+    "8. Draft PR. If you committed since the last run of the checks, run them again; then `pr-tree gate`. Open the PR as a DRAFT with base `feature/NC-1520`. The description must stay readable alone, years later: what the change does and why, and the pull requests it builds on by their number. No word of this plan in it: no leaf id, lane or wave. Never link or mention a local-only file (plans, inventories, specs) in the PR.",
+  )
+})
+
+test("a brief carries the developer's standing rules as they wrote them, and says when a small leaf is simplified by one reviewer", () => {
+  const introOfRules =
+    "They hold for every line you write, and no review finding goes against them.\n\n"
+  assert.equal(
+    buildBriefSections()["The developer's standing rules"],
+    `${introOfRules}- The developer gave no standing rule.`,
+  )
+  assert.equal(
+    buildBriefSections({
+      standingRules: [
+        "A prop says what the component does, not why its caller wants it.",
+        "No comment about a pending approval.",
+      ],
+    })["The developer's standing rules"],
+    `${introOfRules}- A prop says what the component does, not why its caller wants it.\n- No comment about a pending approval.`,
+  )
+  assert.match(
+    buildBriefSections({
+      settings: buildSettings({
+        steps: { simplify: { singleReviewerUnder: 100 } },
+      }),
+    })["Steps, in order"],
+    /\n\d\. Simplify: `pr-tree step simplify start`, then the prompt `\.pr-tree\/prompts\/simplify\.md` on your diff; when `pr-tree lines` counts under 100 lines, one reviewer that covers every angle of the step instead of one reviewer per angle, which the findings file says in its `note`\. Apply what is right, /,
   )
 })
 
@@ -327,6 +357,7 @@ test("a repo's fixed text must hold the slots no brief goes without, and only sl
       "the slot {where} is missing",
       "the slot {context} is missing",
       "the slot {leaf} is missing",
+      "the slot {standingRules} is missing",
       "the slot {forbidden} is missing",
       "the slot {whenInDoubt} is missing",
       "the slot {reportFormat} is missing",

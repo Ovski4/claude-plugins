@@ -19,6 +19,12 @@ Skip a simplify or review finding against any of these in one line, without weig
 
 {decided}
 
+## The developer's standing rules
+
+They hold for every line you write, and no review finding goes against them.
+
+{standingRules}
+
 ## No regression (mandatory)
 
 Prove in the PR that nothing else changed: the existing tests of the area you did not touch are green, and the description lists the files you touched. If you touch a file you do not own, say why in the PR.

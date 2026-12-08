@@ -9,6 +9,7 @@ import path from "node:path"
 import { buildApproval, hashPlan } from "../lib/approval.mjs"
 import { writeBriefs } from "../lib/briefFiles.mjs"
 import { readBriefFixed } from "../lib/briefFixed.mjs"
+import { readPreferences } from "../lib/settings.mjs"
 import {
   CommandFailure,
   EXIT_CODE_NOT_USABLE,
@@ -45,7 +46,7 @@ export const planApproveCommand = {
     'pr-tree plan approve <story> (--authorization "<the developer\'s own words>" | --inbox <the id of their approval in the inbox>)',
   argumentCount: 1,
   options: ["authorization", "inbox"],
-  run([story], { currentFolder, print, options }) {
+  run([story], { currentFolder, homeFolder, print, options }) {
     const { mainCheckout, settings, planFolder, plan } = openStoryPlan(
       currentFolder,
       story,
@@ -136,6 +137,8 @@ export const planApproveCommand = {
       settings,
       plan: approvedPlan,
       briefFixed,
+      standingRules: readPreferences(mainCheckout, homeFolder, settings)
+        .standingRules,
     })
     writePlanIndex(mainCheckout)
     print(

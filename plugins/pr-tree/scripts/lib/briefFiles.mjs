@@ -68,6 +68,7 @@ export function readBrief(planFolder, leafId) {
  * @param {import("./settings.mjs").Settings} facts.settings
  * @param {import("./plan.mjs").Plan} facts.plan
  * @param {string} facts.briefFixed the fixed text of the briefs, with its slots
+ * @param {string[]} facts.standingRules the developer's standing rules
  * @returns {string[]} the ids of the leaves whose brief was written
  */
 export function writeBriefs({
@@ -76,6 +77,7 @@ export function writeBriefs({
   settings,
   plan,
   briefFixed,
+  standingRules,
 }) {
   const launchedLeafIds = readLaunches(planFolder).map((launch) => launch.leaf)
   const leavesToBrief = plan.leaves.filter(
@@ -99,6 +101,7 @@ export function writeBriefs({
         settings,
         mainCheckout,
         briefFixed,
+        standingRules,
         laterDecisions: listLaterDecisionsOfLeaf(planFolder, leaf.id),
       })
       fs.writeFileSync(path.join(briefsFolder, `${leaf.id}.md`), brief)

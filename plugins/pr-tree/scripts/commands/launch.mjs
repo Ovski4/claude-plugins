@@ -15,6 +15,7 @@ import { buildBrief, locateLeafWork } from "../lib/brief.mjs"
 import { listLaterDecisionsOfLeaf } from "../lib/laterDecisions.mjs"
 import { locateBriefFile } from "../lib/briefFiles.mjs"
 import { readBriefFixed } from "../lib/briefFixed.mjs"
+import { readPreferences } from "../lib/settings.mjs"
 import {
   CommandFailure,
   EXIT_CODE_NOT_USABLE,
@@ -105,7 +106,7 @@ export const launchCommand = {
     'pr-tree launch <leaf> [--story <story>] [--follow-up "<what to do>" [--question <id>]] [--end "<reason>"] [--agent <its reference>] [--usage <name>=<number>,…]',
   argumentCount: 1,
   options: ["story", "follow-up", "question", "end", "agent", "usage"],
-  run([leafId], { currentFolder, print, options }) {
+  run([leafId], { currentFolder, homeFolder, print, options }) {
     const { story, mainCheckout, settings, planFolder, plan, leaf } =
       openLeafOfPlan(currentFolder, leafId, options.story)
     const readState = () =>
@@ -209,6 +210,8 @@ export const launchCommand = {
       settings,
       mainCheckout,
       briefFixed: readBriefFixed(mainCheckout),
+      standingRules: readPreferences(mainCheckout, homeFolder, settings)
+        .standingRules,
       slot,
       stackedOnAtLaunch,
       answersToCarry: listAnswersForBriefOf(readQuestions(planFolder), leafId),

@@ -345,6 +345,11 @@ export function readSettings(mainCheckout) {
  *   may be written by the orchestrator itself, with no agent
  * @property {import("./targetBranches.mjs").TargetsChoice} targets where a new plan sends
  *   its leaves' PRs: "story" (the default) or "sub-task"
+ * @property {string[]} standingRules the rules the developer wants every agent to
+ *   follow in any repo, one sentence each, in their own words: "A prop says what the
+ *   component does, not why its caller wants it." Every brief carries them as they are.
+ *   Unlike the other preferences, they reach the briefs of a plan that exists. Default:
+ *   none
  */
 
 const PREFERENCES_SHAPE = objectOf({
@@ -356,6 +361,7 @@ const PREFERENCES_SHAPE = objectOf({
   quickReviewUnder: optional(wholeNumber),
   orchestratorLeafUnder: optional(wholeNumber),
   targets: optional(oneOf(TARGETS_CHOICES)),
+  standingRules: optional(listOf(filledText)),
 })
 
 /**
@@ -380,6 +386,7 @@ export function resolvePreferences(
     quickReviewUnder: DEFAULT_QUICK_REVIEW_UNDER,
     orchestratorLeafUnder: DEFAULT_ORCHESTRATOR_LEAF_UNDER,
     targets: DEFAULT_TARGETS,
+    standingRules: [],
     ...developerPreferences,
     ...clonePreferences,
   }

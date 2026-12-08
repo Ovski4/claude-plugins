@@ -7,6 +7,9 @@ import { createRepoWithLaunchedLeaf } from "./support/launchedLeaf.mjs"
 
 test("decide records what the developer decided for a leaf not launched yet: its brief carries it and the plan is unchanged", (testContext) => {
   const { repo, planFolder } = createRepoWithLaunchedLeaf(testContext)
+  repo.write(path.join(repo.homeFolder, ".config/pr-tree/preferences.json"), {
+    standingRules: ["A name makes its line understandable on its own."],
+  })
   const planFile = path.join(planFolder, "plan.json")
   const planBefore = fs.readFileSync(planFile, "utf8")
 
@@ -25,6 +28,11 @@ test("decide records what the developer decided for a leaf not launched yet: its
     /\n- Read in chunks of 10\. \(decided by the developer on \d{4}-\d\d-\d\d\)\n- No filter on the model\. \(decided by the developer on \d{4}-\d\d-\d\d\)\n/,
   )
   assert.equal(fs.readFileSync(planFile, "utf8"), planBefore)
+  // Every brief written holds the developer's standing rules, read from their own file.
+  assert.match(
+    fs.readFileSync(path.join(planFolder, "briefs/4.1.md"), "utf8"),
+    /\n## The developer's standing rules\n\n[^\n]+\n\n- A name makes its line understandable on its own\.\n/,
+  )
 
   assert.deepEqual(
     repo.runPrTree("", "decide", "NC-1499", "4.2", "Too late."),

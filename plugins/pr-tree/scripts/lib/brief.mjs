@@ -34,6 +34,8 @@ import {
  * @property {import("./questions.mjs").Question[]} [answersToCarry] the questions other
  *   leaves' agents asked whose answer concerns this leaf: its brief carries each with
  *   the developer's answer
+ * @property {string[]} [standingRules] the developer's standing rules, as their
+ *   preferences give them; none when left out
  * @property {string[]} [laterDecisions] what the developer decided for the leaf since
  *   the plan was approved, each as the brief words it
  * @property {{ isMerged: boolean, branch: string | null }} [stackedOnAtLaunch] for a
@@ -134,8 +136,17 @@ const INSTRUCTION_OF_STEP = {
   checks: () => "Checks: `pr-tree run checks`.",
   smoke: ({ leaf }) =>
     `Smoke run: \`pr-tree run smoke\`, which runs \`${leaf.smokeRun}\`.`,
-  simplify: (facts) =>
-    `Simplify: \`pr-tree step simplify start\`, then ${nameStepForTool(facts, "simplify")} on your diff. Apply what is right, one commit per kept finding; list the skipped ones with the reason. Write the findings file and register it: \`pr-tree findings simplify <file>\`.`,
+  simplify: (facts) => {
+    const { singleReviewerUnder } =
+      /** @type {{ singleReviewerUnder?: number }} */ (
+        facts.settings.steps.simplify ?? {}
+      )
+    return `Simplify: \`pr-tree step simplify start\`, then ${nameStepForTool(facts, "simplify")} on your diff${
+      singleReviewerUnder === undefined
+        ? ""
+        : `; when \`pr-tree lines\` counts under ${singleReviewerUnder} lines, one reviewer that covers every angle of the step instead of one reviewer per angle, which the findings file says in its \`note\``
+    }. Apply what is right, one commit per kept finding; list the skipped ones with the reason. Write the findings file and register it: \`pr-tree findings simplify <file>\`.`
+  },
   review: (facts, { base }) => {
     const reviewModel =
       facts.settings.tools[facts.plan.settings.tool]?.models?.review
@@ -148,8 +159,10 @@ const INSTRUCTION_OF_STEP = {
   pr: ({ plan, settings }, { prBase }) => {
     const openPr = settings.tools[plan.settings.tool]?.openPr
     return `Draft PR. If you committed since the last run of the checks, run them again; then \`pr-tree gate\`. Open the PR as a DRAFT with base \`${prBase}\`${
-      openPr ? `, through ${openPr} (never a bare \`gh pr create\`)` : ""
-    }. Paste what \`pr-tree pr-context\` prints at the top of its description.${
+      openPr
+        ? `, through ${openPr} (never a bare \`gh pr create\`), which writes its description`
+        : ""
+    }. The description must stay readable alone, years later: what the change does and why, and the pull requests it builds on by their number. No word of this plan in it: no leaf id, lane or wave.${
       isSelfReviewRequired(settings.steps)
         ? " Let the self-review be posted on the PR. For each valid finding: one commit, a reply in its thread (fixed how, or why not), then resolve the thread. A thread stays open only when it holds a question for the developer."
         : ""
@@ -162,7 +175,7 @@ const INSTRUCTION_OF_STEP = {
     }, without asking: the developer's authorization below covers it.`
   },
   report: () =>
-    "Final report: write it and register it with `pr-tree report <file>`. It is your last act.",
+    "Final report: first stop every server and watcher you started. Then write the report and register it with `pr-tree report <file>`. It is your last act: your last message is the lines that command prints, and nothing more.",
 }
 
 /**
@@ -181,13 +194,17 @@ export function buildBrief(facts) {
   const neededLeaves = plan.leaves.filter((each) =>
     leaf.needs.includes(each.id),
   )
-  const pathsOfOtherLeaves = [
-    ...new Set(
-      plan.leaves
-        .filter((each) => each !== leaf)
-        .flatMap((each) => each.owns.map((owned) => owned.path)),
-    ),
-  ].filter((ownedPath) => !leaf.owns.some((owned) => owned.path === ownedPath))
+  // One line per other leaf, so that an agent that needs one of these files can name
+  // its owner in its report. A file this leaf owns too is not forbidden to it.
+  const filesOfOtherLeaves = plan.leaves
+    .filter((each) => each !== leaf)
+    .map((each) => ({
+      owner: each,
+      paths: [...new Set(each.owns.map((owned) => owned.path))].filter(
+        (ownedPath) => !leaf.owns.some((owned) => owned.path === ownedPath),
+      ),
+    }))
+    .filter(({ paths }) => paths.length > 0)
   const { lineTarget, lineLimit } = plan.settings
   const { sourceToCopy, specs } = leaf
   const stepsOfAgent = listStepsOfLeaf(leaf, settings.steps).filter(
@@ -267,8 +284,11 @@ export function buildBrief(facts) {
       "",
       "Files you must NOT create or edit (if one needs a change, stop and report):",
       listInMarkdown(
-        pathsOfOtherLeaves.length
-          ? pathsOfOtherLeaves.map((ownedPath) => `\`${ownedPath}\``)
+        filesOfOtherLeaves.length
+          ? filesOfOtherLeaves.map(
+              ({ owner, paths }) =>
+                `of the leaf ${owner.id}: ${paths.map((ownedPath) => `\`${ownedPath}\``).join(", ")}`,
+            )
           : ["no other leaf owns a file"],
       ),
       "",
@@ -282,6 +302,11 @@ export function buildBrief(facts) {
           : ""
       }; about ${leaf.estimateLines} are expected. Between ${lineTarget} and ${lineLimit}: cut the leaf yourself if the cut is evident, otherwise go on and say in the report why not. Over ${lineLimit}: stop and report. \`pr-tree lines\` prints the count.`,
     ].join("\n"),
+    standingRules: listInMarkdown(
+      facts.standingRules?.length
+        ? facts.standingRules
+        : ["The developer gave no standing rule."],
+    ),
     decided: listInMarkdown(
       leaf.decided.length || facts.laterDecisions?.length
         ? [...leaf.decided, ...(facts.laterDecisions ?? [])]

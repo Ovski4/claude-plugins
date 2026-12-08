@@ -10,6 +10,7 @@ import {
   optional,
   regularExpressionSource,
   trueOrFalse,
+  wholeNumber,
 } from "./shape.mjs"
 
 /**
@@ -116,6 +117,10 @@ export const LEAF_STEPS = [
     proof: "file",
     level: "attested",
     isRequired: false,
+    // `singleReviewerUnder`: a leaf whose size is under this number of lines is
+    // simplified by one reviewer that covers every angle of the step, instead of one
+    // reviewer per angle. Without it the step always runs whole.
+    options: { singleReviewerUnder: optional(wholeNumber) },
   },
   {
     id: "review",

@@ -222,6 +222,7 @@ test("a preference comes from this clone, then the developer, then the repo, the
     quickReviewUnder: 100,
     orchestratorLeafUnder: 80,
     targets: "story",
+    standingRules: [],
   })
   assert.deepEqual(
     resolvePreferences(
@@ -231,6 +232,7 @@ test("a preference comes from this clone, then the developer, then the repo, the
         lineTarget: 200,
         language: "en",
         quickReviewUnder: 120,
+        standingRules: ["A prop says what the component does."],
       },
       settings,
     ),
@@ -243,6 +245,7 @@ test("a preference comes from this clone, then the developer, then the repo, the
       quickReviewUnder: 120,
       orchestratorLeafUnder: 60,
       targets: "sub-task",
+      standingRules: ["A prop says what the component does."],
     },
   )
 })

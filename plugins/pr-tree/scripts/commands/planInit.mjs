@@ -98,6 +98,7 @@ export const planInitCommand = {
         settings,
         plan,
         briefFixed: readBriefFixed(mainCheckout),
+        standingRules: preferences.standingRules,
       })
     }
     fs.writeFileSync(
