@@ -43,6 +43,8 @@ export const SHARED_PAGE_TEXTS = {
     "verdict.not-a-component": "Pas un composant",
     "settings.title": "Paramètres",
     "settings.language": "Langue",
+    "panel.fold": "Replier le panneau vers la droite",
+    "panel.unfold": "Déplier le panneau",
     "approval.given": "Validé par le développeur le {date}",
     "approval.missing": "Brouillon — pas encore validé par le développeur",
     "approval.invitation":
@@ -88,6 +90,8 @@ export const SHARED_PAGE_TEXTS = {
     "verdict.not-a-component": "Not a component",
     "settings.title": "Settings",
     "settings.language": "Language",
+    "panel.fold": "Fold the panel to the right",
+    "panel.unfold": "Unfold the panel",
     "approval.given": "Approved by the developer on {date}",
     "approval.missing": "Draft — not approved by the developer yet",
     "approval.invitation":

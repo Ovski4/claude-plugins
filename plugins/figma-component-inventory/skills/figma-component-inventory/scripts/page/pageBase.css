@@ -406,6 +406,41 @@ h1 {
   overflow-y: auto;
   font-size: 13px;
 }
+/* The button that folds the side panel to the right, at its top left. Folded, the
+   panel is a strip holding only the button, its chevron turned to point back left, and
+   the captures take the freed width. */
+.side-panel-fold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: -6px 0 0 -10px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.side-panel-fold:hover {
+  border-color: var(--border);
+  color: var(--text);
+}
+.side-panel-folded .side-panel {
+  flex: none;
+  min-width: 0;
+  padding: 8px;
+}
+.side-panel-folded .side-panel > :not(.side-panel-fold) {
+  display: none;
+}
+.side-panel-folded .side-panel-fold {
+  margin: 0;
+}
+.side-panel-folded .side-panel-fold svg {
+  transform: rotate(180deg);
+}
 .side-panel h3,
 .component-tree h3 {
   margin: 16px 0 6px;
