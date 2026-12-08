@@ -33,6 +33,8 @@ export const decideCommand = {
       ]),
       EXIT_CODE_NOT_USABLE,
     )
+    // Read first: a fixed text that is refused must not leave a decision no brief holds.
+    const briefFixed = readBriefFixed(mainCheckout)
     appendLaterDecision(planFolder, {
       leaf: leafId,
       text: text.trim(),
@@ -43,7 +45,7 @@ export const decideCommand = {
       planFolder,
       settings,
       plan,
-      briefFixed: readBriefFixed(mainCheckout),
+      briefFixed,
     })
     print(
       `Recorded for the leaf ${leafId}: its brief carries the decision, and the plan is unchanged.`,

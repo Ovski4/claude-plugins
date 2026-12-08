@@ -247,4 +247,12 @@ test("F3: a created file is new, a modified one exists or is created by a leaf t
       "F3 4.2: the leaf 4.2 deletes services/frontend/src/gone.tsx, which neither exists nor is created by a leaf it needs",
     ],
   )
+  // A launched leaf found its files when it started: what it created since exists.
+  const createsWeek = buildPlanWith({
+    owns: [{ path: "services/frontend/src/week.tsx", change: "create" }],
+  })
+  assert.deepEqual(
+    listProblems(createsWeek, { launchedLeaves: [createsWeek.leaves[1]] }),
+    [],
+  )
 })

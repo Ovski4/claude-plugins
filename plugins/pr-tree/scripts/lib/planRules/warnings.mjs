@@ -52,12 +52,12 @@ export function listWarnings({ plan, facts }) {
         : leaf.owns
       ).map(
         (owned) =>
-          owned.change === "modify" &&
+          owned.change !== "create" &&
           !owned.path.startsWith(packageFolder) &&
           warning(
             "modify-outside-package",
             owned.path,
-            `the leaf ${leaf.id} modifies ${owned.path}, outside its package ${leaf.package} (${packagePath})`,
+            `the leaf ${leaf.id} ${owned.change === "delete" ? "deletes" : "modifies"} ${owned.path}, outside its package ${leaf.package} (${packagePath})`,
           ),
       ),
     ])

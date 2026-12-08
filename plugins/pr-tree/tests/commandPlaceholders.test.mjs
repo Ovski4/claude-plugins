@@ -93,6 +93,25 @@ test("a changed file is checked by the deepest package that holds it, and by the
   assert.deepEqual(groupChangedFilesByPackage([], packages, "pure"), [
     { packageName: "pure", changedFiles: [] },
   ])
+  // A package's folder is the same with or without "./" and a last "/"; a package that
+  // is the whole repo holds what no deeper package does.
+  assert.deepEqual(
+    groupChangedFilesByPackage(
+      [
+        changedFile("services/frontend/src/day.tsx"),
+        changedFile("docs/map.md"),
+      ],
+      { frontend: { path: "./services/frontend/" }, repo: { path: "." } },
+      "frontend",
+    ),
+    [
+      {
+        packageName: "frontend",
+        changedFiles: [changedFile("services/frontend/src/day.tsx")],
+      },
+      { packageName: "repo", changedFiles: [changedFile("docs/map.md")] },
+    ],
+  )
 })
 
 test("a command's placeholders are replaced, and those that resolve to nothing are named", () => {

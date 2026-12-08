@@ -293,7 +293,35 @@ test("a review of what came since the last accepted one adds its findings to the
     step: "review",
     target: { base: review.target.base, head: followUpCommit.sha },
     findings: [...review.findings, ...reviewOfFollowUp.findings],
+    earlierReviews: [
+      { head: review.target.head, findings: review.findings.length },
+    ],
   })
+  // Registered again with one more finding, the follow-up's file replaces its own
+  // findings and leaves the leaf's earlier ones.
+  const reviewOfFollowUpAgain = {
+    ...reviewOfFollowUp,
+    findings: [
+      ...reviewOfFollowUp.findings,
+      { title: "A test name is vague.", decision: "skipped", reason: "Kept." },
+    ],
+  }
+  assert.deepEqual(
+    checkFindingsText(
+      JSON.stringify(reviewOfFollowUpAgain),
+      "review",
+      git,
+      simplify,
+      findingsFile,
+    ),
+    {
+      problems: [],
+      findingsFile: {
+        .../** @type {object} */ (findingsFile),
+        findings: [...review.findings, ...reviewOfFollowUpAgain.findings],
+      },
+    },
+  )
   assert.deepEqual(
     listCommitsNoReviewSaw(git.commits, [
       simplify,
@@ -316,7 +344,7 @@ test("a review of what came since the last accepted one adds its findings to the
       review,
     ).problems,
     [
-      `"target.base" must be the commit the leaf's work starts from, ${NC_1435_GIT_FACTS.mergeBase}, or the commit the last accepted review ended on, ${git.commits.find((commit) => commit.sha.startsWith(review.target.head))?.sha}, for a review of what came since: the review is run from the worktree, on the leaf's own diff`,
+      `"target.base" must be the commit the leaf's work starts from, ${NC_1435_GIT_FACTS.mergeBase}, or the commit an accepted review ended on, ${git.commits.find((commit) => commit.sha.startsWith(review.target.head))?.sha}, for a review of what came since: the review is run from the worktree, on the leaf's own diff`,
     ],
   )
 })

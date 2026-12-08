@@ -305,6 +305,7 @@ test("warnings name a very small leaf, a lane with one leaf and a file modified 
         lane: "Day view",
         owns: [
           { path: "packages/pure/src/hours.ts", change: "modify" },
+          { path: "packages/pure/src/minutes.ts", change: "delete" },
           { path: "packages/pure/src/minutes.ts", change: "create" },
           { path: "services/frontend/src/dayTimeline.tsx", change: "modify" },
         ],
@@ -335,6 +336,12 @@ test("warnings name a very small leaf, a lane with one leaf and a file modified 
         leafIds: ["4.2"],
         subject: "packages/pure/src/hours.ts",
         text: "the leaf 4.2 modifies packages/pure/src/hours.ts, outside its package frontend (services/frontend)",
+      },
+      {
+        rule: "modify-outside-package",
+        leafIds: ["4.2"],
+        subject: "packages/pure/src/minutes.ts",
+        text: "the leaf 4.2 deletes packages/pure/src/minutes.ts, outside its package frontend (services/frontend)",
       },
     ],
   )

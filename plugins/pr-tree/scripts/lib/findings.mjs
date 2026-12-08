@@ -15,6 +15,7 @@ import {
   oneOf,
   optional,
   trueOrFalse,
+  wholeNumber,
 } from "./shape.mjs"
 
 /** @typedef {"simplify" | "review"} FindingsStep */
@@ -41,6 +42,9 @@ export const FINDINGS_STEPS = ["simplify", "review"]
  * @property {string} [note] e.g. "review angles merged for a 19-line diff"
  * @property {string} [reviewModel] the model the agent says its reviewers ran on, "opus";
  *   no script can see it
+ * @property {{ head: string, findings: number }[]} [earlierReviews] written by the CLI
+ *   only, in the file it keeps: for each review a later one was added to, the commit it
+ *   ended on and how many findings the file held by then
  */
 
 const FINDINGS_SHAPE = objectOf({
@@ -58,6 +62,9 @@ const FINDINGS_SHAPE = objectOf({
   ),
   note: optional(filledText),
   reviewModel: optional(filledText),
+  earlierReviews: optional(
+    listOf(objectOf({ head: filledText, findings: wholeNumber })),
+  ),
 })
 
 // Under this length a hash names too many commits to be trusted.
@@ -168,9 +175,10 @@ const MISSING_FIELD_OF_DECISION = {
  * @param {FindingsFile | null} [findingsOfOtherStep] what was accepted for the other
  *   findings step of the leaf, whose kept commits this file may not name again
  * @param {FindingsFile | null} [findingsAcceptedBefore] what was accepted before for
- *   this step. A file whose `target.base` is the commit that one ended on is a review
- *   of what came since (a follow-up reviews its own commits): its findings are added to
- *   the earlier ones
+ *   this step. A file whose `target.base` is the commit a review kept in it ended on is
+ *   a review of what came since (a follow-up reviews its own commits): its findings are
+ *   added to those the file held by that commit, so that the same file registered again
+ *   replaces its own findings only
  * @returns {{ problems: string[], findingsFile: FindingsFile | null }} `findingsFile`:
  *   what to keep for the step, the earlier findings included when the file adds to
  *   them; null when the shape is wrong
@@ -185,17 +193,30 @@ export function checkFindingsText(
   const { problems, content } = checkJsonText(fileText, FINDINGS_SHAPE)
   if (problems.length) return { problems, findingsFile: null }
   const writtenFile = /** @type {FindingsFile} */ (content)
-  const commitEarlierReviewEndedOn =
-    findingsAcceptedBefore &&
-    git.commits.find((commit) =>
-      isSameCommit(commit.sha, findingsAcceptedBefore.target.head),
-    )
-  const isReviewOfWhatCameSince =
-    !!commitEarlierReviewEndedOn &&
-    isSameCommit(commitEarlierReviewEndedOn.sha, writtenFile.target.base)
+  // The reviews the accepted file holds, oldest first, each with the commit of the
+  // branch it ended on; one whose commit left the branch cannot be added to.
+  const reviewsKept = (
+    findingsAcceptedBefore
+      ? [
+          ...(findingsAcceptedBefore.earlierReviews ?? []),
+          {
+            head: findingsAcceptedBefore.target.head,
+            findings: findingsAcceptedBefore.findings.length,
+          },
+        ]
+      : []
+  ).flatMap((review) => {
+    const endedOn = git.commits.find((commit) =>
+      isSameCommit(commit.sha, review.head),
+    )?.sha
+    return endedOn === undefined ? [] : [{ ...review, endedOn }]
+  })
+  const reviewAddedTo = reviewsKept.findLast((review) =>
+    isSameCommit(review.endedOn, writtenFile.target.base),
+  )
   /** @type {FindingsFile} */
   const findingsFile =
-    isReviewOfWhatCameSince && findingsAcceptedBefore
+    reviewAddedTo && findingsAcceptedBefore
       ? {
           ...writtenFile,
           target: {
@@ -203,9 +224,12 @@ export function checkFindingsText(
             head: writtenFile.target.head,
           },
           findings: [
-            ...findingsAcceptedBefore.findings,
+            ...findingsAcceptedBefore.findings.slice(0, reviewAddedTo.findings),
             ...writtenFile.findings,
           ],
+          earlierReviews: reviewsKept
+            .slice(0, reviewsKept.indexOf(reviewAddedTo) + 1)
+            .map(({ head, findings }) => ({ head, findings })),
         }
       : writtenFile
   const commitsKeptByOtherStep = findingsOfOtherStep
@@ -219,8 +243,8 @@ export function checkFindingsText(
           `"step" is ${findingsFile.step}, and the file is registered for ${registeredStep}`,
         !isSameCommit(git.mergeBase, findingsFile.target.base) &&
           `"target.base" must be the commit the leaf's work starts from, ${git.mergeBase}${
-            commitEarlierReviewEndedOn
-              ? `, or the commit the last accepted ${registeredStep} ended on, ${commitEarlierReviewEndedOn.sha}, for a review of what came since`
+            reviewsKept.length
+              ? `, or the commit an accepted ${registeredStep} ended on, ${reviewsKept.map((review) => review.endedOn).join(" or ")}, for a review of what came since`
               : ""
           }: the review is run from the worktree, on the leaf's own diff`,
         !git.commits.some((commit) =>

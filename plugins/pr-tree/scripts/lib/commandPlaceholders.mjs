@@ -1,6 +1,7 @@
 // @ts-check
 // The placeholders a repo may write in the setup and check commands of its settings,
 // "pnpm exec oxlint {files}", and how each is replaced before the command runs.
+import path from "node:path"
 
 /**
  * What each placeholder becomes.
@@ -68,7 +69,7 @@ export function fillPlaceholders(command, placeholderValues) {
  * @param {string[]} paths
  */
 export const quoteForShell = (paths) =>
-  paths.map((path) => `'${path.replaceAll("'", `'\\''`)}'`).join(" ")
+  paths.map((each) => `'${each.replaceAll("'", `'\\''`)}'`).join(" ")
 
 const TEST_FILE_NAME = /^(.+)\.(?:test|spec)\.[^.]+$/
 
@@ -110,12 +111,21 @@ export function groupChangedFilesByPackage(
   packages,
   leafPackage,
 ) {
-  const packagesDeepestFirst = Object.entries(packages).sort(
-    ([, one], [, other]) => other.path.length - one.path.length,
-  )
+  // "services/frontend/" for "services/frontend" as for "./services/frontend/"; "./"
+  // for a package that is the whole repo, which holds every file.
+  const packageFoldersDeepestFirst = Object.entries(packages)
+    .map(
+      ([packageName, { path: packagePath }]) =>
+        /** @type {const} */ ([
+          packageName,
+          path.posix.normalize(`${packagePath}/`),
+        ]),
+    )
+    .sort(([, one], [, other]) => other.length - one.length)
   const findPackageOfFile = (/** @type {string} */ filePath) =>
-    packagesDeepestFirst.find(([, { path: packageFolder }]) =>
-      filePath.startsWith(`${packageFolder}/`),
+    packageFoldersDeepestFirst.find(
+      ([, packageFolder]) =>
+        packageFolder === "./" || filePath.startsWith(packageFolder),
     )?.[0] ?? leafPackage
   return [
     leafPackage,
