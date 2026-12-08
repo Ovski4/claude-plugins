@@ -32,7 +32,7 @@ Do the items in the order printed, one at a time, then `wait` again. When `wait`
 | `review-comment`      | The developer submitted a review on a leaf's pull request.                              | Section 7.                                                                                                                                                                                                                       |
 | `check-report`        | An agent reported, or commits reached a pull request you had checked.                   | Section 5.                                                                                                                                                                                                                       |
 | `rerun-ci`            | A check of a pull request was cancelled.                                                | The item's `gh` commands.                                                                                                                                                                                                        |
-| `launch-follow-up`    | The developer asked for changes on a leaf, in the page.                                 | Section 8, then the item's `inbox done`.                                                                                                                                                                                         |
+| `launch-follow-up`    | The developer asked for changes on a leaf, in the page.                                 | Section 8, then the item's `inbox done`. When the item says the pull request is no longer open, or the plan no longer has the leaf, no follow-up can start: tell the developer, then the item's `inbox done`.                    |
 | `launch`              | The developer picked a leaf and a slot is free.                                         | Section 4, then the item's `inbox done` when it prints one.                                                                                                                                                                      |
 | `offer-wave`          | A slot is free and nothing is picked.                                                   | Tell the developer which leaves can start and how many slots are free, then `wait`: they pick in the page. A pick given in the chat: `pr-tree inbox add <story> --type wave-picked --leaves <leaf>,<leaf>`. Never pick for them. |
 | `open-integration-pr` | Every leaf of a feature branch is merged.                                               | Open the pull request of that branch into the main branch, through the repo's own procedure for pull requests, as a draft. Its description says what the whole branch brings, and lists the merged pull requests by number.      |
@@ -52,9 +52,9 @@ For each leaf to launch (an item `launch`, never your own idea):
 When your tool tells you an agent stopped:
 
 - record what it cost, when your tool gives it: `pr-tree launch <leaf> --story <story> --usage tokens=<n>,seconds=<n>`;
-- read its last message. It should be the lines `pr-tree report` printed. If it reported, `next` now holds `check-report`. If it stopped without a report, find out why (a refused gate, a crash) and either send it back to finish, or end the launch with `--end "<why>"` and tell the developer.
+- read its last message. It should be the lines `pr-tree report` printed. If it reported, `next` now holds `check-report`. If it stopped without a report, find out why (a refused gate, a crash) and either send it back to finish, or end the launch with `--end "<why>"` and tell the developer. A leaf whose first agent never reported cannot be checked: the follow-up that takes it up must be told, in its words, to register the leaf's report (`pr-tree report <file>`) once its work is done.
 
-A leaf of the plan with `writtenBy: "orchestrator"` has no agent: after `pr-tree launch`, you follow its brief yourself from its worktree, step by step, and register its report like an agent would.
+A leaf of the plan with `writtenBy: "orchestrator"` has no agent: after `pr-tree launch`, you follow its brief yourself from its worktree, step by step, with the commands it names (`pr-tree run checks`, `pr-tree findings`, `pr-tree gate`, then `pr-tree report <file>`), and check it afterwards as section 5 says.
 
 ## 5. Checking a report
 
@@ -78,7 +78,7 @@ The developer decides; you carry. **Never answer a question in the developer's p
   - `commit` (`--ref <commit>`): the leaf's code changed. A few lines in files the leaf owns, you may write yourself in its worktree once its agent has finished: commit, push, `pr-tree run checks` from the worktree, then check the leaf again. More than that is a follow-up launched with `--question <id>` (section 8); record `commit` once its work is pushed.
   - `no-change`: the answer confirms what is there.
   - `brief-note --leaf <leaf>`: the answer concerns a leaf not launched yet; its brief will carry it.
-  - `new-leaf --leaf <leaf>`: the answer adds work; the plan gains a leaf (section 9).
+  - `new-leaf --leaf <leaf>`: the answer adds work. First add the leaf to the plan and render it (section 9): the command refuses a leaf the plan does not have.
   - `designer-asked`: the developer wants the designer's word. Give them the draft comment to post; you post nothing on the design tool. The question opens again for the answer that comes back.
     Reply in the pull request's thread of the question, when it has one, with what was done, and resolve it.
 - **A decision the developer takes in passing** (while reading another pull request, in the chat) about a leaf not launched yet: `pr-tree decide <story> <leaf> "<their words>"`. About the plan itself: section 9. Record it before you act on it: what lives only in the conversation is lost at the next session.
@@ -110,7 +110,7 @@ Whatever the developer asks about the plan goes to the inbox first, then to `pla
 - in the page, it arrives as `apply-correction`;
 - in the chat: `pr-tree inbox add <story> --type plan-correction [--leaf <leaf>] --words "<their words>"`, which raises the same item.
 
-Then, as `plan.md` says: change `plan.json` (a launched leaf is locked, so new work is a new leaf), `pr-tree plan render <story>`, `pr-tree inbox done <story> <item>`. The plan is a draft again: no agent can be launched until the developer approves it again, with their authorization again (`pr-tree plan approve`, on their item or their own words). Agents at work go on.
+Then, as `plan.md` says: change `plan.json` (a launched leaf is locked, so new work is a new leaf), `pr-tree plan render <story>`, `pr-tree inbox done <story> <item>`. The plan is a draft again: no leaf can be launched for the first time, and no feature branch created, until the developer approves it again, with their authorization again (`pr-tree plan approve`, on their item or their own words). Agents at work go on, and a follow-up can still be launched.
 
 ## 10. Pull requests stay true
 

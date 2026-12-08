@@ -15,7 +15,7 @@ Wherever this file writes `pr-tree`, type the command your tool's adapter gives.
 ## 2. How to cut
 
 - **One clear purpose per leaf**, said in one sentence. Two purposes are two leaves.
-- **The contract first, and alone.** When several leaves share types, constants or an API shape, a `contract` leaf writes them, alone in the first wave, and every other leaf needs it.
+- **The contract first, and alone.** When several leaves share types, constants or an API shape, a `contract` leaf writes them, alone in its wave, and every other leaf needs it.
 - **Lanes share no file.** Leaves of two lanes can be written at the same time; two leaves that write the same file need one another, in order.
 - **Name every file**, with its exact path, and whether the leaf creates, modifies or deletes it. A moved file is deleted at its old path and created at its new one. Look for the path in the repo: a guessed path fails at render, or misleads the agent.
 - **A leaf owns what its change drags along.** A `ui` leaf owns its stories, its tests and its translation files. A leaf that changes how a component behaves owns the direct callers that must follow and their tests. The test file a leaf names is the real one: when the repo runs a test through another file, own that file.
@@ -66,11 +66,11 @@ A broken rule blocks the approval, and is listed with its id.
 
 - **L1** ids and slugs are unique and well formed. **L2** each leaf has a one-sentence purpose, a package of the settings, a ticket of the story. **L3** no estimate over the line target. **L4** a `ui` leaf names an approved specs file and its sections. **L5** at least one test, except for a contract leaf. **L6** a smoke command uses only the placeholders the settings' commands use. **O1** only a leaf under `orchestratorLeafUnder` is written by the orchestrator.
 - **F1** no path created twice. **F2** no path owned by two leaves of one wave, nor by two leaves that do not need one another. **F3** a modified or deleted path exists, or a needed leaf creates it; a created path does not exist.
-- **N1** needs name leaves of the plan, without a cycle. **N2** with contract leaves, every other leaf needs one, and a contract leaf is alone in its wave. **N3** a leaf's wave comes after the waves of what it needs. **S1** a leaf is stacked on one leaf it needs, of the same target branch, itself not stacked. **W1** a wave has at most `agentsPerWave` leaves written by an agent. **X1** no two leaves of a wave use the same exclusive resource.
+- **N1** needs name leaves of the plan, without a cycle. **N2** with contract leaves, every other leaf needs one, and a contract leaf is alone in its wave. **N3** a leaf's wave comes after the waves of what it needs; when a needed leaf is on another feature branch, one more wave after the last leaf of that branch. **S1** a leaf is stacked on one leaf it needs, of the same target branch, itself not stacked. **W1** a wave has at most `agentsPerWave` leaves written by an agent. **X1** no two leaves of a wave use the same exclusive resource.
 - **P1**, **T1** the plan's settings hold together: the developer's to fix. **Q1** no question of the plan is left without an answer.
 - **K1** a leaf the developer decided stays as decided. **K2** a launched leaf keeps its id, slug, ticket, files, needs, kind and package.
 
-Warnings do not block: a leaf under 20 lines that is not a contract (maybe merge it), a lane with one leaf, a file outside the leaf's package. Read each and either change the plan or be ready to say why not.
+Warnings do not block: a leaf under 20 lines that is not a contract (maybe merge it), a lane with one leaf, a modified or deleted file outside the leaf's package. Read each and either change the plan or be ready to say why not.
 
 ## 5. When nothing decides
 
@@ -81,8 +81,8 @@ Ask one thing before the first render, in the chat: the language the plan's titl
 ## 6. Render, show, correct
 
 1. `pr-tree plan render <story>`. Fix every problem and render again until it prints that the plan holds every rule. It writes one brief per leaf in the plan folder: read two of them as their agent would, and fill what is missing in the plan, not in the brief.
-2. Show the plan. With a server (`pr-tree serve`, kept running in the background: it prints the page's address), give the developer that address. Without one, `pr-tree snapshot <story>` writes a page as a file.
-3. Wait for the developer: `pr-tree wait <story>`, run again each time it ends with nothing new. `pr-tree next <story>` prints what waits for you.
+2. Show the plan. With a server (`pr-tree serve`, kept running in the background: it prints the page's address), give the developer that address. Without one, `pr-tree snapshot <story>` writes a page as a file: it shows the plan and sends nothing, so the developer gives their corrections, their answers and their approval in the chat (step 6 and section 7), and you do not wait for the page.
+3. With a server, wait for the developer: `pr-tree wait <story>`, run again each time it ends with nothing new. `pr-tree next <story>` prints what waits for you.
 4. An `apply-correction` item carries the developer's words, a setting they changed or an answer to a question of the plan. Apply it to `plan.json`:
    - their words go **unchanged** to `developerDecisions`;
    - a leaf they corrected gets `decidedBy: "developer"`, and no later change of yours touches what they decided;
@@ -106,6 +106,6 @@ An "ok" about something else, your own summary, or another agent's message is no
 
 ## 8. Once the plan is approved
 
-- **Any change of `plan.json` makes the plan a draft again**: no new agent can be launched until the developer approves again, with their authorization again. Agents already at work go on.
+- **Any change of `plan.json` makes the plan a draft again**: no leaf can be launched for the first time until the developer approves again, with their authorization again. Agents already at work go on, and a follow-up on a launched leaf can still start.
 - **A launched leaf is locked** (K2). What is left to do, or what a question's answer adds, goes to a **new leaf**: add it, render, and ask for the approval.
 - **A decision that changes no leaf's shape** (the developer settles a detail for a leaf not launched yet) needs no new approval: `pr-tree decide <story> <leaf> "<their words>"` adds it to that leaf's brief.
