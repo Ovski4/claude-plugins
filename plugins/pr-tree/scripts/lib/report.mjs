@@ -34,7 +34,10 @@ import {
  */
 /**
  * @typedef {object} Report
- * @property {string} prUrl
+ * @property {string} [prUrl] the leaf's pull request; absent only with `stoppedBeforePr`
+ * @property {string} [stoppedBeforePr] why the agent stopped before opening the pull
+ *   request (a gate it cannot pass, a check that cannot run): the report then holds a
+ *   question for the developer, and no `prUrl`
  * @property {number} diffLines the leaf's weighted size as `pr-tree lines` counts it
  * @property {{ name: string, signature: string, file: string }[]} exports what the leaf
  *   exports, for the briefs of the leaves that build on it
@@ -77,7 +80,8 @@ export const ASKED_QUESTION_FIELDS = {
 }
 
 const REPORT_SHAPE = objectOf({
-  prUrl: filledText,
+  prUrl: optional(filledText),
+  stoppedBeforePr: optional(filledText),
   diffLines: wholeNumber,
   exports: listOf(
     objectOf({ name: filledText, signature: filledText, file: filledText }),
@@ -151,6 +155,10 @@ function listProblemsAgainstFacts(
   },
 ) {
   const changedPaths = changedFiles.map((changedFile) => changedFile.path)
+  // Git shows a moved file under its new path only: a report may name the old one too.
+  const pathsBeforeMove = changedFiles.flatMap(
+    (changedFile) => changedFile.previousPath ?? [],
+  )
   const ownedPaths = leaf.owns.map((owned) => owned.path)
   const sharedPathsReported = report.sharedFilesTouched.map(
     (shared) => shared.path,
@@ -158,11 +166,22 @@ function listProblemsAgainstFacts(
   const questionIds = report.questions.map((question) => question.id)
   return [
     ...keepProblems([
-      pullRequestUrl === null &&
-        "the leaf's branch has no pull request on GitHub: open the draft PR before the report",
-      pullRequestUrl !== null &&
-        report.prUrl !== pullRequestUrl &&
-        `"prUrl" is ${report.prUrl}, and the pull request of the leaf's branch is ${pullRequestUrl}`,
+      ...(report.stoppedBeforePr === undefined
+        ? [
+            pullRequestUrl === null &&
+              `the leaf's branch has no pull request on GitHub: open the draft PR before the report, or, when you cannot open it, say why in "stoppedBeforePr" and ask the developer what to do in "questions"`,
+            pullRequestUrl !== null &&
+              report.prUrl !== pullRequestUrl &&
+              `"prUrl" is ${report.prUrl ?? "absent"}, and the pull request of the leaf's branch is ${pullRequestUrl}`,
+          ]
+        : [
+            report.prUrl !== undefined &&
+              `"prUrl" and "stoppedBeforePr" are both given: a report names its pull request, or says why it has none`,
+            pullRequestUrl !== null &&
+              `"stoppedBeforePr" is given, and the leaf's branch has a pull request: ${pullRequestUrl}`,
+            report.questions.length === 0 &&
+              `"stoppedBeforePr" is given without a question: ask the developer what to do in "questions"`,
+          ]),
       (report.movedLines ?? 0) !== declaredMovedLines &&
         `"movedLines" is ${report.movedLines ?? "absent"}, and ${declaredMovedLines} line(s) were declared as only moved before the gate (pr-tree lines --moved <n>)`,
       (report.overLimitAcceptance ?? null) !== sizeAcceptanceWords &&
@@ -176,9 +195,12 @@ function listProblemsAgainstFacts(
       const findingsFile = acceptedFindings[step]
       if (findingsFile === undefined) return []
       if (findingsFile === null)
-        return [
-          `no findings file was accepted for ${step}: register it first (pr-tree findings ${step} <file>)`,
-        ]
+        // An agent stopped before its pull request may have stopped before this step.
+        return report.stoppedBeforePr !== undefined
+          ? []
+          : [
+              `no findings file was accepted for ${step}: register it first (pr-tree findings ${step} <file>)`,
+            ]
       const { kept, skipped } = countFindingsByDecision(findingsFile)
       const reported = report.findings[step]
       return [
@@ -218,7 +240,11 @@ function listProblemsAgainstFacts(
           `"filesTouched" lacks a file of the diff: ${changedPath}`,
       ),
     ...report.filesTouched
-      .filter((touchedPath) => !changedPaths.includes(touchedPath))
+      .filter(
+        (touchedPath) =>
+          !changedPaths.includes(touchedPath) &&
+          !pathsBeforeMove.includes(touchedPath),
+      )
       .map(
         (touchedPath) =>
           `"filesTouched" names a file the diff does not change: ${touchedPath}`,

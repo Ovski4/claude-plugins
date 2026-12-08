@@ -125,10 +125,11 @@ export function findWhoQuestionsWaitFor(questionsOfLeaf) {
 }
 
 /**
- * Keeps the questions of a report that was just accepted. A report registered again for
- * the same launch asks a question again when its text is one this launch asked: that
- * question stays as it is, answered or not. A question of this launch the report no
- * longer asks, and that nobody answered, is withdrawn.
+ * Keeps the questions of a report that was just accepted. A report asks a question again
+ * when its text is one a report of the leaf asked, in this launch or an earlier one (a
+ * follow-up often registers the first report again, completed): that question stays as
+ * it is, answered or not. A question of this launch the report no longer asks, and that
+ * nobody answered, is withdrawn.
  * @param {string} planFolder
  * @param {object} asked
  * @param {string} asked.leafId
@@ -158,7 +159,7 @@ export function openQuestionsOfReport(
     const textsAskedBefore = kept
       .filter(
         (question) =>
-          isOfThisLaunch(question) && question.status !== "withdrawn",
+          question.leaf === leafId && question.status !== "withdrawn",
       )
       .map((question) => question.text)
     const rankCount = kept.filter((question) => question.leaf === leafId).length

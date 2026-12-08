@@ -33,7 +33,10 @@ import {
  * @property {string[] | null} knownTickets the tickets read from Jira; null when the
  *   plan has no Jira source, and any ticket is then taken
  * @property {(path: string) => boolean} isPathInRepo whether a path, from the repo's
- *   root, exists at the commit the plan is built on
+ *   root, exists where a leaf not merged yet will find it: at the commit the plan is
+ *   built on, or on a branch the plan's pull requests target
+ * @property {string[]} mergedLeafIds the leaves whose pull request is merged: their
+ *   files are written, so they neither write beside another leaf nor wait for a file
  * @property {import("./plan.mjs").Leaf[]} leavesDecidedByDeveloper the leaves the
  *   developer corrected, as they were kept at the last render
  * @property {import("./plan.mjs").Leaf[]} launchedLeaves the leaves an agent was started

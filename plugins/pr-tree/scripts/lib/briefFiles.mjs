@@ -5,6 +5,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { hashJsonValue } from "./approval.mjs"
 import { buildBrief } from "./brief.mjs"
+import { listLaterDecisionsOfLeaf } from "./laterDecisions.mjs"
 import { readJsonFileIfThere, writeJsonFile } from "./jsonFiles.mjs"
 import { readLaunches } from "./launches.mjs"
 
@@ -98,6 +99,7 @@ export function writeBriefs({
         settings,
         mainCheckout,
         briefFixed,
+        laterDecisions: listLaterDecisionsOfLeaf(planFolder, leaf.id),
       })
       fs.writeFileSync(path.join(briefsFolder, `${leaf.id}.md`), brief)
       return [leaf.id, hashJsonValue(brief)]

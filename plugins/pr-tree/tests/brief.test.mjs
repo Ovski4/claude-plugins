@@ -7,6 +7,7 @@ import {
   listBriefFixedProblems,
   readDefaultBriefFixed,
 } from "../scripts/lib/briefFixed.mjs"
+import { PR_TREE_COMMAND_SENTENCE } from "../scripts/lib/prTreeCommand.mjs"
 import { LEAF_STEPS } from "../scripts/lib/stepCatalog.mjs"
 import { buildSettings } from "./support/leafFactsFixtures.mjs"
 import { buildLeaf, buildPlan } from "./support/planFixtures.mjs"
@@ -87,7 +88,12 @@ Reply in English; write code comments in English; write the PR's body in English
     sections.Where,
     `- Worktree: \`/home/dev/navixis/.pr-tree/local/worktrees/NC-1499-day-timeline\`, branch \`NC-1520-day-timeline\`, created from \`origin/feature/NC-1520\`. Work ONLY there.
 - Never touch the main checkout \`/home/dev/navixis\`, except through the \`pr-tree\` command and to read the files this brief lists. Never \`git stash\`.
-- The PR targets \`feature/NC-1520\`.`,
+- The PR targets \`feature/NC-1520\`.
+- ${PR_TREE_COMMAND_SENTENCE}`,
+  )
+  assert.match(
+    PR_TREE_COMMAND_SENTENCE,
+    /type `node \/.+\/bin\/pr-tree\.mjs`\.$/,
   )
   assert.equal(
     sections.Context,
@@ -169,7 +175,7 @@ test("a leaf without a screen, in a repo that names no tool step and weighs no f
     })["Authorization (the developer's own words, for this plan)"],
     /^The plan is not approved as it is: /,
   )
-  assert.match(sections.Where, /\n- The PR targets `feature\/NC-1520`\.$/)
+  assert.match(sections.Where, /\n- The PR targets `feature\/NC-1520`\.\n/)
   assert.equal(
     sections.Context,
     "The FLOW regulation editor shows a week of planning slots.",
@@ -261,7 +267,7 @@ test("a brief says what the leaf is stacked on, what it copies, who writes besid
   )
   assert.match(
     sections.Where,
-    /\n- Your PR is STACKED: its base is `NC-1520-planning-types`, the branch of the leaf 4\.1 « Planning types », whose PR is not merged yet, so that your PR's diff shows only your work\. The orchestrator retargets it to `feature\/NC-1520` once that PR is merged\.$/,
+    /\n- Your PR is STACKED: its base is `NC-1520-planning-types`, the branch of the leaf 4\.1 « Planning types », whose PR is not merged yet, so that your PR's diff shows only your work\. The orchestrator retargets it to `feature\/NC-1520` once that PR is merged\.\n/,
   )
   assert.match(
     sections["The leaf"],

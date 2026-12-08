@@ -69,7 +69,7 @@ test("a follow-up takes up a reported leaf in its worktree, with a short brief t
   const briefFile = path.join(planFolder, "leaves/4.2/follow-up-1.md")
   assert.deepEqual(takeUp("4.2"), {
     exitCode: 0,
-    output: `The leaf 4.2 is taken up in slot 0, in its worktree ${worktree}.\nIts pull request #2105 is a draft again: its review is asked again once the follow-up's work is checked.\nIts brief: ${briefFile}\nNext: start an agent now, in that worktree, with this brief as its only context; or resume the leaf's own agent with it, when the tool can.\n`,
+    output: `The leaf 4.2 is taken up in slot 0, in its worktree ${worktree}.\nIts pull request #2105 is a draft again: its review is asked again once the follow-up's work is checked.\nIts brief: ${briefFile}\nNext: start a fresh agent now, in that worktree, with this brief as its only context.\n`,
     errorOutput: "",
   })
   assert.ok(readGithubCalls(repo).includes("pr ready"))
@@ -84,7 +84,7 @@ test("a follow-up takes up a reported leaf in its worktree, with a short brief t
   // Whatever the follow-up is for, its last step runs the leaf's checks.
   assert.match(
     fs.readFileSync(briefFile, "utf8"),
-    /\n## Steps\n\n1\. One commit per change, then push\.\n2\. Reply in the PR threads you settle, each reply starting with « 🤖 », and resolve them\.\n3\. Only when a question is left for the developer: write a report that asks it, and register it with `pr-tree report <file>`\.\n4\. Checks, last, on your last commit: `pr-tree run checks`, then `pr-tree gate`\. A commit made afterwards asks for them again\.\n$/,
+    /\n## Steps\n\n1\. One commit per change, then push\.\n2\. Review of your own commits only: `pr-tree step review start`, then `\/code-review medium` from inside the worktree, with the diff from `\w{7,40}` \(where the leaf's last review ended\) to your last commit as explicit target\. [^\n]+ its `target\.base` being `\w{7,40}`, and register it: `pr-tree findings review <file>` adds them to the leaf's earlier ones\.\n3\. Reply in the PR threads you settle, each reply starting with « 🤖 », and resolve them\.\n4\. Only when a question is left for the developer: write a report that asks it, and register it with `pr-tree report <file>`\.\n5\. Checks, last, on your last commit: `pr-tree run checks`, then `pr-tree gate`\. A commit made afterwards asks for them again\.\n$/,
   )
   const [firstRun, followUp] = readLaunches(planFolder)
   assert.deepEqual(

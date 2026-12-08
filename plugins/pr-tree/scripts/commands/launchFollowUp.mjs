@@ -5,7 +5,7 @@
 // draft again, so that its review is asked again once the follow-up's work is checked.
 import fs from "node:fs"
 import path from "node:path"
-import { buildFollowUpBrief } from "../lib/brief.mjs"
+import { buildFollowUpBrief, nameStepForTool } from "../lib/brief.mjs"
 import { locateBriefFile } from "../lib/briefFiles.mjs"
 import {
   CommandFailure,
@@ -14,6 +14,7 @@ import {
   keepProblems,
 } from "../lib/commandFailure.mjs"
 import { findLeafState } from "../lib/computeState.mjs"
+import { readAcceptedFindings } from "../lib/findings.mjs"
 import { convertPullRequestToDraft } from "../lib/githubFacts.mjs"
 import { readLaunches } from "../lib/launches.mjs"
 import {
@@ -22,6 +23,7 @@ import {
   recordLaunch,
 } from "../lib/launching.mjs"
 import { locateLeafFolder } from "../lib/plan.mjs"
+import { listStepIdsOfLeaf } from "../lib/stepCatalog.mjs"
 
 /**
  * @param {object} input
@@ -75,10 +77,13 @@ export function launchFollowUp({
   const launchCount = readLaunches(planFolder).filter(
     (each) => each.leaf === leaf.id,
   ).length
-  const briefFile = path.join(
-    locateLeafFolder(planFolder, leaf.id),
-    `follow-up-${launchCount}.md`,
+  const leafFolder = locateLeafFolder(planFolder, leaf.id)
+  const briefFile = path.join(leafFolder, `follow-up-${launchCount}.md`)
+  const reviewAcceptedBefore = listStepIdsOfLeaf(leaf, settings).includes(
+    "review",
   )
+    ? readAcceptedFindings(leafFolder, "review")
+    : null
   const brief = buildFollowUpBrief({
     story: plan.story,
     leaf,
@@ -90,6 +95,10 @@ export function launchFollowUp({
     branch,
     slot,
     firstBriefFile: locateBriefFile(planFolder, leaf.id),
+    reviewToAddTo: reviewAcceptedBefore && {
+      nameInTool: nameStepForTool({ plan, settings }, "review"),
+      endedOn: reviewAcceptedBefore.findingsFile.target.head,
+    },
   })
 
   const isMadeDraftAgain = pullRequest?.state === "open" && !pullRequest.isDraft
@@ -116,6 +125,6 @@ export function launchFollowUp({
         ]
       : []),
     `Its brief: ${briefFile}`,
-    "Next: start an agent now, in that worktree, with this brief as its only context; or resume the leaf's own agent with it, when the tool can.",
+    "Next: start a fresh agent now, in that worktree, with this brief as its only context.",
   ]
 }

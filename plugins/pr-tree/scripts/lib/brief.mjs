@@ -10,6 +10,7 @@ import path from "node:path"
 import { findApprovalState } from "./approval.mjs"
 import { fillBriefSlots } from "./briefFixed.mjs"
 import { locatePlanFolder } from "./plan.mjs"
+import { PR_TREE_COMMAND_SENTENCE } from "./prTreeCommand.mjs"
 import { describeLineWeights } from "./countLeafLines.mjs"
 import { describeAnswer } from "./describeAnswer.mjs"
 import { AGENT_COMMENT_MARKER } from "./reviewComments.mjs"
@@ -33,6 +34,8 @@ import {
  * @property {import("./questions.mjs").Question[]} [answersToCarry] the questions other
  *   leaves' agents asked whose answer concerns this leaf: its brief carries each with
  *   the developer's answer
+ * @property {string[]} [laterDecisions] what the developer decided for the leaf since
+ *   the plan was approved, each as the brief words it
  * @property {{ isMerged: boolean, branch: string | null }} [stackedOnAtLaunch] for a
  *   stacked leaf, where the leaf it is stacked on stands when it is launched: `isMerged`,
  *   its pull request is merged, so the leaf is no longer stacked and starts from its
@@ -97,10 +100,10 @@ export function locateLeafWork({
 
 /**
  * What the agent types or follows to do a step each AI tool names its own way.
- * @param {BriefFacts} facts
+ * @param {Pick<BriefFacts, "plan" | "settings">} facts
  * @param {string} stepId
  */
-function nameStepForTool({ plan, settings }, stepId) {
+export function nameStepForTool({ plan, settings }, stepId) {
   const nameInTool = settings.tools[plan.settings.tool]?.steps[stepId]
   return nameInTool
     ? `\`${nameInTool}\``
@@ -208,6 +211,7 @@ export function buildBrief(facts) {
         ? `Your PR is STACKED: its base is \`${work.prBase}\`, the branch of the leaf ${describeLeaf(work.parentLeaf)}, whose PR is not merged yet, so that your PR's diff shows only your work. The orchestrator retargets it to \`${work.targetBranch}\` once that PR is merged.`
         : `The PR targets \`${work.targetBranch}\`.`,
       ...describeSlot(slot, settings),
+      PR_TREE_COMMAND_SENTENCE,
     ]),
     context: [
       leaf.context,
@@ -279,8 +283,8 @@ export function buildBrief(facts) {
       }; about ${leaf.estimateLines} are expected. Between ${lineTarget} and ${lineLimit}: cut the leaf yourself if the cut is evident, otherwise go on and say in the report why not. Over ${lineLimit}: stop and report. \`pr-tree lines\` prints the count.`,
     ].join("\n"),
     decided: listInMarkdown(
-      leaf.decided.length
-        ? leaf.decided
+      leaf.decided.length || facts.laterDecisions?.length
+        ? [...leaf.decided, ...(facts.laterDecisions ?? [])]
         : ["Nothing was decided ahead for this leaf."],
     ),
     regressionProof: leaf.regressionProof
@@ -337,6 +341,10 @@ export function buildBrief(facts) {
  * @param {string} facts.branch the leaf's branch
  * @param {number} facts.slot the slot of the follow-up's agent
  * @param {string} facts.firstBriefFile the brief the leaf's first agent received
+ * @param {{ nameInTool: string, endedOn: string } | null} facts.reviewToAddTo the
+ *   leaf's review a follow-up adds to: what its agent runs for a review, and the commit
+ *   the last accepted one ended on; null for a leaf without a review step, or whose
+ *   review was never accepted
  * @returns {string} in Markdown
  */
 export const buildFollowUpBrief = ({
@@ -350,6 +358,7 @@ export const buildFollowUpBrief = ({
   branch,
   slot,
   firstBriefFile,
+  reviewToAddTo,
 }) =>
   [
     `You take up the leaf ${leaf.id} « ${leaf.title} » of the story ${story.key}, whose agent finished. Its pull request: ${pullRequestUrl ?? "none yet"}.`,
@@ -375,16 +384,24 @@ export const buildFollowUpBrief = ({
     listInMarkdown([
       `Worktree: \`${worktree}\`, branch \`${branch}\`. Work ONLY there.`,
       ...describeSlot(slot, settings),
+      PR_TREE_COMMAND_SENTENCE,
       `The brief the leaf's first agent received holds the rules, which hold for you too. Read it first: \`${firstBriefFile}\`.`,
     ]),
     "",
     "## Steps",
     "",
-    "1. One commit per change, then push.",
-    `2. Reply in the PR threads you settle, each reply starting with « ${AGENT_COMMENT_MARKER} », and resolve them.`,
-    "3. Only when a question is left for the developer: write a report that asks it, and register it with `pr-tree report <file>`.",
-    // Last, whatever the follow-up is for: the leaf's step "checks" is done only by a
-    // run on the branch's last commit.
-    "4. Checks, last, on your last commit: `pr-tree run checks`, then `pr-tree gate`. A commit made afterwards asks for them again.",
+    ...[
+      "One commit per change, then push.",
+      ...(reviewToAddTo
+        ? [
+            `Review of your own commits only: \`pr-tree step review start\`, then ${reviewToAddTo.nameInTool} from inside the worktree, with the diff from \`${reviewToAddTo.endedOn}\` (where the leaf's last review ended) to your last commit as explicit target. A change of a few lines takes one reviewer, not a whole pass. One commit per kept finding. Write a findings file that holds your findings only, its \`target.base\` being \`${reviewToAddTo.endedOn}\`, and register it: \`pr-tree findings review <file>\` adds them to the leaf's earlier ones.`,
+          ]
+        : []),
+      `Reply in the PR threads you settle, each reply starting with « ${AGENT_COMMENT_MARKER} », and resolve them.`,
+      "Only when a question is left for the developer: write a report that asks it, and register it with `pr-tree report <file>`.",
+      // Last, whatever the follow-up is for: the leaf's step "checks" is done only by a
+      // run on the branch's last commit.
+      "Checks, last, on your last commit: `pr-tree run checks`, then `pr-tree gate`. A commit made afterwards asks for them again.",
+    ].map((step, stepIndex) => `${stepIndex + 1}. ${step}`),
     "",
   ].join("\n")

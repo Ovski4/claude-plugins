@@ -163,7 +163,7 @@ test("report compares the agent's report with the diff and the findings, then ke
     exitCode: 3,
     output: "",
     errorOutput:
-      "report.json is refused:\n- the leaf's branch has no pull request on GitHub: open the draft PR before the report\n- \"diffLines\" is 300, and the leaf's diff counts 2 weighted added or modified lines (pr-tree lines)\n- no findings file was accepted for simplify: register it first (pr-tree findings simplify <file>)\n- no findings file was accepted for review: register it first (pr-tree findings review <file>)\n",
+      "report.json is refused:\n- the leaf's branch has no pull request on GitHub: open the draft PR before the report, or, when you cannot open it, say why in \"stoppedBeforePr\" and ask the developer what to do in \"questions\"\n- \"diffLines\" is 300, and the leaf's diff counts 2 weighted added or modified lines (pr-tree lines)\n- no findings file was accepted for simplify: register it first (pr-tree findings simplify <file>)\n- no findings file was accepted for review: register it first (pr-tree findings review <file>)\n",
   })
   assert.equal(readAcceptedReport(leafFolder), null)
   assert.deepEqual(repo.runPrTree(worktree, "report", "missing.json"), {

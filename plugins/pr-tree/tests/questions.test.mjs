@@ -98,10 +98,18 @@ test("an accepted report opens its questions, numbered per leaf; registered agai
     "4.2/3 withdrawn: C?",
     "4.2/4 open: D?",
   ])
-  // A later launch asks its own questions, even with a text asked before.
+  // A follow-up registers the leaf's report again, completed: the questions of the
+  // earlier launch stay as they are, answered or open, and only the new one is opened.
   assert.deepEqual(
-    register(["A?"], { launchAt: "2026-11-27T10:00:00.000Z" }).at(-1),
-    "4.2/5 open: A?",
+    register(["A?", "E?"], { launchAt: "2026-11-27T10:00:00.000Z" }),
+    [
+      "4.2/1 answered: A?",
+      "4.2/2 open: B?",
+      "4.1/1 open: A?",
+      "4.2/3 withdrawn: C?",
+      "4.2/4 open: D?",
+      "4.2/5 open: E?",
+    ],
   )
 })
 
@@ -452,6 +460,7 @@ test("an answer is said as the option picked, the developer's words, or both; a 
       worktree: "/repo/worktree",
       branch: "NC-1520-day-timeline",
       slot: 0,
+      reviewToAddTo: null,
       firstBriefFile: "/repo/briefs/4.2.md",
     }),
     /\nThe developer's answer: « No, 12 »\n\n## Where\n/,

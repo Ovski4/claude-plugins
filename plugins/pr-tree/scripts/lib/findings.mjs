@@ -167,18 +167,47 @@ const MISSING_FIELD_OF_DECISION = {
  * @param {import("./gitFacts.mjs").LeafGitFacts} git
  * @param {FindingsFile | null} [findingsOfOtherStep] what was accepted for the other
  *   findings step of the leaf, whose kept commits this file may not name again
- * @returns {{ problems: string[], findingsFile: FindingsFile | null }} `findingsFile` is
- *   null when the shape is wrong
+ * @param {FindingsFile | null} [findingsAcceptedBefore] what was accepted before for
+ *   this step. A file whose `target.base` is the commit that one ended on is a review
+ *   of what came since (a follow-up reviews its own commits): its findings are added to
+ *   the earlier ones
+ * @returns {{ problems: string[], findingsFile: FindingsFile | null }} `findingsFile`:
+ *   what to keep for the step, the earlier findings included when the file adds to
+ *   them; null when the shape is wrong
  */
 export function checkFindingsText(
   fileText,
   registeredStep,
   git,
   findingsOfOtherStep = null,
+  findingsAcceptedBefore = null,
 ) {
   const { problems, content } = checkJsonText(fileText, FINDINGS_SHAPE)
   if (problems.length) return { problems, findingsFile: null }
-  const findingsFile = /** @type {FindingsFile} */ (content)
+  const writtenFile = /** @type {FindingsFile} */ (content)
+  const commitEarlierReviewEndedOn =
+    findingsAcceptedBefore &&
+    git.commits.find((commit) =>
+      isSameCommit(commit.sha, findingsAcceptedBefore.target.head),
+    )
+  const isReviewOfWhatCameSince =
+    !!commitEarlierReviewEndedOn &&
+    isSameCommit(commitEarlierReviewEndedOn.sha, writtenFile.target.base)
+  /** @type {FindingsFile} */
+  const findingsFile =
+    isReviewOfWhatCameSince && findingsAcceptedBefore
+      ? {
+          ...writtenFile,
+          target: {
+            base: findingsAcceptedBefore.target.base,
+            head: writtenFile.target.head,
+          },
+          findings: [
+            ...findingsAcceptedBefore.findings,
+            ...writtenFile.findings,
+          ],
+        }
+      : writtenFile
   const commitsKeptByOtherStep = findingsOfOtherStep
     ? listCommitOfEachKeptFinding(findingsOfOtherStep, git.commits)
     : []
@@ -189,7 +218,11 @@ export function checkFindingsText(
         findingsFile.step !== registeredStep &&
           `"step" is ${findingsFile.step}, and the file is registered for ${registeredStep}`,
         !isSameCommit(git.mergeBase, findingsFile.target.base) &&
-          `"target.base" must be the commit the leaf's work starts from, ${git.mergeBase}: the review is run from the worktree, on the leaf's own diff`,
+          `"target.base" must be the commit the leaf's work starts from, ${git.mergeBase}${
+            commitEarlierReviewEndedOn
+              ? `, or the commit the last accepted ${registeredStep} ended on, ${commitEarlierReviewEndedOn.sha}, for a review of what came since`
+              : ""
+          }: the review is run from the worktree, on the leaf's own diff`,
         !git.commits.some((commit) =>
           isSameCommit(commit.sha, findingsFile.target.head),
         ) && '"target.head" must be a commit of the leaf\'s branch',

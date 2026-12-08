@@ -170,6 +170,18 @@ export function readGithubFacts({
 }
 
 /**
+ * The pull request of each branch as GitHub last gave it, without asking it: for a
+ * reader that only needs what is already known, such as which leaves are merged.
+ * @param {string} planFolder
+ * @returns {Record<string, import("./githubFacts.mjs").PrFacts | null>} per branch
+ *   already asked about; none before the first poll
+ */
+export const readKeptPullRequests = (planFolder) =>
+  /** @type {GithubCache | null} */ (
+    readJsonFileIfThere(path.join(planFolder, CACHE_FILE))
+  )?.prOfBranch ?? {}
+
+/**
  * The review threads of the plan's open pull requests: from the last poll when it is
  * younger than the settings' `github.reviewCommentPollSeconds`, from GitHub otherwise.
  * Kept apart from the pull requests, at a pace of its own: the developer's answer in a

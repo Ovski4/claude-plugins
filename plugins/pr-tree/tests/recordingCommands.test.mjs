@@ -140,6 +140,54 @@ test("run checks fills the placeholders, skips a command whose files are none, a
   )
 })
 
+test("run checks runs the checks of each package the leaf changed a file of, on that package's own files", (testContext) => {
+  const { repo, worktree } = createRepoWithLaunchedLeaf(testContext, {
+    settings: {
+      packages: {
+        frontend: {
+          path: "services/frontend",
+          checks: ["echo {package}: {files} >> checks.log"],
+        },
+        pure: {
+          path: "packages/pure",
+          checks: ["echo {package}: {files} >> checks.log"],
+        },
+        node: {
+          path: "packages/node",
+          checks: ["echo {package}: {files} >> checks.log"],
+        },
+      },
+    },
+  })
+  for (const packageFolder of ["packages/pure", "packages/node"])
+    fs.mkdirSync(path.join(repo.root, packageFolder), { recursive: true })
+  repo.write(
+    path.join(worktree, "services/frontend/src/dayTimeline.tsx"),
+    "export const hours = 12\n",
+  )
+  repo.write(
+    path.join(worktree, "packages/pure/src/hours.ts"),
+    "export const HOURS = 12\n",
+  )
+  repo.write(path.join(worktree, "docs/map.md"), "# Map\n")
+  repo.commitAll(worktree, "feat(frontend): hours from pure | NC-1520")
+
+  assert.equal(repo.runPrTree(worktree, "run", "checks").exitCode, 0)
+  // The leaf's package first, with the file no package holds; "node", which the leaf
+  // did not touch, runs nothing.
+  assert.deepEqual(
+    fs
+      .readFileSync(path.join(worktree, "checks.log"), "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => line.split(" ").sort().join(" ")),
+    [
+      "docs/map.md frontend: services/frontend/src/dayTimeline.tsx",
+      "packages/pure/src/hours.ts pure:",
+    ],
+  )
+})
+
 test("run is refused for anything but setup, checks and smoke and for a package the settings do not declare, and says when a command was killed", (testContext) => {
   const { repo, worktree } = createRepoWithLaunchedLeaf(testContext, {
     plan: buildPlan({ leaves: [buildLeaf({ package: "backend-client" })] }),

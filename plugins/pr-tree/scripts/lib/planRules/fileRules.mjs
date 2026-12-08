@@ -1,6 +1,8 @@
 // @ts-check
 // The rules on the files the leaves own: two agents never write the same file at the
-// same time, a created file is new, a modified file exists by the time its leaf starts.
+// same time, a created file is new, a modified or deleted file exists by the time its
+// leaf starts.
+// A merged leaf is out of both: what it wrote is on the target branch.
 import { keepProblems } from "../commandFailure.mjs"
 import { listRepeatedValues } from "../shape.mjs"
 
@@ -9,7 +11,7 @@ import { listRepeatedValues } from "../shape.mjs"
  * @returns {import("../planRules.mjs").PlanProblem[]}
  */
 export function listFileProblems({ plan, facts, leafById, neededIdsOfLeaf }) {
-  /** @type {Map<string, { leaf: import("../plan.mjs").Leaf, change: "create" | "modify" }[]>} */
+  /** @type {Map<string, { leaf: import("../plan.mjs").Leaf, change: import("../plan.mjs").Leaf["owns"][number]["change"] }[]>} */
   const ownersOfPath = new Map()
   for (const leaf of plan.leaves)
     for (const { path, change } of leaf.owns) {
@@ -28,6 +30,8 @@ export function listFileProblems({ plan, facts, leafById, neededIdsOfLeaf }) {
     })),
   )
 
+  const isMerged = (/** @type {import("../plan.mjs").Leaf} */ leaf) =>
+    facts.mergedLeafIds.includes(leaf.id)
   /** @type {import("../planRules.mjs").PlanProblem[]} */
   const problemsOfSharedPaths = [...ownersOfPath].flatMap(([path, owners]) => {
     const creatorIds = owners
@@ -50,6 +54,8 @@ export function listFileProblems({ plan, facts, leafById, neededIdsOfLeaf }) {
             neededIdsOfLeaf[leaf.id].has(otherLeaf.id) ||
             neededIdsOfLeaf[otherLeaf.id].has(leaf.id)
           return (
+            !isMerged(leaf) &&
+            !isMerged(otherLeaf) &&
             (areInSameWave || !doesOneNeedTheOther) && {
               rule: "F2",
               leafIds: [leaf.id, otherLeaf.id],
@@ -67,34 +73,36 @@ export function listFileProblems({ plan, facts, leafById, neededIdsOfLeaf }) {
   })
 
   /** @type {import("../planRules.mjs").PlanProblem[]} */
-  const problemsOfPathsInRepo = plan.leaves.flatMap((leaf) =>
-    keepProblems(
-      leaf.owns.map(({ path, change }) => {
-        const isInRepo = facts.isPathInRepo(path)
-        if (change === "create")
+  const problemsOfPathsInRepo = plan.leaves
+    .filter((leaf) => !isMerged(leaf))
+    .flatMap((leaf) =>
+      keepProblems(
+        leaf.owns.map(({ path, change }) => {
+          const isInRepo = facts.isPathInRepo(path)
+          if (change === "create")
+            return (
+              isInRepo && {
+                rule: "F3",
+                leafIds: [leaf.id],
+                subject: path,
+                text: `the leaf ${leaf.id} creates ${path}, which exists already`,
+              }
+            )
+          const isCreatedByNeededLeaf = [...neededIdsOfLeaf[leaf.id]]
+            .flatMap((neededId) => leafById.get(neededId)?.owns ?? [])
+            .some((owned) => owned.path === path && owned.change === "create")
           return (
-            isInRepo && {
+            !isInRepo &&
+            !isCreatedByNeededLeaf && {
               rule: "F3",
               leafIds: [leaf.id],
               subject: path,
-              text: `the leaf ${leaf.id} creates ${path}, which exists already`,
+              text: `the leaf ${leaf.id} ${change === "delete" ? "deletes" : "modifies"} ${path}, which neither exists nor is created by a leaf it needs`,
             }
           )
-        const isCreatedByNeededLeaf = [...neededIdsOfLeaf[leaf.id]]
-          .flatMap((neededId) => leafById.get(neededId)?.owns ?? [])
-          .some((owned) => owned.path === path && owned.change === "create")
-        return (
-          !isInRepo &&
-          !isCreatedByNeededLeaf && {
-            rule: "F3",
-            leafIds: [leaf.id],
-            subject: path,
-            text: `the leaf ${leaf.id} modifies ${path}, which neither exists nor is created by a leaf it needs`,
-          }
-        )
-      }),
-    ),
-  )
+        }),
+      ),
+    )
   return [
     ...problemsOfPathsListedTwice,
     ...problemsOfSharedPaths,

@@ -236,12 +236,15 @@ test("F3: a created file is new, a modified one exists or is created by a leaf t
           { path: "services/frontend/src/week.tsx", change: "create" },
           { path: "services/frontend/src/missing.tsx", change: "modify" },
           { path: "services/frontend/src/planning.ts", change: "modify" },
+          { path: "services/frontend/src/gone.tsx", change: "delete" },
+          { path: "services/frontend/src/dayTimeline.tsx", change: "delete" },
         ],
       }),
     ),
     [
       "F3 4.2: the leaf 4.2 creates services/frontend/src/week.tsx, which exists already",
       "F3 4.2: the leaf 4.2 modifies services/frontend/src/missing.tsx, which neither exists nor is created by a leaf it needs",
+      "F3 4.2: the leaf 4.2 deletes services/frontend/src/gone.tsx, which neither exists nor is created by a leaf it needs",
     ],
   )
 })

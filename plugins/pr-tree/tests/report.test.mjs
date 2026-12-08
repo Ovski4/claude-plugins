@@ -118,7 +118,11 @@ test("what a script can compute is compared with what the report says", () => {
 test("the report names the pull request GitHub has for the leaf's branch", () => {
   const report = buildReportOfNc1435()
   assert.deepEqual(listProblems(report, { pullRequestUrl: null }), [
-    "the leaf's branch has no pull request on GitHub: open the draft PR before the report",
+    `the leaf's branch has no pull request on GitHub: open the draft PR before the report, or, when you cannot open it, say why in "stoppedBeforePr" and ask the developer what to do in "questions"`,
+  ])
+  const { prUrl: _prUrl, ...reportWithoutPrUrl } = report
+  assert.deepEqual(listProblems(reportWithoutPrUrl), [
+    '"prUrl" is absent, and the pull request of the leaf\'s branch is https://github.com/example-org/navixis/pull/2105',
   ])
   assert.deepEqual(
     listProblems(report, {
@@ -128,6 +132,68 @@ test("the report names the pull request GitHub has for the leaf's branch", () =>
       '"prUrl" is https://github.com/example-org/navixis/pull/2105, and the pull request of the leaf\'s branch is https://github.com/example-org/navixis/pull/2104',
     ],
   )
+})
+
+test("an agent that cannot open its pull request reports why, with a question and without the findings of the steps it did not reach", () => {
+  const { prUrl, ...reportWithoutPrUrl } = buildReportOfNc1435()
+  const reportStoppedBeforePr = {
+    ...reportWithoutPrUrl,
+    stoppedBeforePr:
+      "pr-tree gate refuses: the lint of e2e runs on a file of another package",
+    questions: [
+      {
+        id: "q1",
+        text: "The gate lints a file of another package with e2e's rules. Open the PR anyway?",
+        options: ["Open it on the hand-run lint", "Leave that file out"],
+      },
+    ],
+  }
+  assert.deepEqual(
+    listProblems(reportStoppedBeforePr, {
+      pullRequestUrl: null,
+      acceptedFindings: { simplify: null, review: null },
+    }),
+    [],
+  )
+  assert.deepEqual(
+    listProblems({ ...reportStoppedBeforePr, prUrl, questions: [] }),
+    [
+      '"prUrl" and "stoppedBeforePr" are both given: a report names its pull request, or says why it has none',
+      '"stoppedBeforePr" is given, and the leaf\'s branch has a pull request: https://github.com/example-org/navixis/pull/2105',
+      '"stoppedBeforePr" is given without a question: ask the developer what to do in "questions"',
+      'the review finding "countHistoryRowsBySeedSerialNumber has no test." is left to the question "q2", which "questions" does not hold',
+    ],
+  )
+})
+
+test("a report may name a moved file under its old path too", () => {
+  const report = buildReportOfNc1435()
+  const movedFile = {
+    path: "e2e/src/seed/history/leftovers.ts",
+    previousPath: "e2e/src/seed/leftovers.ts",
+    change: /** @type {const} */ ("renamed"),
+    addedLines: 0,
+  }
+  const listProblemsOfMove = (/** @type {string[]} */ pathsNamed) =>
+    listProblems(
+      {
+        ...report,
+        filesTouched: [...report.filesTouched, ...pathsNamed],
+        sharedFilesTouched: [
+          ...report.sharedFilesTouched,
+          { path: movedFile.path, why: "moved beside the history seed" },
+        ],
+      },
+      { changedFiles: [...NC_1435_GIT_FACTS.changedFiles, movedFile] },
+    )
+  assert.deepEqual(
+    listProblemsOfMove([movedFile.path, movedFile.previousPath]),
+    [],
+  )
+  assert.deepEqual(listProblemsOfMove([movedFile.path]), [])
+  assert.deepEqual(listProblemsOfMove([movedFile.previousPath]), [
+    '"filesTouched" lacks a file of the diff: e2e/src/seed/history/leftovers.ts',
+  ])
 })
 
 test("the report waits for the findings files, names the existing files it touched outside the plan, and gives the moved lines the agent declared and the developer's acceptance of its size", () => {

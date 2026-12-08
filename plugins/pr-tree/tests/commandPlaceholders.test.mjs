@@ -4,6 +4,7 @@ import { test } from "node:test"
 import {
   buildPlaceholderValues,
   fillPlaceholders,
+  groupChangedFilesByPackage,
   listUnknownPlaceholders,
 } from "../scripts/lib/commandPlaceholders.mjs"
 
@@ -54,6 +55,44 @@ test("the files are those that still exist, the test files those changed or besi
       "port.vite": "5173",
     },
   )
+})
+
+test("a changed file is checked by the deepest package that holds it, and by the leaf's package when none does", () => {
+  const changedFile = (/** @type {string} */ filePath) => ({
+    path: filePath,
+    change: /** @type {const} */ ("modified"),
+    addedLines: 1,
+  })
+  const packages = {
+    services: { path: "services" },
+    frontend: { path: "services/frontend" },
+    pure: { path: "packages/pure" },
+  }
+  assert.deepEqual(
+    groupChangedFilesByPackage(
+      [
+        changedFile("services/frontend/src/day.tsx"),
+        changedFile("services/frontend-admin/src/day.tsx"),
+        changedFile("docs/map.md"),
+      ],
+      packages,
+      "pure",
+    ),
+    [
+      { packageName: "pure", changedFiles: [changedFile("docs/map.md")] },
+      {
+        packageName: "services",
+        changedFiles: [changedFile("services/frontend-admin/src/day.tsx")],
+      },
+      {
+        packageName: "frontend",
+        changedFiles: [changedFile("services/frontend/src/day.tsx")],
+      },
+    ],
+  )
+  assert.deepEqual(groupChangedFilesByPackage([], packages, "pure"), [
+    { packageName: "pure", changedFiles: [] },
+  ])
 })
 
 test("a command's placeholders are replaced, and those that resolve to nothing are named", () => {

@@ -6,12 +6,18 @@
 import fs from "node:fs"
 import path from "node:path"
 import { hashPlan } from "./approval.mjs"
-import { listPathsAtCommit, readCommitPlansAreBuiltOn } from "./gitFacts.mjs"
+import {
+  listPathsAtCommit,
+  readCommitPlansAreBuiltOn,
+  tryGit,
+} from "./gitFacts.mjs"
+import { readKeptPullRequests } from "./githubCache.mjs"
 import { readJsonFileIfThere, writeJsonFile } from "./jsonFiles.mjs"
 import { readLaunches } from "./launches.mjs"
 import { listPlanProblems, listPlanWarnings } from "./planRules.mjs"
 import { readSpecsSources } from "./planSources.mjs"
 import { listStepsWithPrompt } from "./settings.mjs"
+import { findTargetBranches } from "./targetBranches.mjs"
 
 const RENDER_FILE = "render.json"
 const APPROVED_PLAN_FILE = "plan-approved.json"
@@ -75,7 +81,24 @@ export function renderPlan({
     mainCheckout,
     readCommitPlansAreBuiltOn(mainCheckout, settings.mainBranch),
   )
-  const launchedLeafIds = readLaunches(planFolder).map((launch) => launch.leaf)
+  // A leaf added once others are merged modifies what they created: those files are on
+  // the branch the pull requests target, not yet on the main branch.
+  const pathsOnTargetBranches = findTargetBranches(plan, settings).map(
+    ({ branch }) =>
+      listPathsAtCommit(
+        mainCheckout,
+        tryGit(
+          mainCheckout,
+          "rev-parse",
+          "--verify",
+          "--quiet",
+          `origin/${branch}^{commit}`,
+        ),
+      ),
+  )
+  const launches = readLaunches(planFolder)
+  const launchedLeafIds = launches.map((launch) => launch.leaf)
+  const keptPullRequests = readKeptPullRequests(planFolder)
   const decidedBefore = (
     readPlanRender(planFolder)?.leavesDecidedByDeveloper ?? []
   ).filter((leaf) => !correctedLeafIds.includes(leaf.id))
@@ -89,7 +112,12 @@ export function renderPlan({
     })),
     // TODO: the tickets of the story are not read from Jira yet: any ticket is taken.
     knownTickets: null,
-    isPathInRepo: (pathFromRoot) => pathsInRepo.has(pathFromRoot),
+    isPathInRepo: (pathFromRoot) =>
+      pathsInRepo.has(pathFromRoot) ||
+      pathsOnTargetBranches.some((paths) => paths.has(pathFromRoot)),
+    mergedLeafIds: launches
+      .filter((launch) => keptPullRequests[launch.branch]?.state === "merged")
+      .map((launch) => launch.leaf),
     leavesDecidedByDeveloper: decidedBefore,
     launchedLeaves: (readApprovedPlan(planFolder)?.leaves ?? []).filter(
       (leaf) => launchedLeafIds.includes(leaf.id),

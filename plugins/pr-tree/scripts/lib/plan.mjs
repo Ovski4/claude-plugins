@@ -33,7 +33,9 @@ import { TARGETS_CHOICES } from "./targetBranches.mjs"
  * @property {string} lane leaves of two lanes share no file and can be written at the
  *   same time: "Week view"
  * @property {string} purpose one sentence
- * @property {{ path: string, change: "create" | "modify" }[]} owns the files it writes
+ * @property {{ path: string, change: "create" | "modify" | "delete" }[]} owns the files
+ *   it writes or deletes; a file it moves is deleted at its old path and created at its
+ *   new one
  * @property {string[]} needs the ids of the leaves whose code it builds on
  * @property {string} [stackedOn] the id of the one leaf whose open PR it is stacked on
  * @property {number} estimateLines
@@ -129,7 +131,10 @@ const PLAN_SHAPE = objectOf({
       lane: filledText,
       purpose: filledText,
       owns: listOf(
-        objectOf({ path: filledText, change: oneOf(["create", "modify"]) }),
+        objectOf({
+          path: filledText,
+          change: oneOf(["create", "modify", "delete"]),
+        }),
       ),
       needs: TEXTS,
       stackedOn: optional(filledText),

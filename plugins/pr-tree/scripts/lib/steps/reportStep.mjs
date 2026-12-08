@@ -4,8 +4,9 @@
 import { UNDECIDED } from "./stepOutcome.mjs"
 
 /**
- * @typedef {{ prUrl: string, diffLines: number, questions: number }} ReportFacts
- * `questions`: how many go to the developer.
+ * @typedef {{ prUrl?: string, diffLines: number, questions: number }} ReportFacts
+ * `prUrl`: absent when the agent stopped before opening the pull request; `questions`: how
+ * many go to the developer.
  */
 
 /**
@@ -20,7 +21,7 @@ export function evaluateReport({ report }, { isLaunchLive }) {
     state: "done",
     at: report.acceptedAt,
     facts: {
-      prUrl: report.report.prUrl,
+      ...(report.report.prUrl && { prUrl: report.report.prUrl }),
       diffLines: report.report.diffLines,
       questions: report.report.questions.length,
     },

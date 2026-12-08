@@ -97,25 +97,18 @@ const MILLISECONDS_PER_SECOND = 1000
  * the first that fails.
  * @param {object} options
  * @param {CommandStep} options.step
- * @param {string[]} options.commands as the settings write them
- * @param {Record<string, string>} options.placeholderValues
+ * @param {{ command: string, placeholderValues: Record<string, string> }[]} options.commands
+ *   each as the settings write it, with what its placeholders become
  * @param {string} options.folder where they run: the worktree's root
  * @param {string} options.head the commit the worktree is on
  * @param {(text: string) => void} options.print
  * @returns {CommandRun}
  */
-export function runConfiguredCommands({
-  step,
-  commands,
-  placeholderValues,
-  folder,
-  head,
-  print,
-}) {
+export function runConfiguredCommands({ step, commands, folder, head, print }) {
   const startedAt = new Date().toISOString()
   /** @type {RunOfOneCommand[]} */
   const commandRuns = []
-  for (const configuredCommand of commands) {
+  for (const { command: configuredCommand, placeholderValues } of commands) {
     const { command, emptyPlaceholders } = fillPlaceholders(
       configuredCommand,
       placeholderValues,

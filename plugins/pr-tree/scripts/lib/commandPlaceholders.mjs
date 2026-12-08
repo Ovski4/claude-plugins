@@ -96,11 +96,52 @@ function findTestFilesOfTouchedArea(existingChangedPaths, trackedFiles) {
 }
 
 /**
- * What each placeholder becomes for one leaf.
+ * The packages whose check commands prove a leaf's diff, each with the changed files it
+ * holds. A changed file belongs to the package whose folder is the deepest one it sits
+ * in, and to the leaf's package when it sits in none ("docs/map.md"). The leaf's package
+ * comes first, even without a file of its own; another package comes only with a file.
+ * @param {import("./gitFacts.mjs").ChangedFile[]} changedFiles the leaf's diff
+ * @param {Record<string, { path: string }>} packages "packages" of the settings
+ * @param {string} leafPackage the name of the leaf's package
+ * @returns {{ packageName: string, changedFiles: import("./gitFacts.mjs").ChangedFile[] }[]}
+ */
+export function groupChangedFilesByPackage(
+  changedFiles,
+  packages,
+  leafPackage,
+) {
+  const packagesDeepestFirst = Object.entries(packages).sort(
+    ([, one], [, other]) => other.path.length - one.path.length,
+  )
+  const findPackageOfFile = (/** @type {string} */ filePath) =>
+    packagesDeepestFirst.find(([, { path: packageFolder }]) =>
+      filePath.startsWith(`${packageFolder}/`),
+    )?.[0] ?? leafPackage
+  return [
+    leafPackage,
+    ...Object.keys(packages).filter(
+      (packageName) => packageName !== leafPackage,
+    ),
+  ]
+    .map((packageName) => ({
+      packageName,
+      changedFiles: changedFiles.filter(
+        (changedFile) => findPackageOfFile(changedFile.path) === packageName,
+      ),
+    }))
+    .filter(
+      ({ packageName, changedFiles: filesOfPackage }) =>
+        packageName === leafPackage || filesOfPackage.length > 0,
+    )
+}
+
+/**
+ * What each placeholder becomes for the commands of one package.
  * @param {object} facts
  * @param {string} facts.mainCheckout
- * @param {string} facts.packageName the leaf's package
- * @param {import("./gitFacts.mjs").ChangedFile[]} facts.changedFiles the leaf's diff
+ * @param {string} facts.packageName the package whose commands run
+ * @param {import("./gitFacts.mjs").ChangedFile[]} facts.changedFiles the files of the
+ *   leaf's diff those commands are run on
  * @param {string[]} facts.trackedFiles every file Git tracks in the worktree
  * @param {number} facts.slot the slot of the leaf's agent
  * @param {Record<string, number>} facts.firstPorts "agentSlots.ports": the port of slot 0

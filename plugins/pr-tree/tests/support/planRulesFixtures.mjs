@@ -40,6 +40,7 @@ export const buildFacts = (changes = {}) => ({
   isPathInRepo: (path) => PATHS_IN_REPO.includes(path),
   leavesDecidedByDeveloper: [],
   launchedLeaves: [],
+  mergedLeafIds: [],
   ...changes,
 })
 

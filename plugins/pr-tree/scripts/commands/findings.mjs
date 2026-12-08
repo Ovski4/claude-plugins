@@ -45,12 +45,16 @@ export const findingsCommand = {
       step,
       git,
       readAcceptedFindings(leafFolder, otherStep)?.findingsFile,
+      readAcceptedFindings(leafFolder, step)?.findingsFile,
     )
     failOnProblems(`${file} is refused`, problems, EXIT_CODE_RULE_BROKEN)
-    acceptFindings(leafFolder, step, fileText)
-    const counts = countFindingsByDecision(
-      /** @type {import("../lib/findings.mjs").FindingsFile} */ (findingsFile),
+    const keptFile = /** @type {import("../lib/findings.mjs").FindingsFile} */ (
+      findingsFile
     )
+    // What is kept holds the earlier findings too when the file reviews only what came
+    // since the last accepted one.
+    acceptFindings(leafFolder, step, `${JSON.stringify(keptFile, null, 2)}\n`)
+    const counts = countFindingsByDecision(keptFile)
     print(
       `Findings of ${step} accepted for the leaf ${leaf.id}: ${describeFindingsCounts(counts)}.${
         counts.kept

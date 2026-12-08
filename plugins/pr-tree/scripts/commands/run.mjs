@@ -1,7 +1,8 @@
 // @ts-check
-// pr-tree run <setup|checks|smoke>: runs the commands the settings give for the leaf's
-// package (setup, checks) or the command the plan gives for the leaf (smoke), and records
-// the run. The agent passes no command of its own.
+// pr-tree run <setup|checks|smoke>: runs the commands the settings give (setup: those of
+// the leaf's package; checks: those of each package the leaf changed a file of, on its
+// own files) or the command the plan gives for the leaf (smoke), and records the run.
+// The agent passes no command of its own.
 import {
   CommandFailure,
   EXIT_CODE_CONFIGURED_COMMAND_FAILED,
@@ -9,6 +10,7 @@ import {
 } from "../lib/commandFailure.mjs"
 import {
   buildPlaceholderValues,
+  groupChangedFilesByPackage,
   listUnknownPlaceholders,
 } from "../lib/commandPlaceholders.mjs"
 import { hasModifiedTrackedFiles, listTrackedFiles } from "../lib/gitFacts.mjs"
@@ -62,20 +64,54 @@ export const runCommand = {
         `A tracked file holds an edit that is not committed. A run of ${step} is recorded for the commit the worktree is on, so it must run on what that commit holds: commit the edit or discard it, then run pr-tree run ${step} again.`,
         EXIT_CODE_NOT_USABLE,
       )
+    const trackedFiles = listTrackedFiles(worktree.root)
+    const buildValuesForPackage = (
+      /** @type {string} */ packageName,
+      /** @type {import("../lib/gitFacts.mjs").ChangedFile[]} */ changedFiles,
+    ) =>
+      buildPlaceholderValues({
+        mainCheckout,
+        packageName,
+        changedFiles,
+        trackedFiles,
+        slot: launch.slot,
+        firstPorts: settings.agentSlots.ports,
+      })
+    const valuesForWholeDiff = buildValuesForPackage(
+      leaf.package,
+      git.changedFiles,
+    )
     const run = runConfiguredCommands({
       step,
       commands:
         step === "smoke"
-          ? [/** @type {string} */ (leaf.smokeRun)]
-          : packageSettings[step],
-      placeholderValues: buildPlaceholderValues({
-        mainCheckout,
-        packageName: leaf.package,
-        changedFiles: git.changedFiles,
-        trackedFiles: listTrackedFiles(worktree.root),
-        slot: launch.slot,
-        firstPorts: settings.agentSlots.ports,
-      }),
+          ? [
+              {
+                command: /** @type {string} */ (leaf.smokeRun),
+                placeholderValues: valuesForWholeDiff,
+              },
+            ]
+          : step === "setup"
+            ? packageSettings.setup.map((command) => ({
+                command,
+                placeholderValues: valuesForWholeDiff,
+              }))
+            : // A package's lint or tests run on a file of another package judge it
+              // by the wrong rules: each package checks its own files.
+              groupChangedFilesByPackage(
+                git.changedFiles,
+                settings.packages,
+                leaf.package,
+              ).flatMap(({ packageName, changedFiles }) => {
+                const placeholderValues = buildValuesForPackage(
+                  packageName,
+                  changedFiles,
+                )
+                return settings.packages[packageName].checks.map((command) => ({
+                  command,
+                  placeholderValues,
+                }))
+              }),
       folder: worktree.root,
       head: worktree.head,
       print,

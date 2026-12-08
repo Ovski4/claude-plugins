@@ -256,3 +256,67 @@ test("a commit that came after the last reviewed one, and that no kept finding n
   assert.deepEqual(listCommitsNoReviewSaw(NC_1435_COMMITS, []), [])
   assert.deepEqual(listCommitsNoReviewSaw([lateCommit], [simplify, review]), [])
 })
+
+test("a review of what came since the last accepted one adds its findings to the earlier ones", () => {
+  const simplify = buildSimplifyFindingsOfNc1435()
+  const review = buildReviewFindingsOfNc1435()
+  const followUpCommit = {
+    sha: "f".repeat(40),
+    subject: "fix(e2e): the seed keeps its order | NC-1435",
+    trailers: [],
+  }
+  const git = {
+    ...NC_1435_GIT_FACTS,
+    head: followUpCommit.sha,
+    commits: [...NC_1435_GIT_FACTS.commits, followUpCommit],
+  }
+  const reviewOfFollowUp = {
+    step: "review",
+    target: { base: review.target.head, head: followUpCommit.sha },
+    findings: [
+      {
+        title: "The order could be a constant.",
+        decision: "skipped",
+        reason: "One use.",
+      },
+    ],
+  }
+  const { problems, findingsFile } = checkFindingsText(
+    JSON.stringify(reviewOfFollowUp),
+    "review",
+    git,
+    simplify,
+    review,
+  )
+  assert.deepEqual(problems, [])
+  assert.deepEqual(findingsFile, {
+    step: "review",
+    target: { base: review.target.base, head: followUpCommit.sha },
+    findings: [...review.findings, ...reviewOfFollowUp.findings],
+  })
+  assert.deepEqual(
+    listCommitsNoReviewSaw(git.commits, [
+      simplify,
+      /** @type {import("../scripts/lib/findings.mjs").FindingsFile} */ (
+        findingsFile
+      ),
+    ]),
+    [],
+  )
+  // Any other start than the leaf's own or the earlier review's end is refused.
+  assert.deepEqual(
+    checkFindingsText(
+      JSON.stringify({
+        ...reviewOfFollowUp,
+        target: { ...reviewOfFollowUp.target, base: NC_1435_COMMITS[0].sha },
+      }),
+      "review",
+      git,
+      simplify,
+      review,
+    ).problems,
+    [
+      `"target.base" must be the commit the leaf's work starts from, ${NC_1435_GIT_FACTS.mergeBase}, or the commit the last accepted review ended on, ${git.commits.find((commit) => commit.sha.startsWith(review.target.head))?.sha}, for a review of what came since: the review is run from the worktree, on the leaf's own diff`,
+    ],
+  )
+})

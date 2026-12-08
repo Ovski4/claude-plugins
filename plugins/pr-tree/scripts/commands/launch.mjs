@@ -12,6 +12,7 @@
 // (launchFollowUp.mjs).
 import fs from "node:fs"
 import { buildBrief, locateLeafWork } from "../lib/brief.mjs"
+import { listLaterDecisionsOfLeaf } from "../lib/laterDecisions.mjs"
 import { locateBriefFile } from "../lib/briefFiles.mjs"
 import { readBriefFixed } from "../lib/briefFixed.mjs"
 import {
@@ -211,6 +212,7 @@ export const launchCommand = {
       slot,
       stackedOnAtLaunch,
       answersToCarry: listAnswersForBriefOf(readQuestions(planFolder), leafId),
+      laterDecisions: listLaterDecisionsOfLeaf(planFolder, leafId),
     })
     const briefFile = locateBriefFile(planFolder, leafId)
     addWorktree(mainCheckout, work.worktree, work.branch, work.base)

@@ -8,6 +8,7 @@ import { branchCommand } from "./commands/branch.mjs"
 import { captureBeforeCommand } from "./commands/captureBefore.mjs"
 import { checkCommand } from "./commands/check.mjs"
 import { cleanupCommand } from "./commands/cleanup.mjs"
+import { decideCommand } from "./commands/decide.mjs"
 import { findingsCommand } from "./commands/findings.mjs"
 import { gateCommand } from "./commands/gate.mjs"
 import {
@@ -83,6 +84,7 @@ const COMMANDS = {
   "question answer": questionAnswerCommand,
   "question apply": questionApplyCommand,
   "review-comment done": reviewCommentDoneCommand,
+  decide: decideCommand,
   check: checkCommand,
   next: nextCommand,
   wait: waitCommand,
