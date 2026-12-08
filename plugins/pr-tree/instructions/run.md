@@ -45,7 +45,7 @@ Do the items in the order printed, one at a time, then `wait` again. When `wait`
 For each leaf to launch (an item `launch`, never your own idea):
 
 1. `pr-tree launch <leaf> --story <story>`. It creates the worktree and the branch, takes a slot, writes the brief and prints its path. It refuses a leaf that cannot start yet, with the reasons: do not work around them.
-2. Start one agent, in the background, as your adapter says. **It is given the brief, whole, and nothing else**: no summary of yours, no extra rule. A rule that is missing from the brief is a fact to tell the developer, who adds it where briefs are built from.
+2. Start one agent, in the background, as your adapter says. **It is given its brief, the way your adapter says, and nothing else**: no summary of yours, no extra rule. A rule that is missing from the brief is a fact to tell the developer, who adds it where briefs are built from.
 3. `pr-tree launch <leaf> --story <story> --agent <your tool's reference to the agent>`.
 4. Launch every leaf of the pick before you wait, so that they work together.
 

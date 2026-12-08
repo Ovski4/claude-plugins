@@ -10,7 +10,7 @@ The story: `$ARGUMENTS`.
 
 **Read `${CLAUDE_PLUGIN_ROOT}/instructions/run.md` whole, now, and follow it.** It holds every rule of the job. What follows only says how its words are done in Claude Code.
 
-- **The command.** Wherever the instructions write `pr-tree`, run `node ${CLAUDE_PLUGIN_ROOT}/bin/pr-tree.mjs` with the Bash tool, from the repo.
+- **The command.** Wherever the instructions write `pr-tree`, run `node "${CLAUDE_PLUGIN_ROOT}/bin/pr-tree.mjs"` with the Bash tool, from the repo.
 - **The page's server.** Run `pr-tree serve` with `run_in_background: true`. It ends at once when the clone's server already runs: either way its output gives the address to hand to the developer.
 - **Waiting.** Run `pr-tree wait <story> --timeout 3600` with `run_in_background: true`, then end your turn: you are called back when it ends, and the developer can write to you meanwhile. When it ends with nothing new, start it again. Keep one `wait` running, never two.
 - **The models.** Read `tools.claude-code.models` in `.pr-tree/settings.json`. `agent` is the `model` of every agent you start for a leaf. `orchestrator` is the model this session should run on: when it runs on another, say so once to the developer, who switches with `/model`.

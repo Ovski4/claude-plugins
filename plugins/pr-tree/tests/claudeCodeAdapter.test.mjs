@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import fs from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
-import { COMMAND_NAMES } from "../scripts/cli.mjs"
+import { listUnknownCommands } from "./support/commandsNamed.mjs"
 
 const PLUGIN_ROOT = path.join(import.meta.dirname, "..")
 const SKILLS = [
@@ -47,18 +47,8 @@ for (const { name, instructions } of SKILLS)
       ),
     )
     assert.ok(skill.includes(`\${CLAUDE_PLUGIN_ROOT}/${instructions}`))
-    assert.ok(skill.includes("node ${CLAUDE_PLUGIN_ROOT}/bin/pr-tree.mjs"))
-    assert.deepEqual(
-      [...skill.matchAll(/`pr-tree ([a-z][a-z -]*)/g)]
-        .map(([, words]) => words.trim())
-        .filter(
-          (words) =>
-            !COMMAND_NAMES.some((commandName) =>
-              `${words} `.startsWith(`${commandName} `),
-            ),
-        ),
-      [],
-    )
+    assert.ok(skill.includes('node "${CLAUDE_PLUGIN_ROOT}/bin/pr-tree.mjs"'))
+    assert.deepEqual(listUnknownCommands(skill), [])
     const sentencesOfInstructions = listSentences(readPluginFile(instructions))
     assert.deepEqual(
       listSentences(skill).filter((sentence) =>

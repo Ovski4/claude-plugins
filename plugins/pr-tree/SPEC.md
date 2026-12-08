@@ -1392,7 +1392,7 @@ plugins/pr-tree/
   tests/
 ```
 
-Calls, in Claude Code: `/pr-tree-plan <jira key or specs path>…` and `/pr-tree-run <story>`.
+Calls, in Claude Code: `/pr-tree:pr-tree-plan <story> [specs path]…` and `/pr-tree:pr-tree-run <story>`.
 
 ### 14.3 What the Claude Code adapter says
 
