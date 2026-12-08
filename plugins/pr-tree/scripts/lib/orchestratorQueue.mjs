@@ -49,7 +49,7 @@ import { findStepOfChecklist } from "./stepCatalog.mjs"
 
 // The order of the spec's § 11.1: the plan first, then what holds an agent's work or
 // the developer's review back.
-const TYPES_IN_ORDER = /** @type {OrchestratorItemType[]} */ ([
+export const ORCHESTRATOR_ITEM_TYPES = /** @type {OrchestratorItemType[]} */ ([
   "apply-correction",
   "approve-plan",
   "apply-answer",
@@ -203,7 +203,8 @@ export function buildOrchestratorQueue(facts) {
   // The sort keeps the order the items were found in within a type.
   return items.sort(
     (item, other) =>
-      TYPES_IN_ORDER.indexOf(item.type) - TYPES_IN_ORDER.indexOf(other.type),
+      ORCHESTRATOR_ITEM_TYPES.indexOf(item.type) -
+      ORCHESTRATOR_ITEM_TYPES.indexOf(other.type),
   )
 }
 

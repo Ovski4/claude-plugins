@@ -108,6 +108,49 @@ export const LEAF_ID = textMatching(
 
 const TEXTS = listOf(filledText)
 
+const CHECK_OF_LEAF_FIELD = {
+  id: LEAF_ID,
+  slug: filledText,
+  title: filledText,
+  ticket: filledText,
+  kind: oneOf(LEAF_KINDS),
+  package: filledText,
+  lane: filledText,
+  purpose: filledText,
+  owns: listOf(
+    objectOf({
+      path: filledText,
+      change: oneOf(["create", "modify", "delete"]),
+    }),
+  ),
+  needs: TEXTS,
+  stackedOn: optional(filledText),
+  estimateLines: wholeNumber,
+  wave: wholeNumber,
+  doneWhen: filledText,
+  tests: TEXTS,
+  context: filledText,
+  sourceToCopy: optional(
+    objectOf({
+      ref: filledText,
+      leaveOut: TEXTS,
+      knownDefects: listOf(objectOf({ defect: filledText, fix: filledText })),
+    }),
+  ),
+  decided: TEXTS,
+  regressionProof: trueOrFalse,
+  uses: TEXTS,
+  specs: optional(
+    objectOf({ file: filledText, components: TEXTS, designLinks: TEXTS }),
+  ),
+  writtenBy: optional(oneOf(["agent", "orchestrator"])),
+  smokeRun: optional(filledText),
+  decidedBy: optional(oneOf(["developer"])),
+}
+
+/** The fields a leaf of plan.json may have, in the order the plan writes them. */
+export const LEAF_FIELD_NAMES = Object.keys(CHECK_OF_LEAF_FIELD)
+
 const PLAN_SHAPE = objectOf({
   story: objectOf({ key: filledText, title: filledText }),
   settings: objectOf({
@@ -120,49 +163,7 @@ const PLAN_SHAPE = objectOf({
     orchestratorLeafUnder: wholeNumber,
     targets: optional(oneOf(TARGETS_CHOICES)),
   }),
-  leaves: listOf(
-    objectOf({
-      id: LEAF_ID,
-      slug: filledText,
-      title: filledText,
-      ticket: filledText,
-      kind: oneOf(LEAF_KINDS),
-      package: filledText,
-      lane: filledText,
-      purpose: filledText,
-      owns: listOf(
-        objectOf({
-          path: filledText,
-          change: oneOf(["create", "modify", "delete"]),
-        }),
-      ),
-      needs: TEXTS,
-      stackedOn: optional(filledText),
-      estimateLines: wholeNumber,
-      wave: wholeNumber,
-      doneWhen: filledText,
-      tests: TEXTS,
-      context: filledText,
-      sourceToCopy: optional(
-        objectOf({
-          ref: filledText,
-          leaveOut: TEXTS,
-          knownDefects: listOf(
-            objectOf({ defect: filledText, fix: filledText }),
-          ),
-        }),
-      ),
-      decided: TEXTS,
-      regressionProof: trueOrFalse,
-      uses: TEXTS,
-      specs: optional(
-        objectOf({ file: filledText, components: TEXTS, designLinks: TEXTS }),
-      ),
-      writtenBy: optional(oneOf(["agent", "orchestrator"])),
-      smokeRun: optional(filledText),
-      decidedBy: optional(oneOf(["developer"])),
-    }),
-  ),
+  leaves: listOf(objectOf(CHECK_OF_LEAF_FIELD)),
   questions: listOf(
     objectOf({
       id: filledText,

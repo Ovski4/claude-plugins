@@ -100,12 +100,15 @@ const COMMANDS = {
   status: statusCommand,
 }
 
+/** What follows "pr-tree" to name each command: "plan render", "launch". */
+export const COMMAND_NAMES = Object.keys(COMMANDS)
+
 /**
  * @param {string[]} words the command line after "pr-tree"
  * @returns {{ command: Command, commandArguments: string[], flags: string[], options: Record<string, string>, listOptions: Record<string, string[]> }}
  */
 function findCommand(words) {
-  const commandName = Object.keys(COMMANDS).find((name) =>
+  const commandName = COMMAND_NAMES.find((name) =>
     `${words.join(" ")} `.startsWith(`${name} `),
   )
   if (!commandName)
