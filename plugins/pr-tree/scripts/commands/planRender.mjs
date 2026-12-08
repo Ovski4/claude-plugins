@@ -4,7 +4,7 @@
 // plans. The orchestrator runs it after each change of plan.json.
 import { locateBriefsFolder, writeBriefs } from "../lib/briefFiles.mjs"
 import { readBriefFixed } from "../lib/briefFixed.mjs"
-import { readPreferences } from "../lib/settings.mjs"
+import { readStandingRules } from "../lib/settings.mjs"
 import {
   CommandFailure,
   EXIT_CODE_NOT_USABLE,
@@ -55,8 +55,7 @@ export const planRenderCommand = {
       settings,
       plan,
       briefFixed,
-      standingRules: readPreferences(mainCheckout, homeFolder, settings)
-        .standingRules,
+      standingRules: readStandingRules(mainCheckout, homeFolder),
     })
     writePlanIndex(mainCheckout)
     const warningLines = warnings.length

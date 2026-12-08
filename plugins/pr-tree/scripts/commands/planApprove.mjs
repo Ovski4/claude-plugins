@@ -9,7 +9,7 @@ import path from "node:path"
 import { buildApproval, hashPlan } from "../lib/approval.mjs"
 import { writeBriefs } from "../lib/briefFiles.mjs"
 import { readBriefFixed } from "../lib/briefFixed.mjs"
-import { readPreferences } from "../lib/settings.mjs"
+import { readStandingRules } from "../lib/settings.mjs"
 import {
   CommandFailure,
   EXIT_CODE_NOT_USABLE,
@@ -137,8 +137,7 @@ export const planApproveCommand = {
       settings,
       plan: approvedPlan,
       briefFixed,
-      standingRules: readPreferences(mainCheckout, homeFolder, settings)
-        .standingRules,
+      standingRules: readStandingRules(mainCheckout, homeFolder),
     })
     writePlanIndex(mainCheckout)
     print(

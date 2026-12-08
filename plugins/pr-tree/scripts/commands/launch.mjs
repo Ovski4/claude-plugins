@@ -15,7 +15,7 @@ import { buildBrief, locateLeafWork } from "../lib/brief.mjs"
 import { listLaterDecisionsOfLeaf } from "../lib/laterDecisions.mjs"
 import { locateBriefFile } from "../lib/briefFiles.mjs"
 import { readBriefFixed } from "../lib/briefFixed.mjs"
-import { readPreferences } from "../lib/settings.mjs"
+import { readStandingRules } from "../lib/settings.mjs"
 import {
   CommandFailure,
   EXIT_CODE_NOT_USABLE,
@@ -210,8 +210,7 @@ export const launchCommand = {
       settings,
       mainCheckout,
       briefFixed: readBriefFixed(mainCheckout),
-      standingRules: readPreferences(mainCheckout, homeFolder, settings)
-        .standingRules,
+      standingRules: readStandingRules(mainCheckout, homeFolder),
       slot,
       stackedOnAtLaunch,
       answersToCarry: listAnswersForBriefOf(readQuestions(planFolder), leafId),

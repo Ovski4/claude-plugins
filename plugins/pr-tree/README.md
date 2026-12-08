@@ -337,7 +337,13 @@ The developer's preferences (line target, line limit, agents per wave, tool, lan
 the size under which a review is called quick, the size under which a leaf is left to
 the orchestrator, `targets`) come from `.pr-tree/local/preferences.json`, then
 `~/.config/pr-tree/preferences.json`, then the settings, then the defaults. They only
-seed new plans.
+seed new plans, with one exception: `standingRules`, a list of the rules the developer
+wants every agent to follow in any repo, one sentence each. Every brief written
+afterwards carries them, in the slot `{standingRules}` that a repo's
+`.pr-tree/brief-fixed.md` must hold; `settings check` says how many were read.
+
+`steps.simplify.singleReviewerUnder` (a number of lines, in the settings) makes the
+brief ask for one reviewer instead of one per angle when the leaf is under that size.
 
 ## Files
 

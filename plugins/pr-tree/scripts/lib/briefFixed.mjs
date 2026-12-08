@@ -62,7 +62,9 @@ export function listBriefFixedProblems(briefFixed) {
   const knownSlots = [...REQUIRED_BRIEF_SLOTS, ...OPTIONAL_BRIEF_SLOTS]
   return keepProblems([
     ...REQUIRED_BRIEF_SLOTS.map(
-      (slot) => !slots.includes(slot) && `the slot {${slot}} is missing`,
+      (slot) =>
+        !slots.includes(slot) &&
+        `the slot {${slot}} is missing${slot === "standingRules" ? ": add it under a title of its own, as the default text does (templates/brief-fixed.md of pr-tree)" : ""}`,
     ),
     ...[...new Set(slots)].map(
       (slot) =>

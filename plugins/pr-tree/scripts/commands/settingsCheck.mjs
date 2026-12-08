@@ -25,6 +25,7 @@ export const settingsCheckCommand = {
         `${SETTINGS_PATH} of ${mainCheckout} has no problem.`,
         `Packages: ${packageNames.join(", ") || "none yet: a leaf needs one, with its setup and check commands"}`,
         `A new plan would start with: line target ${preferences.lineTarget}, line limit ${preferences.lineLimit}, ${preferences.agentsPerWave} agents per wave, tool ${preferences.tool ?? "not chosen"}, pages in ${preferences.language}, a review called quick under ${preferences.quickReviewUnder} lines, a leaf left to the orchestrator under ${preferences.orchestratorLeafUnder} estimated lines.`,
+        `Every brief carries ${preferences.standingRules.length} standing rule(s) of the developer.`,
       ].join("\n"),
     )
   },

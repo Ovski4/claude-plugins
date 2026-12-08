@@ -330,7 +330,7 @@ export function readSettings(mainCheckout) {
 
 /**
  * What the developer wants by default for a new plan. A preference never changes a plan
- * that exists.
+ * that exists, except `standingRules`, which every brief written afterwards carries.
  * @typedef {object} Preferences
  * @property {number} lineTarget the size the developer wants a leaf to stay under, in
  *   added or modified lines
@@ -455,6 +455,22 @@ export function readPreferences(mainCheckout, homeFolder, settings) {
   )
   return preferences
 }
+
+/**
+ * The developer's standing rules, for a command that writes a brief of a plan that
+ * exists: what the other preferences say is not judged, since such a plan no longer
+ * reads them.
+ * @param {string} mainCheckout
+ * @param {string} homeFolder the developer's home folder
+ * @returns {string[]} from this clone's file, else from the developer's own; none when
+ *   neither gives any
+ */
+export const readStandingRules = (mainCheckout, homeFolder) =>
+  readPreferencesFile(path.join(mainCheckout, CLONE_PREFERENCES_PATH))
+    .standingRules ??
+  readPreferencesFile(path.join(homeFolder, DEVELOPER_PREFERENCES_PATH))
+    .standingRules ??
+  []
 
 /**
  * @param {string} mainCheckout

@@ -8,7 +8,7 @@ import {
   keepProblems,
 } from "../lib/commandFailure.mjs"
 import { readBriefFixed } from "../lib/briefFixed.mjs"
-import { readPreferences } from "../lib/settings.mjs"
+import { readStandingRules } from "../lib/settings.mjs"
 import { writeBriefs } from "../lib/briefFiles.mjs"
 import { appendLaterDecision } from "../lib/laterDecisions.mjs"
 import { readLaunches } from "../lib/launches.mjs"
@@ -47,8 +47,7 @@ export const decideCommand = {
       settings,
       plan,
       briefFixed,
-      standingRules: readPreferences(mainCheckout, homeFolder, settings)
-        .standingRules,
+      standingRules: readStandingRules(mainCheckout, homeFolder),
     })
     print(
       `Recorded for the leaf ${leafId}: its brief carries the decision, and the plan is unchanged.`,

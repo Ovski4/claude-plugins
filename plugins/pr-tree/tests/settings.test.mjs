@@ -1,9 +1,13 @@
 // @ts-check
 import assert from "node:assert/strict"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
 import { test } from "node:test"
 import {
   listPreferencesProblems,
   parseSettings,
+  readStandingRules,
   resolvePreferences,
 } from "../scripts/lib/settings.mjs"
 
@@ -276,4 +280,32 @@ test("preferences that contradict each other or the settings are problems", () =
       'the tool "cursor" is not a key of "tools" in the settings',
     ],
   )
+})
+
+test("the standing rules come from the clone's preferences, else from the developer's, whatever the other preferences say", (testContext) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pr-tree-rules-"))
+  testContext.after(() => fs.rmSync(folder, { recursive: true }))
+  const mainCheckout = path.join(folder, "repo")
+  const homeFolder = path.join(folder, "home")
+  /**
+   * @param {string} file
+   * @param {object} preferences
+   */
+  const writePreferences = (file, preferences) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, JSON.stringify(preferences))
+  }
+  assert.deepEqual(readStandingRules(mainCheckout, homeFolder), [])
+  // A tool the settings do not know would refuse these preferences for a new plan.
+  writePreferences(path.join(homeFolder, ".config/pr-tree/preferences.json"), {
+    tool: "another-tool",
+    standingRules: ["A name makes its line understandable on its own."],
+  })
+  assert.deepEqual(readStandingRules(mainCheckout, homeFolder), [
+    "A name makes its line understandable on its own.",
+  ])
+  writePreferences(path.join(mainCheckout, ".pr-tree/local/preferences.json"), {
+    standingRules: [],
+  })
+  assert.deepEqual(readStandingRules(mainCheckout, homeFolder), [])
 })

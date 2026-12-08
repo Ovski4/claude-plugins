@@ -36,7 +36,7 @@ test("settings check reads the main checkout's settings from any folder, and the
   repo.commitAll("", "chore: settings")
   assert.deepEqual(repo.runPrTree("services/frontend", "settings", "check"), {
     exitCode: 0,
-    output: `.pr-tree/settings.json of ${repo.root} has no problem.\nPackages: frontend\nA new plan would start with: line target 300, line limit 400, 2 agents per wave, tool not chosen, pages in en, a review called quick under 100 lines, a leaf left to the orchestrator under 80 estimated lines.\n`,
+    output: `.pr-tree/settings.json of ${repo.root} has no problem.\nPackages: frontend\nA new plan would start with: line target 300, line limit 400, 2 agents per wave, tool not chosen, pages in en, a review called quick under 100 lines, a leaf left to the orchestrator under 80 estimated lines.\nEvery brief carries 0 standing rule(s) of the developer.\n`,
     errorOutput: "",
   })
 
@@ -49,12 +49,13 @@ test("settings check reads the main checkout's settings from any folder, and the
     agentsPerWave: 3,
     lineTarget: 250,
     language: "fr",
+    standingRules: ["A name makes its line understandable on its own."],
   })
   // A worktree holds its own copy of the versioned settings: the main checkout's count.
   repo.git("", "worktree", "add", "--quiet", "../worktree", "-b", "NC-1-leaf")
   assert.equal(
     repo.runPrTree("../worktree", "settings", "check").output,
-    `.pr-tree/settings.json of ${repo.root} has no problem.\nPackages: none yet: a leaf needs one, with its setup and check commands\nA new plan would start with: line target 250, line limit 400, 1 agents per wave, tool claude-code, pages in fr, a review called quick under 100 lines, a leaf left to the orchestrator under 80 estimated lines.\n`,
+    `.pr-tree/settings.json of ${repo.root} has no problem.\nPackages: none yet: a leaf needs one, with its setup and check commands\nA new plan would start with: line target 250, line limit 400, 1 agents per wave, tool claude-code, pages in fr, a review called quick under 100 lines, a leaf left to the orchestrator under 80 estimated lines.\nEvery brief carries 1 standing rule(s) of the developer.\n`,
   )
 })
 
@@ -157,7 +158,7 @@ test("init writes the settings and the fixed brief a repo starts from, keeps wha
     exitCode: 2,
     output: "",
     errorOutput:
-      ".pr-tree/brief-fixed.md is refused:\n- the slot {where} is missing\n- the slot {context} is missing\n- the slot {leaf} is missing\n- the slot {standingRules} is missing\n- the slot {gate} is missing\n- the slot {authorization} is missing\n- the slot {forbidden} is missing\n- the slot {whenInDoubt} is missing\n- the slot {reportFormat} is missing\n- {team} is a slot nothing fills\n",
+      ".pr-tree/brief-fixed.md is refused:\n- the slot {where} is missing\n- the slot {context} is missing\n- the slot {leaf} is missing\n- the slot {standingRules} is missing: add it under a title of its own, as the default text does (templates/brief-fixed.md of pr-tree)\n- the slot {gate} is missing\n- the slot {authorization} is missing\n- the slot {forbidden} is missing\n- the slot {whenInDoubt} is missing\n- the slot {reportFormat} is missing\n- {team} is a slot nothing fills\n",
   })
 
   // A clone without an exclude file gets one.

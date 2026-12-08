@@ -357,7 +357,7 @@ test("a repo's fixed text must hold the slots no brief goes without, and only sl
       "the slot {where} is missing",
       "the slot {context} is missing",
       "the slot {leaf} is missing",
-      "the slot {standingRules} is missing",
+      "the slot {standingRules} is missing: add it under a title of its own, as the default text does (templates/brief-fixed.md of pr-tree)",
       "the slot {forbidden} is missing",
       "the slot {whenInDoubt} is missing",
       "the slot {reportFormat} is missing",
