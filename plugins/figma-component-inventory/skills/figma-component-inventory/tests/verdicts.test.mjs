@@ -282,7 +282,7 @@ test("the file given to the model has one empty entry per candidate to judge and
   })
 })
 
-test("an approval holds until a verdict changes, and inventory.md lists the approved components", () => {
+test("an approval holds until a verdict changes, and inventory.md lists the approved components, a layer inside an instance linked by that instance", () => {
   const approval = buildApproval(validEntries, new Date("2026-11-23T10:00:00Z"))
   assert.equal(approval.date, "2026-11-23")
   assert.equal(
@@ -353,5 +353,33 @@ The decisions marked "Developer" are final: do not judge them again.
 
 - 3 Point — Dessiné par StatusTag.
 `,
+  )
+
+  const candidatesInsideAnInstance = candidates.map((candidate) => ({
+    ...candidate,
+    instances: candidate.instances.map((instance) => ({
+      ...instance,
+      nodeId: `I87:500;${instance.nodeId}`,
+    })),
+  }))
+  assert.match(
+    buildInventorySummary({
+      screens: [{ number: 1, name: "Editor — order", nodeId: "87:91461" }],
+      fingerprint: {
+        createdAt: "2026-11-23",
+        figma: {
+          fileKey: "AbCdEfGhIjKlMnOpQrStUv",
+          version: FIGMA_VERSION,
+          lastModified: "2026-11-20T10:18:35Z",
+        },
+        gitCommit: "34ee98aa6",
+      },
+      approvalDate: approval.date,
+      judgedCandidates: applyVerdictsToCandidates(
+        candidatesInsideAnInstance,
+        validEntries,
+      ),
+    }),
+    /Figma "Tag — status" ×1 \(\[inside this node\]\(https:\/\/www\.figma\.com\/design\/AbCdEfGhIjKlMnOpQrStUv\/\?node-id=87-500\)\)/,
   )
 })

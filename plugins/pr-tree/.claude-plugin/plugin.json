@@ -1,0 +1,11 @@
+{
+  "name": "pr-tree",
+  "version": "0.1.0",
+  "description": "Plan a story as a tree of small PRs, then follow the agents that write them: each agent's steps are recorded with their proof, and a gate refuses the PR while one is missing",
+  "author": {
+    "name": "Baptiste Bouchereau",
+    "url": "https://github.com/ovski4"
+  },
+  "license": "MIT",
+  "skills": "./adapters/claude-code/skills/"
+}

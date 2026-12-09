@@ -19,6 +19,11 @@
       "name": "github-pr-media-uploads",
       "source": "./plugins/github-pr-media-uploads",
       "description": "/github-pr-media-uploads puts validation screenshots and videos in a GitHub pull request description or review comment, uploaded from a browser signed in to your account, after you approve them"
+    },
+    {
+      "name": "pr-tree",
+      "source": "./plugins/pr-tree",
+      "description": "/pr-tree:pr-tree-plan cuts a story into a tree of small pull requests that you correct and approve in a page. /pr-tree:pr-tree-run then has one agent write each of them, records each agent's steps with their proof, and brings you what is yours to do: answer, review, merge"
     }
   ]
 }

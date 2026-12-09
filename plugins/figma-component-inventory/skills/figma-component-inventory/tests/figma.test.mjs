@@ -16,13 +16,20 @@ test("a Figma link gives the file key and the node id, and a node id gives its l
     nodeId: "87:91461",
   })
   assert.equal(
-    buildFigmaNodeUrl("AbCdEfGhIjKlMnOpQrStUv", "I87:91461;585:20047"),
-    "https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/?node-id=I87-91461%3B585-20047",
+    buildFigmaNodeUrl("AbCdEfGhIjKlMnOpQrStUv", "87:91461"),
+    "https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/?node-id=87-91461",
   )
   assert.throws(
     () =>
       parseFigmaUrl("https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/Shop"),
     /No file key or node-id/,
+  )
+})
+
+test("a layer inside an instance gets the link of the instance on the canvas, the only one Figma opens", () => {
+  assert.equal(
+    buildFigmaNodeUrl("AbCdEfGhIjKlMnOpQrStUv", "I87:91461;585:20047;251:3479"),
+    "https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/?node-id=87-91461",
   )
 })
 

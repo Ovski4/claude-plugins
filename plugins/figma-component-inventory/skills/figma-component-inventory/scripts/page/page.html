@@ -33,7 +33,24 @@
     <p class="page-hint" data-text="page.hint"></p>
     <div class="capture-beside-panel">
       <div class="screens" id="screens"></div>
-      <aside class="side-panel card">
+      <aside class="side-panel card" id="side-panel">
+        <button
+          type="button"
+          class="side-panel-fold"
+          id="side-panel-fold"
+          aria-controls="side-panel"
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M6 3l5 5-5 5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
         <h3 data-text="panel.components"></h3>
         <p class="page-hint" id="out-of-scope-left-out" hidden></p>
         <ul class="panel-items" id="explanations"></ul>

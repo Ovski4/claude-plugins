@@ -29,7 +29,26 @@
         <div class="cut" id="cut"></div>
         <div id="screen-review"></div>
       </figure>
-      <section class="side-panel card" id="panel" aria-live="polite"></section>
+      <section class="side-panel card" id="side-panel">
+        <button
+          type="button"
+          class="side-panel-fold"
+          id="side-panel-fold"
+          aria-controls="side-panel"
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M6 3l5 5-5 5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+        <div id="panel" aria-live="polite"></div>
+      </section>
     </div>
     <aside class="feedback" id="feedback">
       <form class="correction" id="correction">

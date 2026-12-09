@@ -1,0 +1,54 @@
+<!-- The header of the page: what the plan is about, where its approval stands, what it is
+     built on, and the page's settings. standalonePage.mjs pastes it in place of the
+     PAGE_HEADER comment of page.html. -->
+<header class="page-header">
+  <div>
+    <h1 data-text="page.title"></h1>
+    <p class="page-subject" id="story"></p>
+    <a
+      class="plans-link"
+      id="plans-link"
+      data-text="header.otherPlans"
+      hidden
+    ></a>
+  </div>
+  <div class="page-status">
+    <p class="approval" id="approval"></p>
+    <p class="live-pill" id="live-pill" role="status">
+      <span class="live-dot" aria-hidden="true"></span>
+      <span id="live-text"></span>
+    </p>
+    <div class="status-buttons">
+      <button
+        type="button"
+        class="info-bubble"
+        data-text-aria-label="header.builtOn"
+        aria-describedby="fingerprint"
+      >
+        i
+      </button>
+      <p class="fingerprint" id="fingerprint" role="tooltip"></p>
+      <button
+        type="button"
+        class="settings-button"
+        id="settings-button"
+        data-text-aria-label="settings.title"
+        aria-expanded="false"
+        aria-controls="page-settings"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.5" class="cog-teeth" />
+          <circle cx="12" cy="12" r="6.5" />
+          <circle cx="12" cy="12" r="2.5" />
+        </svg>
+      </button>
+    </div>
+    <div class="page-settings" id="page-settings" hidden>
+      <h2 data-text="settings.title"></h2>
+      <label class="page-choice">
+        <span data-text="settings.language"></span>
+        <select id="language-choice"></select>
+      </label>
+    </div>
+  </div>
+</header>

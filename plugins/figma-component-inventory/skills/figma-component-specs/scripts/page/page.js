@@ -856,6 +856,7 @@ document.addEventListener("click", (event) => {
   selectedZoneLetter = ""
   draw()
 })
+wireSidePanelFold("side-panel-fold")
 draw()
 showCorrections()
 
