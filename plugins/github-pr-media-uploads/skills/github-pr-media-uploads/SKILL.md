@@ -40,6 +40,14 @@ print its contents, or put it in a repo.
    - Exit code 1 for a missing file, another file type, an image over 10 MB or a video over
      100 MB: tell the user which file and why, as printed. A video over 10 MB only prints a
      warning: GitHub refuses it on a free plan, and the upload then fails with exit code 3.
+   - Exit code 1 also when a picture sits next to a `capture.json`: it was filed by the
+     screenshot-catalog plugin and may show code that changed since. Check it first:
+     - with the screenshot-catalog skill available, run its `find.mjs --file <picture>...`.
+       Only pictures it says are unchanged (code or design) go on the pull request; for the
+       others, tell the user and take them again. Then run `prepare.mjs` again with
+       `--catalog-checked`.
+     - without that skill, tell the user the pictures come from a catalog this session can't
+       check, and add `--catalog-checked` only on their OK.
    - Exit code 2: the browser is signed out. Run `login.mjs` as above, then `prepare.mjs` again.
    - Exit code 3: an upload didn't finish in time. Tell the user, with the warning if one was
      printed for that file.

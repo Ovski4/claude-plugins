@@ -38,7 +38,10 @@ import { PLUGIN_DATA_FOLDER } from "./browser.mjs"
 export function parsePullRequestTarget(commandLineArguments) {
   const { values, positionals } = parseArgs({
     args: commandLineArguments,
-    options: { comment: { type: "string" } },
+    options: {
+      comment: { type: "string" },
+      "catalog-checked": { type: "boolean" },
+    },
     allowPositionals: true,
     strict: false,
   })
@@ -48,7 +51,13 @@ export function parsePullRequestTarget(commandLineArguments) {
     return null
   if (values.comment !== undefined && !/^\d+$/.test(commentId ?? ""))
     return null
-  return { repository, pullRequestNumber, commentId, otherArguments }
+  return {
+    repository,
+    pullRequestNumber,
+    commentId,
+    isCatalogChecked: values["catalog-checked"] === true,
+    otherArguments,
+  }
 }
 
 /** @param {PullRequestTarget} target */

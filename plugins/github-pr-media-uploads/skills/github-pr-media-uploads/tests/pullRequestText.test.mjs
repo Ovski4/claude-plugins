@@ -17,6 +17,7 @@ test("the pull request, the optional comment and the other arguments are read; m
       repository: "acme/shop",
       pullRequestNumber: "12",
       commentId: "4680",
+      isCatalogChecked: false,
       otherArguments: ["a.png", "Caption"],
     },
   )
@@ -26,4 +27,16 @@ test("the pull request, the optional comment and the other arguments are read; m
     parsePullRequestTarget(["acme/shop", "12", "--comment", "r4680"]),
     null,
   )
+})
+
+test("--catalog-checked is read, wherever it stands, and never taken for a file", () => {
+  const parsed = parsePullRequestTarget([
+    "acme/shop",
+    "12",
+    "a.png",
+    "--catalog-checked",
+    "Caption",
+  ])
+  assert.equal(parsed?.isCatalogChecked, true)
+  assert.deepEqual(parsed?.otherArguments, ["a.png", "Caption"])
 })
