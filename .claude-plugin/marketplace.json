@@ -24,6 +24,11 @@
       "name": "pr-tree",
       "source": "./plugins/pr-tree",
       "description": "/pr-tree:pr-tree-plan cuts a story into a tree of small pull requests that you correct and approve in a page. /pr-tree:pr-tree-run then has one agent write each of them, records each agent's steps with their proof, and brings you what is yours to do: answer, review, merge"
+    },
+    {
+      "name": "screenshot-catalog",
+      "source": "./plugins/screenshot-catalog",
+      "description": "Claude files every screenshot it takes in a folder per subject, with the commit and the source files it was drawn from, and reuses an existing one while that code is unchanged. /screenshot-catalog lists what exists"
     }
   ]
 }

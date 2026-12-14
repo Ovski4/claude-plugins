@@ -78,3 +78,15 @@ jobs:
       - run: tests/demo/plan-demo.sh
       - run: tests/demo/follow-demo.sh
       - run: tests/demo/loop-demo.sh
+
+  screenshot-catalog:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: plugins/screenshot-catalog/skills/screenshot-catalog
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test
