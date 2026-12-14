@@ -116,12 +116,20 @@ that no longer matches the code.
 | `git.dirty`        | yes      | `start`    | Whether any file under the source paths differed from `HEAD`, untracked files included.                                                                                         |
 | `git.dirty_files`  | yes      | `start`    | Those files: `{ "path", "hash" }`, `hash` from `git hash-object`, `null` for a deleted file. Lets `find` tell "still the same uncommitted change" from "changed again" (§ 6.2). |
 | `git.source_paths` | yes      | caller     | At least one path. Without them no verdict is possible.                                                                                                                         |
-| `source.kind`      | yes      | caller     | `app` (a running application), `storybook` (a story), `other` (a PDF render, a Figma export, a terminal…).                                                                      |
+| `source.kind`      | yes      | caller     | `app` (a running application), `storybook` (a story), `figma` (a node exported from Figma), `other` (a PDF render, a terminal…).                                                |
 | `source.*`         | no       | caller     | `app`: `url`, `served_from` (which checkout, which command). `storybook`: `url`, `story_id`. `other`: `description`.                                                            |
 | `application_data` | no       | caller     | Free-form object, the project's own words: organization, account, forced flags, seed. Meaningful for `app`; a `storybook` set usually has none.                                 |
 | `viewport`         | no       | caller     | CSS size of the window, and `device_scale_factor`.                                                                                                                              |
 | `taken_by`         | no       | caller     | The script that took the pictures (repo-relative path), or `"by hand"`.                                                                                                         |
+| `imported_at`      | no       | `start`    | Set when pictures taken earlier are filed (`--taken-at`): when they were filed. `taken_at` is then when they were taken.                                                        |
 | `files`            | yes      | `finish`   | Every image of the folder: `name`, `width` and `height` in pixels read from the file. `about` per file is optional, set by the caller.                                          |
+
+A `figma` set has no `git` block. Its `source` holds, written by `start` from Figma's API:
+`file_key`, `node_id` (API form, `943:3`), `url`, `node_name`, `file_version`,
+`file_last_modified`, and `node_hash`, the SHA-256 of the node's JSON as
+`GET /v1/files/<key>/nodes?ids=<id>` returns it (`nodes[id].document`, full depth: instances
+carry the content of their components, so a component change shows). `subject.json` keeps
+`figma_url` instead of `source_paths`.
 
 `finish` must refuse a `capture.json` with a missing required field, a `source.kind` outside
 the list, a source path that does not exist at `start`, or a folder without any PNG.
@@ -136,8 +144,8 @@ relative to the current folder. They live in `skills/screenshot-catalog/scripts/
 ### 5.1 `start.mjs` — open a capture set, before the pictures are taken
 
 ```
-node start.mjs <subject> <label> --source-kind app|storybook|other
-  [--about "<sentence>"] [--source-path <path>]... [--source '<json>']
+node start.mjs <subject> <label> --source-kind app|storybook|figma|other
+  [--about "<sentence>"] [--source-path <path>]... [--figma-url <link>] [--source '<json>']
   [--application-data '<json>'] [--viewport '<json>'] [--taken-by <path>]
 ```
 
@@ -145,9 +153,15 @@ node start.mjs <subject> <label> --source-kind app|storybook|other
   when they are true for the pictures about to be taken.
 - `--about` and `--source-path` may be left out when `subject.json` exists; given, they also
   update it.
+- `--taken-at <time> --commit <hash> [--branch <name>]`, together: files pictures taken
+  earlier. The commit must be in the repo and hold every source path; the tree is recorded
+  clean (`dirty: false`), which only the caller can vouch for. `finish` then skips its "did the
+  source move since `start`?" check. Refused for a Figma export.
 - Prints the folder's absolute path on the last line: the caller saves its pictures there.
+- `figma`: `--figma-url` replaces `--source-path` (refused together); the node's fingerprint is
+  read **now** with `FIGMA_TOKEN`.
 - Exit codes: 1 wrong arguments or unreadable settings; 2 not inside a git repo, or inside one
-  that has no commit yet.
+  that has no commit yet; 3 Figma could not be read (no token, token refused, node gone).
 
 ### 5.2 `finish.mjs` — close it, once the pictures are saved
 
@@ -204,6 +218,11 @@ File names are read from git with `-z`, as they are on disk (without it git quot
 a name such as `café.tsx`), and source paths are passed with `--literal-pathspecs`: `[id].tsx`
 is that file, not a pattern.
 
+For a `figma` set, the node is read again and its `node_hash` compared: equal gives **design
+unchanged**, different **design changed** (with the file's `lastModified`), and an error (no
+`FIGMA_TOKEN`, token refused, node deleted, network) **can't tell** with the reason. Reading the
+same node twice gave the same hash (checked on a real file on 2026-12-14).
+
 ### 6.2 How it is worded
 
 - `storybook`: `code unchanged since 2026-12-14 (3 days): reusable.`
@@ -215,6 +234,8 @@ picture is about that data.` The skill tells Claude to reuse it unless the pictu
   reused for proof; it may still help to see the layout before a retake.
 - `can't tell`: `can't tell whether the code changed: <reason>. Take it again.` Treated as
   `code changed`.
+- `figma`: `design unchanged in Figma since 2026-12-14 (3 days): reusable.` or `design changed
+in Figma since 2026-12-14 (3 days), file saved 2026-12-16: export it again.`
 
 ## 7. The skill
 
@@ -263,6 +284,7 @@ plugins/screenshot-catalog/
     scripts/lib/verdict.mjs        § 6
     scripts/lib/catalogListing.mjs the sets of a catalog, what is not filed, the filters of find
     scripts/lib/pngSize.mjs        width and height from the PNG header
+    scripts/lib/figmaNode.mjs      a Figma node's link and fingerprint, read from Figma's API
     scripts/lib/commandLine.mjs    options and their values, shared by the three scripts
     tests/*.test.mjs               node --test, each on a temporary git repo
     tests/support.mjs              the temporary repo, a PNG writer, running a script

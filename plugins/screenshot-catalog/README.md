@@ -53,6 +53,13 @@ when the pictures were taken.
 | `code changed`   | Some do. They are listed.                                                                        |
 | `can't tell`     | The capture's commit is not in the repo any more (rebased away, shallow clone). Read as changed. |
 
+**Pictures exported from Figma** come from no code, so they are judged on the drawing instead.
+When the set is opened, the plugin reads the node from Figma's API and keeps a fingerprint of
+its description: layers, texts, colours, sizes, and the content of the components it uses.
+Later, `find` reads the node again: the same fingerprint gives `design unchanged`, another
+`design changed` with the date the file was last saved, and a deleted node or a missing token
+`can't tell`.
+
 Pictures taken with uncommitted changes are handled: the capture keeps a fingerprint of each
 uncommitted file, so "still the same uncommitted change" reads unchanged, and "edited again"
 reads changed.
@@ -107,7 +114,9 @@ What it can't see:
 }
 ```
 
-`source.kind` is `app`, `storybook` or `other`. `application_data` is free-form: each project
+`source.kind` is `app`, `storybook`, `figma` or `other`. A `figma` set has no `git` block: its
+`source` holds the node (`file_key`, `node_id`, `url`, `node_name`), the file's `file_version`
+and `file_last_modified`, and the `node_hash` fingerprint. `application_data` is free-form: each project
 puts its own words in it (organization, account, forced flags, seed).
 
 ## Real data in pictures
@@ -118,12 +127,19 @@ Screenshots of a running app can show names, addresses or readings. The default 
 
 ## What it needs
 
-| Needed           | Why                                                |
-| ---------------- | -------------------------------------------------- |
-| Node 20 or later | To run the scripts. They have no dependencies.     |
-| A git repo       | The verdict compares against the capture's commit. |
+| Needed           | Why                                                                           |
+| ---------------- | ----------------------------------------------------------------------------- |
+| Node 20 or later | To run the scripts. They have no dependencies.                                |
+| A git repo       | The verdict compares against the capture's commit.                            |
+| `FIGMA_TOKEN`    | Only for Figma exports: a Figma personal access token that can read the file. |
 
 Pictures are PNG files. Videos are not filed.
+
+## Pictures taken before the plugin
+
+Pictures taken earlier can be filed with the time and commit they were taken on
+(`start.mjs … --taken-at <time> --commit <hash>`), when that commit is known for sure and no
+source file had uncommitted changes then. Their verdict is then computed like any other.
 
 ## Settings
 

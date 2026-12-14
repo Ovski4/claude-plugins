@@ -34,6 +34,10 @@ Each set comes with a line starting with `→`:
 | `code unchanged …; the data it shows may have changed` | Reuse it unless the point of the picture is a value that data drives (a date, a count, a status). The line names the data it was taken with. |
 | `code changed … : take it again.`                      | Don't use it as proof. The files listed under it are the ones that changed. Looking at it to know the layout before taking it again is fine. |
 | `can't tell … Take it again.`                          | Same as code changed.                                                                                                                        |
+| `design unchanged in Figma … : reusable.`              | A Figma export whose node still draws the same thing: reuse it.                                                                              |
+| `design changed in Figma … : export it again.`         | The designer changed the node since: export it again before relying on it.                                                                   |
+
+Judging a Figma export reads Figma with `FIGMA_TOKEN`. Without it, the line says `can't tell`.
 
 When you reuse a set, tell the user: which one, its date and its full path. Don't present an
 older picture as taken now.
@@ -67,8 +71,12 @@ don't rely on those pictures.
      change is missed.
    - `--about` and `--source-path` are needed the first time a subject is captured. Later sets
      reuse them when left out; given again, they replace them for the next sets.
-   - `--source-kind`: `app` for a running application, `storybook` for a story, `other` for the
-     rest (a PDF render, a terminal).
+   - `--source-kind`: `app` for a running application, `storybook` for a story, `figma` for a
+     node exported from Figma, `other` for the rest (a PDF render, a terminal).
+   - For a Figma export, give `--figma-url <link of the node>` instead of `--source-path`: a
+     drawing comes from no code. `start.mjs` reads the node from Figma with `FIGMA_TOKEN` and
+     keeps a fingerprint of it; exit code 3 when Figma can't be read. Leave out
+     `--application-data`.
    - `--source`: what rendered it. `app`: `{"url":"…","served_from":"main checkout, npm run dev"}`.
      `storybook`: `{"url":"…","story_id":"…"}`. `other`: `{"description":"…"}`.
    - `--application-data`: the data on screen, in the project's words:
@@ -95,9 +103,11 @@ When you name a picture to the user, give its full path.
 
 - Never write or fix `capture.json` by hand, except its `about` sentences. Pictures taken on
   the wrong commit or the wrong data are taken again in a new set.
-- Never move pictures taken earlier into a set opened now: the set would record today's commit
-  for pictures of another one. The one exception is when `git rev-parse HEAD` and the source
-  files are provably the same as when they were taken; say so to the user.
+- Pictures taken earlier are filed with `start.mjs … --taken-at <time> --commit <hash>
+[--branch <name>]`, never with a plain `start.mjs`, which would record today's commit. Only
+  when the commit they were taken on is known for sure (printed at the time, not guessed from a
+  date) and no source file had uncommitted changes then. Otherwise don't file them, and tell
+  the user.
 - `start.mjs` warns when git does not ignore the catalog. Screenshots can hold real data
   (names, addresses, readings): relay the warning to the user, and don't stage or commit
   catalog files unless they ask.

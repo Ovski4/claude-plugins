@@ -48,6 +48,41 @@ export function isCommitKnown(repositoryRoot, commit) {
 }
 
 /**
+ * @param {string} repositoryRoot
+ * @param {string} commit any name git knows for it: a full or short hash, a branch
+ * @returns {string | null} its full hash, or null when the repo has no such commit
+ */
+export function resolveCommit(repositoryRoot, commit) {
+  try {
+    return runGit(repositoryRoot, [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      `${commit}^{commit}`,
+    ]).trim()
+  } catch {
+    return null
+  }
+}
+
+/**
+ * @param {string} repositoryRoot
+ * @param {string} commit full hash
+ * @param {string[]} sourcePaths from the repo's root
+ * @returns {string[]} those that were not in the repo at that commit
+ */
+export function listPathsMissingAtCommit(repositoryRoot, commit, sourcePaths) {
+  return sourcePaths.filter((sourcePath) => {
+    try {
+      runGit(repositoryRoot, ["cat-file", "-e", `${commit}:${sourcePath}`])
+      return false
+    } catch {
+      return true
+    }
+  })
+}
+
+/**
  * The files under `sourcePaths` whose content in the working tree is not the one of `commit`:
  * changed, added, deleted, staged or not, and untracked files git doesn't ignore.
  * @param {string} repositoryRoot

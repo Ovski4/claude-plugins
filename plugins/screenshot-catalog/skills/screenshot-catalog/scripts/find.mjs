@@ -1,12 +1,13 @@
 // @ts-check
 // Usage: node scripts/find.mjs [<subject>] [--path <source path>] [--text "<words>"] [--json]
 // Lists the capture sets of the repo's catalog, newest first, each with a verdict: whether the
-// code it was drawn from changed since its pictures were taken (rules in lib/verdict.mjs).
+// code it was drawn from, or the Figma node it was exported from, changed since its pictures
+// were taken (rules in lib/verdict.mjs). Judging a Figma set reads Figma with FIGMA_TOKEN.
 // Run from inside the repo; --path is relative to the current folder.
 // - no argument: the latest set of each subject.
 // - <subject>: every set of that subject.
 // - --path: the sets drawn from that file or folder, from a folder holding it, or from
-//   something inside it.
+//   something inside it. Never a Figma set.
 // - --text: the sets whose sentence, subject or name holds these words.
 // - --json: the same as JSON: { capture_sets: [{ subject, set, folder, verdict, changed_files,
 //   reason, advice, capture }], not_filed: [] }.
@@ -25,9 +26,9 @@ import {
 } from "./lib/catalogRoot.mjs"
 import { parseCommandLine, readSingleValue } from "./lib/commandLine.mjs"
 import {
-  computeCaptureVerdict,
   describeAge,
   describeCaptureVerdict,
+  judgeCapture,
 } from "./lib/verdict.mjs"
 
 /** The changed files printed under a "code changed" set, before "and N more". */
@@ -93,21 +94,23 @@ if (!fs.existsSync(catalogRoot)) {
 
 const now = new Date()
 const { captureSets, notFiled } = listCatalog(catalogRoot)
-const judgedCaptureSets = filterCaptureSets(captureSets, {
+const judgedCaptureSets = []
+for (const captureSet of filterCaptureSets(captureSets, {
   subject,
   sourcePath,
   text: readSingleValue(valuesByOption, "--text"),
-}).map((captureSet) => {
-  const captureVerdict = computeCaptureVerdict(
+})) {
+  const captureVerdict = await judgeCapture(
     repositoryRoot,
     captureSet.capture,
+    process.env.FIGMA_TOKEN,
   )
-  return {
+  judgedCaptureSets.push({
     ...captureSet,
     captureVerdict,
     advice: describeCaptureVerdict(captureSet.capture, captureVerdict, now),
-  }
-})
+  })
+}
 
 if (printsJson) {
   console.log(
@@ -144,13 +147,15 @@ for (const {
   advice,
 } of judgedCaptureSets) {
   const images = capture.files ?? []
-  const takenOn = [
-    capture.git.commit.slice(0, 9),
-    capture.git.branch && `(${capture.git.branch})`,
-    capture.git.dirty && "with uncommitted changes",
-  ]
-    .filter(Boolean)
-    .join(" ")
+  const takenOn = capture.git
+    ? [
+        capture.git.commit.slice(0, 9),
+        capture.git.branch && `(${capture.git.branch})`,
+        capture.git.dirty && "with uncommitted changes",
+      ]
+        .filter(Boolean)
+        .join(" ")
+    : `Figma node ${capture.source.node_name ?? capture.source.node_id} (${capture.source.url})`
   console.log(`${subject} / ${setName}`)
   console.log(`  ${folder}`)
   console.log(`  ${capture.about}`)

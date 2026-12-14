@@ -1,7 +1,10 @@
 // @ts-check
-// Whether the code a capture was drawn from changed since its pictures were taken, and how to
-// say it. Only code is compared: the data an application showed (a local database, a seed) can't
-// be checked, so the sentence about an app's capture says so.
+// Whether what a capture was drawn from changed since its pictures were taken, and how to say
+// it: the code under its source paths, or for a Figma export the node it was exported from. The
+// data an application showed (a local database, a seed) can't be checked, so the sentence about
+// an app's capture says so.
+import { isExportedFromFigma } from "./captureFile.mjs"
+import { readFigmaNodeFingerprint } from "./figmaNode.mjs"
 import {
   hashFileInWorkingTree,
   isCommitKnown,
@@ -10,12 +13,65 @@ import {
 
 /**
  * @typedef {{
- *   verdict: "code unchanged" | "code changed" | "can't tell",
+ *   verdict: "code unchanged" | "code changed" | "design unchanged" | "design changed" | "can't tell",
  *   changedFiles: string[],
  *   reason?: string,
+ *   figmaFileLastModified?: string,
  * }} CaptureVerdict
  *   `changedFiles`: from the repo's root, for "code changed". `reason`: for "can't tell".
+ *   `figmaFileLastModified`: when the Figma file was last saved, for "design changed".
  */
+
+/** @param {CaptureVerdict} captureVerdict */
+export function isSourceUnchanged(captureVerdict) {
+  return (
+    captureVerdict.verdict === "code unchanged" ||
+    captureVerdict.verdict === "design unchanged"
+  )
+}
+
+/**
+ * @param {import("./captureFile.mjs").Capture} capture exported from Figma
+ * @param {string | undefined} figmaToken
+ * @returns {Promise<CaptureVerdict>}
+ */
+async function computeFigmaVerdict(capture, figmaToken) {
+  const {
+    file_key: fileKey,
+    node_id: nodeId,
+    node_hash: hashAtExport,
+  } = /** @type {Record<string, string>} */ (capture.source)
+  let fingerprintNow
+  try {
+    fingerprintNow = await readFigmaNodeFingerprint(fileKey, nodeId, figmaToken)
+  } catch (error) {
+    return {
+      verdict: "can't tell",
+      changedFiles: [],
+      reason: /** @type {Error} */ (error).message,
+    }
+  }
+  if (fingerprintNow.node_hash === hashAtExport) {
+    return { verdict: "design unchanged", changedFiles: [] }
+  }
+  return {
+    verdict: "design changed",
+    changedFiles: [],
+    figmaFileLastModified: fingerprintNow.file_last_modified,
+  }
+}
+
+/**
+ * @param {string} repositoryRoot
+ * @param {import("./captureFile.mjs").Capture} capture
+ * @param {string | undefined} figmaToken read only for a Figma export
+ * @returns {Promise<CaptureVerdict>}
+ */
+export async function judgeCapture(repositoryRoot, capture, figmaToken) {
+  return isExportedFromFigma(capture)
+    ? computeFigmaVerdict(capture, figmaToken)
+    : computeCaptureVerdict(repositoryRoot, capture)
+}
 
 /**
  * Compares the working tree, not only the last commit: an uncommitted change made since the
@@ -30,7 +86,7 @@ export function computeCaptureVerdict(repositoryRoot, capture) {
     commit,
     source_paths: sourcePaths,
     dirty_files: dirtyFiles,
-  } = capture.git
+  } = /** @type {NonNullable<typeof capture.git>} */ (capture.git)
   if (!isCommitKnown(repositoryRoot, commit)) {
     return {
       verdict: "can't tell",
@@ -108,6 +164,12 @@ export function describeCaptureVerdict(capture, captureVerdict, now) {
   }
   if (captureVerdict.verdict === "code changed") {
     return `code changed ${since}, ${captureVerdict.changedFiles.length} file(s): take it again.`
+  }
+  if (captureVerdict.verdict === "design changed") {
+    return `design changed in Figma ${since}, file saved ${captureVerdict.figmaFileLastModified?.slice(0, 10)}: export it again.`
+  }
+  if (captureVerdict.verdict === "design unchanged") {
+    return `design unchanged in Figma ${since}: reusable.`
   }
   if (capture.source.kind === "storybook") {
     return `code unchanged ${since}: reusable.`
