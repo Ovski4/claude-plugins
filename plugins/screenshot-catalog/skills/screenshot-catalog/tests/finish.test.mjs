@@ -105,7 +105,7 @@ test("finish names every broken rule of a capture.json edited by hand", () => {
   writePng(path.join(setFolder, "1-list.png"), 800, 600)
   const capture = readCaptureOf(setFolder)
   capture.about = ""
-  capture.source.kind = "figma"
+  capture.source.kind = "pdf"
   capture.git.source_paths = []
   fs.writeFileSync(
     path.join(setFolder, "capture.json"),
@@ -126,10 +126,7 @@ test("finish refuses a set whose source file was edited since start, and names t
 
   const result = runScript("finish", repositoryRoot, [setFolder])
   assert.equal(result.exitCode, 1)
-  assert.match(
-    result.errors,
-    /source files are not as start\.mjs recorded them/,
-  )
+  assert.match(result.errors, /source is not as start\.mjs recorded it/)
   assert.match(result.errors, /\n {2}src\/screen\/Screen\.tsx\n/)
   const capture = JSON.parse(
     fs.readFileSync(path.join(setFolder, "capture.json"), "utf8"),

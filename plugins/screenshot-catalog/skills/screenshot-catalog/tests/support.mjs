@@ -1,7 +1,7 @@
 // @ts-check
 // What the tests share: a throwaway git repo, a PNG of a given size, and the scripts run as a
 // user would run them.
-import { execFileSync, spawnSync } from "node:child_process"
+import { execFileSync, spawn, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -94,6 +94,35 @@ export function runScript(scriptName, workingFolder, scriptArguments) {
     output: result.stdout,
     errors: result.stderr,
   }
+}
+
+/**
+ * Runs a script without blocking this process, so that a server the test started here (the
+ * stand-in for Figma's API) can answer it.
+ * @param {"start" | "finish" | "find"} scriptName
+ * @param {string} workingFolder
+ * @param {string[]} scriptArguments
+ * @param {Record<string, string | undefined>} environment added to this process's own
+ * @returns {Promise<{ exitCode: number | null, output: string, errors: string }>}
+ */
+export function runScriptInBackground(
+  scriptName,
+  workingFolder,
+  scriptArguments,
+  environment,
+) {
+  return new Promise((resolve) => {
+    const child = spawn(
+      process.execPath,
+      [path.join(scriptsFolder, `${scriptName}.mjs`), ...scriptArguments],
+      { cwd: workingFolder, env: { ...process.env, ...environment } },
+    )
+    let output = ""
+    let errors = ""
+    child.stdout.on("data", (chunk) => (output += chunk))
+    child.stderr.on("data", (chunk) => (errors += chunk))
+    child.on("close", (exitCode) => resolve({ exitCode, output, errors }))
+  })
 }
 
 /**

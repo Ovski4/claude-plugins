@@ -244,11 +244,11 @@ for (const [refusal, startArguments, message] of /** @type {const} */ ([
       "--about",
       "x",
       "--source-kind",
-      "figma",
+      "pdf",
       "--source-path",
       "src/screen",
     ],
-    /--source-kind must be one of: app, storybook, other/,
+    /--source-kind must be one of: app, storybook, figma, other/,
   ],
   [
     "application data that is not a JSON object",

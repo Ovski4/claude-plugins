@@ -7,8 +7,12 @@ import path from "node:path"
 export const CAPTURE_FILE_NAME = "capture.json"
 export const SUBJECT_FILE_NAME = "subject.json"
 export const SCHEMA_VERSION = 1
-/** What rendered the pictures: a running application, a Storybook story, anything else. */
-export const SOURCE_KINDS = ["app", "storybook", "other"]
+/**
+ * What rendered the pictures: a running application, a Storybook story, a node exported from
+ * Figma, anything else. Only a Figma set is drawn from no code: it has no `git` facts, and its
+ * `source` holds the node's fingerprint instead.
+ */
+export const SOURCE_KINDS = ["app", "storybook", "figma", "other"]
 
 /**
  * @typedef {{ name: string, width: number, height: number, about?: string }} CapturedImage
@@ -16,16 +20,28 @@ export const SOURCE_KINDS = ["app", "storybook", "other"]
  *   schema_version: number,
  *   taken_at: string,
  *   about: string,
- *   git: import("./gitFacts.mjs").GitFacts & { source_paths: string[] },
+ *   git?: import("./gitFacts.mjs").GitFacts & { source_paths: string[] },
  *   source: { kind: string, [detail: string]: unknown },
  *   application_data?: Record<string, unknown>,
  *   viewport?: Record<string, unknown>,
  *   taken_by?: string,
+ *   imported_at?: string,
  *   files?: CapturedImage[],
  * }} Capture
  *   `files` is absent between start.mjs and finish.mjs: the pictures are being taken.
- * @typedef {{ about: string, source_paths: string[] }} SubjectDefaults
+ *   `imported_at`: when pictures taken earlier were filed, `taken_at` being when they were taken. `git` is
+ *   absent for a Figma set, whose `source` is a `FigmaNodeFingerprint` plus `kind`.
+ * @typedef {{ about: string, source_paths?: string[], figma_url?: string }} SubjectDefaults
+ *   `figma_url` for a subject exported from Figma, `source_paths` for the others.
  */
+
+/**
+ * @param {Capture} capture
+ * @returns {boolean} whether the pictures were exported from a Figma node, not drawn from code
+ */
+export function isExportedFromFigma(capture) {
+  return capture.source?.kind === "figma"
+}
 
 /** @param {string} name a subject or a label */
 export function isKebabCase(name) {
@@ -100,6 +116,31 @@ function isPlainObject(value) {
 }
 
 /**
+ * @param {Capture} capture drawn from code
+ * @returns {string[]}
+ */
+function listGitProblems(capture) {
+  const problems = []
+  if (!isPlainObject(capture.git) || !isNonEmptyString(capture.git?.commit)) {
+    problems.push("git.commit is missing.")
+  }
+  const sourcePaths = capture.git?.source_paths
+  if (
+    !Array.isArray(sourcePaths) ||
+    sourcePaths.length === 0 ||
+    !sourcePaths.every(isNonEmptyString)
+  ) {
+    problems.push(
+      "git.source_paths must name at least one file or folder the pictures are drawn from.",
+    )
+  }
+  if (!Array.isArray(capture.git?.dirty_files)) {
+    problems.push("git.dirty_files is missing.")
+  }
+  return problems
+}
+
+/**
  * @param {Capture} capture
  * @param {{ mustListImages: boolean }} options `mustListImages` once the pictures are taken
  * @returns {string[]} every rule the capture breaks, one sentence each; empty when it is valid
@@ -118,21 +159,14 @@ export function listCaptureProblems(capture, { mustListImages }) {
   if (!isNonEmptyString(capture.about)) {
     problems.push("about must say in one sentence what the pictures show.")
   }
-  if (!isPlainObject(capture.git) || !isNonEmptyString(capture.git.commit)) {
-    problems.push("git.commit is missing.")
-  }
-  const sourcePaths = capture.git?.source_paths
-  if (
-    !Array.isArray(sourcePaths) ||
-    sourcePaths.length === 0 ||
-    !sourcePaths.every(isNonEmptyString)
-  ) {
-    problems.push(
-      "git.source_paths must name at least one file or folder the pictures are drawn from.",
-    )
-  }
-  if (!Array.isArray(capture.git?.dirty_files)) {
-    problems.push("git.dirty_files is missing.")
+  if (isExportedFromFigma(capture)) {
+    for (const fingerprintField of ["file_key", "node_id", "node_hash"]) {
+      if (!isNonEmptyString(capture.source[fingerprintField])) {
+        problems.push(`source.${fingerprintField} is missing.`)
+      }
+    }
+  } else {
+    problems.push(...listGitProblems(capture))
   }
   if (!SOURCE_KINDS.includes(capture.source?.kind)) {
     problems.push(`source.kind must be one of: ${SOURCE_KINDS.join(", ")}.`)

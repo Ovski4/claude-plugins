@@ -2,12 +2,14 @@
 // Usage: node scripts/finish.mjs <folder> [--file-about <name> "<sentence>"]...
 // Closes a capture set once its screenshots are saved in <folder> (the one start.mjs printed):
 // lists the folder's PNG images with their size in capture.json, then checks the whole file.
-// Refuses to close the set when a source file is no longer as start.mjs recorded it: nothing
-// says whether the pictures were taken before or after that change, so they can't be tied to
-// one state of the code.
+// Refuses to close the set when its source is no longer as start.mjs recorded it (a source file,
+// or for a Figma export the node): nothing says whether the pictures were taken before or after
+// that change, so they can't be tied to one state of it. A Figma export needs FIGMA_TOKEN. Not
+// checked for pictures taken earlier (start.mjs --taken-at): the source has moved on since,
+// and what they show was settled by the commit given then.
 // - --file-about: what one image shows, when the set's sentence is not enough (repeatable).
 // Exit codes: 1 wrong arguments, a folder start.mjs didn't open, no PNG in it, an invalid
-// capture.json (each problem is printed), or source files changed since start.mjs.
+// capture.json (each problem is printed), or a source that changed since start.mjs.
 import fs from "node:fs"
 import path from "node:path"
 import {
@@ -19,7 +21,7 @@ import {
 import { findRepositoryRoot } from "./lib/catalogRoot.mjs"
 import { parseCommandLine } from "./lib/commandLine.mjs"
 import { readPngSize } from "./lib/pngSize.mjs"
-import { computeCaptureVerdict } from "./lib/verdict.mjs"
+import { isSourceUnchanged, judgeCapture } from "./lib/verdict.mjs"
 
 /** @param {string} message */
 function exitWithProblem(message) {
@@ -94,23 +96,37 @@ if (captureProblems.length) {
 }
 
 const repositoryRoot = findRepositoryRoot(setFolder)
-const verdictSinceStart = repositoryRoot
-  ? computeCaptureVerdict(repositoryRoot, finishedCapture)
-  : null
-if (verdictSinceStart?.verdict !== "code unchanged") {
+const verdictSinceStart =
+  repositoryRoot && !capture.imported_at
+    ? await judgeCapture(
+        repositoryRoot,
+        finishedCapture,
+        process.env.FIGMA_TOKEN,
+      )
+    : null
+const isTiedToOneStateOfItsSource =
+  capture.imported_at !== undefined ||
+  (verdictSinceStart !== null && isSourceUnchanged(verdictSinceStart))
+if (!isTiedToOneStateOfItsSource) {
   exitWithProblem(
     [
-      "The source files are not as start.mjs recorded them, so these pictures can't be tied to one state of the code:",
+      "The source is not as start.mjs recorded it, so these pictures can't be tied to one state of it:",
       ...(verdictSinceStart?.changedFiles.map((file) => `  ${file}`) ?? []),
+      ...(verdictSinceStart?.verdict === "design changed"
+        ? ["  the Figma node draws something else now"]
+        : []),
       ...(verdictSinceStart?.reason ? [`  ${verdictSinceStart.reason}`] : []),
       ...(repositoryRoot ? [] : ["  the folder is not inside a git repo"]),
-      "Open a new set with start.mjs and take them again, without changing the code in between.",
+      "Open a new set with start.mjs and take them again, without changing the source in between.",
     ].join("\n"),
   )
 }
 writeCapture(setFolder, finishedCapture)
 
 const subject = path.basename(path.dirname(setFolder))
+const filedFrom = capture.git
+  ? `on commit ${capture.git.commit.slice(0, 9)}${capture.git.dirty ? " with uncommitted changes" : ""}`
+  : `from Figma node ${capture.source.node_name ?? capture.source.node_id}`
 console.log(
-  `Filed ${subject} / ${path.basename(setFolder)}: ${images.length} image(s), on commit ${capture.git.commit.slice(0, 9)}${capture.git.dirty ? " with uncommitted changes" : ""}.`,
+  `Filed ${subject} / ${path.basename(setFolder)}: ${images.length} image(s), ${filedFrom}.`,
 )

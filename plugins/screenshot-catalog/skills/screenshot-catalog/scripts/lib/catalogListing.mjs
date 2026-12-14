@@ -104,7 +104,7 @@ function containsPath(outerPath, innerPath) {
  * @param {FiledCaptureSet[]} captureSets newest first
  * @param {{ subject?: string, sourcePath?: string, text?: string }} filters
  *   `sourcePath`, from the repo's root: keeps the sets drawn from it, from a folder holding it,
- *   or from something inside it. `text`: words found in the sentence, the subject or the set
+ *   or from something inside it; never a Figma set, which is drawn from no code. `text`: words found in the sentence, the subject or the set
  *   name, case ignored. Without any filter, only the latest set of each subject is kept.
  * @returns {FiledCaptureSet[]}
  */
@@ -122,7 +122,7 @@ export function filterCaptureSets(captureSets, { subject, sourcePath, text }) {
     if (subject !== undefined && captureSet.subject !== subject) return false
     if (
       sourcePath !== undefined &&
-      !captureSet.capture.git.source_paths.some(
+      !(captureSet.capture.git?.source_paths ?? []).some(
         (capturedPath) =>
           containsPath(capturedPath, sourcePath) ||
           containsPath(sourcePath, capturedPath),
