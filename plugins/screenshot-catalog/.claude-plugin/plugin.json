@@ -1,0 +1,10 @@
+{
+  "name": "screenshot-catalog",
+  "version": "0.1.0",
+  "description": "Files every screenshot Claude takes in a folder per subject, with the commit and the source files it was drawn from, and says whether an existing one can be reused instead of taken again",
+  "author": {
+    "name": "Baptiste Bouchereau",
+    "url": "https://github.com/ovski4"
+  },
+  "license": "MIT"
+}
