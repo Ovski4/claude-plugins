@@ -37,6 +37,14 @@ Up to version 0.1.0, the plugin was called `github-pr-screenshots`. Uninstall it
 plugin's data folder, `~/.claude/plugins/data/github-pr-screenshots-ovski4/`, which you can then
 delete.
 
+## Pictures from screenshot-catalog
+
+The two plugins work without each other. When both are used, a picture filed by
+[screenshot-catalog](../screenshot-catalog) (it sits next to a `capture.json`) is refused until
+Claude has checked that it still shows the current code, and says so with `--catalog-checked`:
+a pull request never shows a picture of code that has changed since. Pictures outside a catalog
+are not concerned.
+
 ## Before the first use
 
 Claude runs the sign-in script: a window opens on GitHub's sign-in page, you sign in once (two-factor

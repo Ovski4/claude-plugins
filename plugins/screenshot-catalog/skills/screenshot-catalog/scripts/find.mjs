@@ -1,5 +1,6 @@
 // @ts-check
-// Usage: node scripts/find.mjs [<subject>] [--path <source path>] [--text "<words>"] [--json]
+// Usage: node scripts/find.mjs [<subject>] [--path <source path>] [--text "<words>"]
+//   [--file <picture>]... [--json]
 // Lists the capture sets of the repo's catalog, newest first, each with a verdict: whether the
 // code it was drawn from, or the Figma node it was exported from, changed since its pictures
 // were taken (rules in lib/verdict.mjs). Judging a Figma set reads Figma with FIGMA_TOKEN.
@@ -9,6 +10,8 @@
 // - --path: the sets drawn from that file or folder, from a folder holding it, or from
 //   something inside it. Never a Figma set.
 // - --text: the sets whose sentence, subject or name holds these words.
+// - --file: the sets holding that picture (repeatable), e.g. to check pictures before putting
+//   them on a pull request.
 // - --json: the same as JSON: { capture_sets: [{ subject, set, folder, verdict, changed_files,
 //   reason, advice, capture }], not_filed: [] }.
 // Also lists what the catalog holds without being filed: a set finish.mjs never closed, a set
@@ -16,6 +19,7 @@
 // Exit codes: 0 when the catalog was read, or doesn't exist yet; 1 wrong arguments or unreadable
 // settings; 2 not inside a git repo.
 import fs from "node:fs"
+import path from "node:path"
 import { isKebabCase } from "./lib/captureFile.mjs"
 import { filterCaptureSets, listCatalog } from "./lib/catalogListing.mjs"
 import {
@@ -38,7 +42,7 @@ const MAX_CHANGED_FILES_PRINTED = 10
 function exitOnWrongArguments(message) {
   console.error(message)
   console.error(
-    'Usage: node find.mjs [<subject>] [--path <source path>] [--text "<words>"] [--json]',
+    'Usage: node find.mjs [<subject>] [--path <source path>] [--text "<words>"] [--file <picture>]... [--json]',
   )
   process.exit(1)
 }
@@ -54,6 +58,7 @@ try {
   parsedCommandLine = parseCommandLine(process.argv.slice(2), {
     "--path": 1,
     "--text": 1,
+    "--file": 1,
     "--json": 0,
   })
 } catch (error) {
@@ -76,6 +81,11 @@ const sourcePath =
 if (sourcePath !== undefined && isOutsideRepository(sourcePath)) {
   exitOnWrongArguments(`--path must be inside the repo: ${pathOption}`)
 }
+const imageFiles = valuesByOption.has("--file")
+  ? (valuesByOption.get("--file") ?? []).map(([imageFile]) =>
+      path.resolve(imageFile),
+    )
+  : undefined
 const printsJson = valuesByOption.has("--json")
 
 let catalogRoot
@@ -99,6 +109,7 @@ for (const captureSet of filterCaptureSets(captureSets, {
   subject,
   sourcePath,
   text: readSingleValue(valuesByOption, "--text"),
+  imageFiles,
 })) {
   const captureVerdict = await judgeCapture(
     repositoryRoot,
