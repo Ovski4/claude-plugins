@@ -180,11 +180,11 @@ node finish.mjs <folder> [--file-about <name> "<sentence>"]...
 ### 5.3 `find.mjs` — what already exists, and can it be reused
 
 ```
-node find.mjs [<subject>] [--path <source path>] [--text "<words>"] [--json]
+node find.mjs [<subject>] [--path <source path>] [--text "<words>"] [--file <picture>]... [--json]
 ```
 
 - Without arguments: every subject with its latest set. With a subject: all its sets. `--path`
-  keeps the sets whose source paths contain or are inside that path. `--text` matches `about`,
+  keeps the sets whose source paths contain or are inside that path. `--file <picture>` (repeatable) keeps the sets holding that picture. `--text` matches `about`,
   the subject and the label.
 - One block per set, newest first: folder, date and age, `about`, `source.kind`, the verdict,
   and for `code changed` the changed files (at most 10, then a count).

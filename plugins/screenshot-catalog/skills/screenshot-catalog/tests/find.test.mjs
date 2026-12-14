@@ -249,3 +249,28 @@ for (const [brokenContentName, brokenContent] of [
     assert.deepEqual(found.not_filed, [brokenSetFolder])
   })
 }
+
+test("--file finds the sets holding those pictures, from any folder", () => {
+  const repositoryRoot = makeRepositoryWithThreeSets()
+  const found = JSON.parse(runScript("find", repositoryRoot, ["--json"]).output)
+  const otherScreenSet = found.capture_sets.find(
+    (/** @type {{ subject: string }} */ captureSet) =>
+      captureSet.subject === "other-screen",
+  )
+  const picture = path.join(otherScreenSet.folder, "1-list.png")
+  assert.deepEqual(
+    findSetNames(
+      repositoryRoot,
+      ["--file", path.relative(path.join(repositoryRoot, "src"), picture)],
+      path.join(repositoryRoot, "src"),
+    ),
+    ["other-screen / first-look"],
+  )
+  assert.deepEqual(
+    findSetNames(repositoryRoot, [
+      "--file",
+      path.join(repositoryRoot, "elsewhere.png"),
+    ]),
+    [],
+  )
+})

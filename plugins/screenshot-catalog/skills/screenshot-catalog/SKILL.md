@@ -23,7 +23,8 @@ Called as `/screenshot-catalog`, with or without arguments: run
 ## 1. Before a screenshot: look for one that already exists
 
 Run `node ${CLAUDE_SKILL_DIR}/scripts/find.mjs --path <a source file or folder of the screen>`,
-or `find.mjs <subject>` when you know the subject, or `find.mjs --text "<words>"`. Without
+or `find.mjs <subject>` when you know the subject, or `find.mjs --text "<words>"`, or
+`find.mjs --file <picture>...` to judge given pictures (before putting them on a pull request). Without
 arguments it lists the latest set of each subject.
 
 Each set comes with a line starting with `→`:

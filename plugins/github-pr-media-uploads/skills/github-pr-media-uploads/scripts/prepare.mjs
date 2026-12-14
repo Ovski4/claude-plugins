@@ -1,5 +1,5 @@
 // @ts-check
-// Usage: node scripts/prepare.mjs <owner/repo> <pr-number> [--comment <id>] <file> <caption> [<file> <caption>...]
+// Usage: node scripts/prepare.mjs <owner/repo> <pr-number> [--comment <id>] [--catalog-checked] <file> <caption> [<file> <caption>...]
 // Each <file> is a PNG screenshot or a video (.mp4, .mov, .webm), shown under its caption.
 // Uploads the files to GitHub through the pull request's comment box, without sending any comment,
 // to get their links. Then prepares the change, kept in a pending file, and prints the block of
@@ -8,8 +8,12 @@
 //   lib/mediaBlock.mjs, placeholder from the settings of the repo the script runs from);
 // - with --comment <id> (the number after `#r` in a review comment's link), the comment with the
 //   files at their end when the signed-in user wrote it, else a reply in its thread.
+// - --catalog-checked: says that the pictures filed by the screenshot-catalog plugin (next to a
+//   capture.json) were checked to still show the current code. Without it, such a picture is
+//   refused. Pictures outside a catalog need no flag.
 // Nothing changes on the pull request: apply.mjs writes the change once the user approves.
-// Exit codes: 1 wrong arguments (a missing file, a type or size GitHub refuses), 2 the browser is
+// Exit codes: 1 wrong arguments (a missing file, a type or size GitHub refuses, a catalog picture
+// without --catalog-checked), 2 the browser is
 // signed out (run login.mjs), 3 an upload failed.
 import fs from "node:fs"
 import path from "node:path"
@@ -21,6 +25,7 @@ import {
   readReviewComment,
 } from "./lib/pullRequestText.mjs"
 import { readConfiguredScreenshotsPlaceholder } from "./lib/repositorySettings.mjs"
+import { listFilesFiledInScreenshotCatalog } from "./lib/catalogPictures.mjs"
 import {
   buildMediaBlock,
   chooseSectionHeading,
@@ -42,11 +47,15 @@ if (
   filesAndCaptionsCount % 2 !== 0
 ) {
   console.error(
-    "Usage: node scripts/prepare.mjs <owner/repo> <pr-number> [--comment <id>] <file> <caption> [<file> <caption>...]",
+    "Usage: node scripts/prepare.mjs <owner/repo> <pr-number> [--comment <id>] [--catalog-checked] <file> <caption> [<file> <caption>...]",
   )
   process.exit(1)
 }
-const { otherArguments: filesAndCaptions, ...target } = parsedArguments
+const {
+  otherArguments: filesAndCaptions,
+  isCatalogChecked,
+  ...target
+} = parsedArguments
 const filesToShow = Array.from(
   { length: filesAndCaptions.length / 2 },
   (_, index) => ({
@@ -83,6 +92,19 @@ const tooBigFiles = fileSizeChecks.filter(
 if (tooBigFiles.length > 0) {
   console.error(
     `Too big for GitHub (10 MB for an image, 100 MB for a video): ${tooBigFiles.map(({ file }) => file).join(", ")}`,
+  )
+  process.exit(1)
+}
+const catalogFilesToCheck = isCatalogChecked
+  ? []
+  : listFilesFiledInScreenshotCatalog(filesToShow.map(({ file }) => file))
+if (catalogFilesToCheck.length > 0) {
+  console.error(
+    [
+      "These pictures are filed in a screenshot catalog, and may show code that changed since:",
+      ...catalogFilesToCheck.map((file) => `  ${file}`),
+      "Check them first (screenshot-catalog: find.mjs --file <file>), then run again with --catalog-checked.",
+    ].join("\n"),
   )
   process.exit(1)
 }
