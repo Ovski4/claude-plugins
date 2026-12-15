@@ -101,11 +101,6 @@ export const PLAN_RULES = [
       "A leaf may be stacked on one leaf it needs, of the same target branch, which is not stacked itself.",
   },
   {
-    id: "W1",
-    group: "order",
-    sentence: "A wave has at most agentsPerWave leaves written by an agent.",
-  },
-  {
     id: "X1",
     group: "order",
     sentence:

@@ -12,7 +12,7 @@ import {
   keepProblems,
 } from "./commandFailure.mjs"
 import { listUnknownPlaceholders } from "./commandPlaceholders.mjs"
-import { readCheckedJsonFile } from "./jsonFiles.mjs"
+import { readCheckedJsonFile, writeJsonFile } from "./jsonFiles.mjs"
 import { PACKAGE_COMMAND_STEPS } from "./runs.mjs"
 import {
   checkJsonText,
@@ -198,7 +198,7 @@ const DEFAULT_LINE_WEIGHTS = [
   "**/test/**",
   "**/__mocks__/**",
 ].map((glob) => ({ glob, weight: TEST_FILE_LINE_WEIGHT }))
-const DEFAULT_AGENTS_PER_WAVE = 2
+const DEFAULT_AGENTS_AT_A_TIME = 2
 const DEFAULT_QUICK_REVIEW_UNDER = 100
 const DEFAULT_ORCHESTRATOR_LEAF_UNDER = 80
 const DEFAULT_GITHUB_POLL_SECONDS = 60
@@ -335,7 +335,10 @@ export function readSettings(mainCheckout) {
  * @property {number} lineTarget the size the developer wants a leaf to stay under, in
  *   added or modified lines
  * @property {number} lineLimit the size above which a leaf must be cut
- * @property {number} agentsPerWave how many agents may run at the same time
+ * @property {number} agentsAtATime how many agents may work at the same time, on any
+ *   plan of the clone. Read each time a leaf is launched, unlike the other preferences:
+ *   changed while agents work, it holds for the next launch, and the agents already at
+ *   work finish
  * @property {string | null} tool a key of the settings' `tools`; null when neither the
  *   developer nor the repo names one
  * @property {"fr" | "en"} language the language the developer reads the pages in
@@ -355,7 +358,7 @@ export function readSettings(mainCheckout) {
 const PREFERENCES_SHAPE = objectOf({
   lineTarget: optional(wholeNumber),
   lineLimit: optional(wholeNumber),
-  agentsPerWave: optional(wholeNumber),
+  agentsAtATime: optional(wholeNumber),
   tool: optional(filledText),
   language: optional(oneOf(PAGE_LANGUAGES)),
   quickReviewUnder: optional(wholeNumber),
@@ -380,7 +383,7 @@ export function resolvePreferences(
   return {
     lineTarget: settings.lineCap.target,
     lineLimit: settings.lineCap.limit,
-    agentsPerWave: DEFAULT_AGENTS_PER_WAVE,
+    agentsAtATime: DEFAULT_AGENTS_AT_A_TIME,
     tool: settings.defaultTool,
     language: settings.language,
     quickReviewUnder: DEFAULT_QUICK_REVIEW_UNDER,
@@ -395,18 +398,17 @@ export function resolvePreferences(
 /**
  * What the sizes of a plan say against each other, whether they are the developer's
  * preferences or the settings of a plan that exists.
- * @param {{ lineTarget: number, lineLimit: number, agentsPerWave: number }} sizes
+ * @param {{ lineTarget: number, lineLimit: number }} sizes
  */
-export const listPlanSizeProblems = ({
-  lineTarget,
-  lineLimit,
-  agentsPerWave,
-}) =>
+export const listPlanSizeProblems = ({ lineTarget, lineLimit }) =>
   keepProblems([
     lineTarget > lineLimit &&
       `the line target (${lineTarget}) is over the line limit (${lineLimit})`,
-    agentsPerWave === 0 && "agentsPerWave must be at least 1",
   ])
+
+/** @param {number} agentsAtATime */
+const listAgentsAtATimeProblems = (agentsAtATime) =>
+  keepProblems([agentsAtATime === 0 && "agentsAtATime must be at least 1"])
 
 /**
  * What the preferences say against each other or against the settings, once each is
@@ -416,6 +418,7 @@ export const listPlanSizeProblems = ({
  */
 export const listPreferencesProblems = (preferences, settings) => [
   ...listPlanSizeProblems(preferences),
+  ...listAgentsAtATimeProblems(preferences.agentsAtATime),
   ...keepProblems([
     preferences.tool !== null &&
       !Object.hasOwn(settings.tools, preferences.tool) &&
@@ -454,6 +457,60 @@ export function readPreferences(mainCheckout, homeFolder, settings) {
     EXIT_CODE_NOT_USABLE,
   )
   return preferences
+}
+
+/**
+ * How many agents may work at the same time, read each time the state of a plan is
+ * computed. Each file must still have the shape of a preferences file, but the other
+ * preferences are not judged against each other or the settings: a plan that exists no
+ * longer reads them.
+ * @param {string} mainCheckout
+ * @param {string} homeFolder the developer's home folder
+ * @returns {number} from this clone's file, else from the developer's own, else the
+ *   built-in default
+ */
+export function readAgentsAtATime(mainCheckout, homeFolder) {
+  const clonePreferencesFile = path.join(mainCheckout, CLONE_PREFERENCES_PATH)
+  const developerPreferencesFile = path.join(
+    homeFolder,
+    DEVELOPER_PREFERENCES_PATH,
+  )
+  const agentsAtATime =
+    readPreferencesFile(clonePreferencesFile).agentsAtATime ??
+    readPreferencesFile(developerPreferencesFile).agentsAtATime ??
+    DEFAULT_AGENTS_AT_A_TIME
+  failOnProblems(
+    `The developer's preferences are refused (${clonePreferencesFile}, then ${developerPreferencesFile})`,
+    listAgentsAtATimeProblems(agentsAtATime),
+    EXIT_CODE_NOT_USABLE,
+  )
+  return agentsAtATime
+}
+
+/**
+ * Sets how many agents may work at the same time on any plan of the clone, in this
+ * clone's preferences: from the next launch on, and the agents already at work finish.
+ * The other preferences of the file stay as they are.
+ * @param {string} mainCheckout
+ * @param {unknown} agentsAtATime as the command line or the page gives it
+ * @returns {number} what was written
+ * @throws {CommandFailure} when it is not a whole number from 1
+ */
+export function writeAgentsAtATime(mainCheckout, agentsAtATime) {
+  if (
+    !Number.isInteger(agentsAtATime) ||
+    /** @type {number} */ (agentsAtATime) < 1
+  )
+    throw new CommandFailure(
+      "The number of agents at a time must be a whole number, 1 or more.",
+      EXIT_CODE_NOT_USABLE,
+    )
+  const clonePreferencesFile = path.join(mainCheckout, CLONE_PREFERENCES_PATH)
+  writeJsonFile(clonePreferencesFile, {
+    ...readPreferencesFile(clonePreferencesFile),
+    agentsAtATime,
+  })
+  return /** @type {number} */ (agentsAtATime)
 }
 
 /**

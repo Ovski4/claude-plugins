@@ -66,7 +66,9 @@ import { TARGETS_CHOICES } from "./targetBranches.mjs"
  * @property {string} tool the one AI tool that runs this plan, a key of the settings' `tools`
  * @property {number} lineTarget the number of added or modified lines a leaf aims under
  * @property {number} lineLimit the number of lines a leaf may never pass
- * @property {number} agentsPerWave at most this many agents at a time
+ * @property {number} [agentsPerWave] read by nothing: the plans written while the number
+ *   of agents at a time was a setting of the plan have it, and stay approved. That
+ *   number is the developer's preference `agentsAtATime`
  * @property {"draft-pr"} handover each leaf is committed, pushed and opened as a draft PR
  * @property {number} quickReviewUnder a PR to review is announced as quick when other
  *   leaves wait for its merge and its diff is under this number of lines
@@ -157,7 +159,7 @@ const PLAN_SHAPE = objectOf({
     tool: filledText,
     lineTarget: wholeNumber,
     lineLimit: wholeNumber,
-    agentsPerWave: wholeNumber,
+    agentsPerWave: optional(wholeNumber),
     handover: oneOf(["draft-pr"]),
     quickReviewUnder: wholeNumber,
     orchestratorLeafUnder: wholeNumber,
@@ -296,7 +298,6 @@ export const buildEmptyPlan = (story, preferences) => ({
     tool: preferences.tool,
     lineTarget: preferences.lineTarget,
     lineLimit: preferences.lineLimit,
-    agentsPerWave: preferences.agentsPerWave,
     handover: "draft-pr",
     quickReviewUnder: preferences.quickReviewUnder,
     orchestratorLeafUnder: preferences.orchestratorLeafUnder,

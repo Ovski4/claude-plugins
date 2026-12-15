@@ -40,7 +40,7 @@ test("an item given in the chat is kept as a file, listed until it is consumed, 
   const added = [
     ...addEach(
       ["--type", "plan-correction", "--leaf", "4.2", "--words", "Split it."],
-      ["--type", "plan-setting", "--setting", "agentsPerWave", "--value", "3"],
+      ["--type", "plan-setting", "--setting", "lineTarget", "--value", "250"],
       ["--type", "plan-setting", "--setting", "tool", "--value", "claude-code"],
       ["--type", "plan-approved", "--authorization", "Go ahead."],
     ),
@@ -79,7 +79,7 @@ test("an item given in the chat is kept as a file, listed until it is consumed, 
     listed.map((line) => line.replace(/^\S+ /, "")),
     [
       '(plan-correction, via the chat): leaf: "4.2", words: "Split it."',
-      '(plan-setting, via the chat): setting: "agentsPerWave", value: 3',
+      '(plan-setting, via the chat): setting: "lineTarget", value: 250',
       '(plan-setting, via the chat): setting: "tool", value: "claude-code"',
       listed[3].replace(/^\S+ /, ""),
       '(wave-picked, via the chat): leaves: ["4.1"]',
@@ -143,6 +143,14 @@ test("an item of the wrong shape is refused with every reason, and nothing is ke
       refuse("--type", "plan-setting", "--setting", "colour", "--value", " "),
       refuse("--type", "wave-picked", "--leaves", "4.1,"),
       refuse("--type", "plan-answer", "--question", "p1", "--option", "1"),
+      refuse(
+        "--type",
+        "plan-setting",
+        "--setting",
+        "agentsPerWave",
+        "--value",
+        "3",
+      ),
     ],
     [
       typeRefused,
@@ -151,9 +159,27 @@ test("an item of the wrong shape is refused with every reason, and nothing is ke
       'The item is refused:\n- "setting" must be one of tool, lineTarget, lineLimit, agentsPerWave\n- "value" must be a whole number or a non-empty text\n',
       'The item is refused:\n- "leaves[1]" must be a leaf id made of numbers and dots, such as 4.2\n',
       'The item is refused:\n- the plan has no question "p1"\n',
+      "The item is refused:\n- the number of agents at a time is not a setting of the plan: it is the developer's preference agentsAtATime\n",
     ],
   )
   assert.equal(fs.existsSync(path.join(planFolder, "inbox")), false)
+
+  // An item kept while the number of agents at a time was a setting of the plan is
+  // still read.
+  const keptId = "20261215T130154974Z-00-plan-setting-79d7d2"
+  repo.write(path.join(planFolder, "inbox", `${keptId}.json`), {
+    id: keptId,
+    at: "2026-12-15T13:01:54.974Z",
+    via: "chat",
+    type: "plan-setting",
+    setting: "agentsPerWave",
+    value: 5,
+    consumedAt: "2026-12-15T13:02:46.172Z",
+  })
+  assert.equal(
+    repo.runPrTree("", "inbox", "list", "NC-1499", "--all").exitCode,
+    0,
+  )
 })
 
 test("an item is checked against the plan as it is: its leaves, its questions, its render, its approval and its state", () => {

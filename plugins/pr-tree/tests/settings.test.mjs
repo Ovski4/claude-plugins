@@ -7,6 +7,8 @@ import { test } from "node:test"
 import {
   listPreferencesProblems,
   parseSettings,
+  readAgentsAtATime,
+  writeAgentsAtATime,
   readStandingRules,
   resolvePreferences,
 } from "../scripts/lib/settings.mjs"
@@ -220,7 +222,7 @@ test("a preference comes from this clone, then the developer, then the repo, the
   assert.deepEqual(resolvePreferences({}, {}, settings), {
     lineTarget: 250,
     lineLimit: 400,
-    agentsPerWave: 2,
+    agentsAtATime: 2,
     tool: "claude-code",
     language: "fr",
     quickReviewUnder: 100,
@@ -230,9 +232,9 @@ test("a preference comes from this clone, then the developer, then the repo, the
   })
   assert.deepEqual(
     resolvePreferences(
-      { agentsPerWave: 1, orchestratorLeafUnder: 60, targets: "sub-task" },
+      { agentsAtATime: 1, orchestratorLeafUnder: 60, targets: "sub-task" },
       {
-        agentsPerWave: 3,
+        agentsAtATime: 3,
         lineTarget: 200,
         language: "en",
         quickReviewUnder: 120,
@@ -243,7 +245,7 @@ test("a preference comes from this clone, then the developer, then the repo, the
     {
       lineTarget: 200,
       lineLimit: 400,
-      agentsPerWave: 1,
+      agentsAtATime: 1,
       tool: "claude-code",
       language: "en",
       quickReviewUnder: 120,
@@ -264,19 +266,19 @@ test("preferences that contradict each other or the settings are problems", () =
   assert.deepEqual(listPreferencesProblems(preferences, settings), [])
   assert.deepEqual(
     listPreferencesProblems(
-      { ...preferences, tool: "claude-code", agentsPerWave: 1 },
+      { ...preferences, tool: "claude-code", agentsAtATime: 1 },
       settings,
     ),
     [],
   )
   assert.deepEqual(
     listPreferencesProblems(
-      { ...preferences, lineTarget: 500, agentsPerWave: 0, tool: "cursor" },
+      { ...preferences, lineTarget: 500, agentsAtATime: 0, tool: "cursor" },
       settings,
     ),
     [
       "the line target (500) is over the line limit (400)",
-      "agentsPerWave must be at least 1",
+      "agentsAtATime must be at least 1",
       'the tool "cursor" is not a key of "tools" in the settings',
     ],
   )
@@ -308,4 +310,61 @@ test("the standing rules come from the clone's preferences, else from the develo
     standingRules: [],
   })
   assert.deepEqual(readStandingRules(mainCheckout, homeFolder), [])
+})
+
+test("the number of agents at a time comes from the clone's preferences, else from the developer's, whatever the other preferences say", (testContext) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pr-tree-agents-"))
+  testContext.after(() => fs.rmSync(folder, { recursive: true }))
+  const mainCheckout = path.join(folder, "repo")
+  const homeFolder = path.join(folder, "home")
+  /**
+   * @param {string} file
+   * @param {object} preferences
+   */
+  const writePreferences = (file, preferences) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, JSON.stringify(preferences))
+  }
+  const clonePreferencesFile = path.join(
+    mainCheckout,
+    ".pr-tree/local/preferences.json",
+  )
+  assert.equal(readAgentsAtATime(mainCheckout, homeFolder), 2)
+  writePreferences(path.join(homeFolder, ".config/pr-tree/preferences.json"), {
+    tool: "another-tool",
+    agentsAtATime: 5,
+  })
+  assert.equal(readAgentsAtATime(mainCheckout, homeFolder), 5)
+  writePreferences(clonePreferencesFile, { agentsAtATime: 3 })
+  assert.equal(readAgentsAtATime(mainCheckout, homeFolder), 3)
+  writePreferences(clonePreferencesFile, { agentsAtATime: 0 })
+  assert.throws(() => readAgentsAtATime(mainCheckout, homeFolder), {
+    message: `The developer's preferences are refused (${clonePreferencesFile}, then ${path.join(homeFolder, ".config/pr-tree/preferences.json")}):\n- agentsAtATime must be at least 1`,
+  })
+})
+
+test("the number of agents at a time is written in the clone's preferences, beside the others, and only as a whole number from 1", (testContext) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pr-tree-agents-"))
+  testContext.after(() => fs.rmSync(folder, { recursive: true }))
+  const mainCheckout = path.join(folder, "repo")
+  const clonePreferencesFile = path.join(
+    mainCheckout,
+    ".pr-tree/local/preferences.json",
+  )
+  fs.mkdirSync(path.dirname(clonePreferencesFile), { recursive: true })
+  fs.writeFileSync(
+    clonePreferencesFile,
+    JSON.stringify({ lineTarget: 250, agentsAtATime: 2 }),
+  )
+  assert.equal(writeAgentsAtATime(mainCheckout, 5), 5)
+  assert.deepEqual(JSON.parse(fs.readFileSync(clonePreferencesFile, "utf8")), {
+    lineTarget: 250,
+    agentsAtATime: 5,
+  })
+  for (const refused of [0, 2.5, "3", undefined])
+    assert.throws(() => writeAgentsAtATime(mainCheckout, refused), {
+      message:
+        "The number of agents at a time must be a whole number, 1 or more.",
+    })
+  assert.equal(readAgentsAtATime(mainCheckout, path.join(folder, "home")), 5)
 })

@@ -50,7 +50,6 @@ export function buildPlan(changes = {}) {
       tool: "claude-code",
       lineTarget: 300,
       lineLimit: 400,
-      agentsPerWave: 2,
       handover: "draft-pr",
       quickReviewUnder: 100,
       orchestratorLeafUnder: 80,

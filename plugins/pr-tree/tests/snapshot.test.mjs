@@ -90,7 +90,7 @@ test("snapshot writes the plan as it was last rendered in one page, with each le
         { group: "files", ruleIds: ["F1", "F2", "F3"], brokenRuleIds: [] },
         {
           group: "order",
-          ruleIds: ["N1", "N2", "N3", "S1", "W1", "X1"],
+          ruleIds: ["N1", "N2", "N3", "S1", "X1"],
           brokenRuleIds: [],
         },
         { group: "settings", ruleIds: ["P1", "T1", "Q1"], brokenRuleIds: [] },

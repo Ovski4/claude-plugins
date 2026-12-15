@@ -553,3 +553,86 @@ test("a wave picked that waits for the orchestrator shows as a lasting note in t
     ["Vague envoyée : l'orchestrateur lance 3, 4.", "3,4", true],
   )
 })
+
+test("the number of agents at a time is set in the Follow view of a page given by a server, which shows the number its state counts", async () => {
+  const server = buildServerStandIn({
+    inboxAnswers: [
+      201,
+      {
+        error:
+          "The number of agents at a time must be a whole number, 1 or more.",
+      },
+      "unreachable",
+    ],
+  })
+  const page = await openPage({
+    pageData: buildFollowPageData({
+      state: buildStateWithQuestions([]),
+      token: "the-token",
+    }),
+    fetch: server.fetch,
+  })
+  const findField = () =>
+    /** @type {HTMLInputElement} */ (page.find("#agents-at-a-time input"))
+  const readNote = () =>
+    page.find("#agents-at-a-time .hand-over-note").textContent
+  assert.deepEqual(
+    [page.get("agents-at-a-time").hidden, findField().value],
+    [false, "2"],
+  )
+  // Emptied, under 1 or a fraction: nothing is sent, and the number that holds shows.
+  for (const refusedValue of ["", "0", "2.5"]) {
+    page.fill(findField(), refusedValue, "change")
+    assert.equal(findField().value, "2")
+  }
+  assert.deepEqual(server.inboxRequests, [])
+
+  page.fill(findField(), "4", "change")
+  await letThePageRead(page)
+  assert.deepEqual(
+    [
+      server.inboxRequests.map(({ address, method, token, items }) => ({
+        address,
+        method,
+        token,
+        items,
+      })),
+      readNote(),
+    ],
+    [
+      [
+        {
+          address: "/api/preferences/agents-at-a-time",
+          method: "POST",
+          token: "the-token",
+          items: { agentsAtATime: 4 },
+        },
+      ],
+      "Enregistré : vaut dès le prochain lancement, les agents au travail finissent.",
+    ],
+  )
+  server.sendState(buildStateWithQuestions([], { agentsAtATime: 3 }))
+  await letThePageRead(page)
+  assert.equal(findField().value, "3")
+
+  page.fill(findField(), "5", "change")
+  await letThePageRead(page)
+  // Not saved: the field shows again the number that holds.
+  assert.deepEqual(
+    [readNote(), findField().value],
+    [
+      "Refusé : The number of agents at a time must be a whole number, 1 or more.",
+      "3",
+    ],
+  )
+  page.fill(findField(), "6", "change")
+  await letThePageRead(page)
+  assert.equal(readNote(), "Le serveur ne répond pas : rien n'est enregistré.")
+})
+
+test("a page written as a file has no field for the number of agents at a time", async () => {
+  const page = await openPage({
+    pageData: buildFollowPageData({ state: buildStateWithQuestions([]) }),
+  })
+  assert.equal(page.get("agents-at-a-time").hidden, true)
+})

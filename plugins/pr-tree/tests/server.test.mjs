@@ -372,7 +372,7 @@ test("the page writes to the inbox of a story, and nowhere else: JSON, of the ri
       [413, { error: "What is sent is too large." }],
       [400, { error: "A request holds 1 to 20 items, this one holds 0." }],
       [400, { error: "A request holds 1 to 20 items, this one holds 21." }],
-      [405, { error: "The inbox is written to, not read." }],
+      [405, { error: "This address is written to, not read." }],
       [405, readsOnly],
       [
         409,
@@ -410,7 +410,7 @@ test("the page writes to the inbox of a story, and nowhere else: JSON, of the ri
 
   const [status, { ids }] = await send([
     correction,
-    { type: "plan-setting", setting: "agentsPerWave", value: 3 },
+    { type: "plan-setting", setting: "lineTarget", value: 250 },
   ])
   assert.equal(status, 201)
   // The items of one request keep the order they were given in.
@@ -432,8 +432,8 @@ test("the page writes to the inbox of a story, and nowhere else: JSON, of the ri
         id: ids[1],
         via: "page",
         type: "plan-setting",
-        setting: "agentsPerWave",
-        value: 3,
+        setting: "lineTarget",
+        value: 250,
       },
     ],
   )
@@ -476,4 +476,71 @@ test("the page writes to the inbox of a story, and nowhere else: JSON, of the ri
   })
   assert.equal(statusWithoutState, 409)
   assert.match(error, /launches\.jsonl is refused/)
+})
+
+test("the page sets the number of agents at a time in the clone's preferences, and the states computed from then on count it", async (testContext) => {
+  const { repo, runPlan } = createRepoWithFilledPlan(testContext)
+  runPlan("render", "NC-1499")
+  const server = await startServerOfRepo(testContext, repo, { reuseMs: 0 })
+  /**
+   * @param {unknown} given
+   * @param {Parameters<typeof server.ask>[1]} [request]
+   */
+  const send = async (given, request) => {
+    const { status, body } = await server.ask(
+      "/api/preferences/agents-at-a-time",
+      { method: "POST", sent: JSON.stringify(given), ...request },
+    )
+    return [status, JSON.parse(body)]
+  }
+  const refused = [
+    409,
+    {
+      error:
+        "The number of agents at a time must be a whole number, 1 or more.",
+    },
+  ]
+  assert.deepEqual(
+    [
+      await send({ agentsAtATime: 4 }, { token: null }),
+      await send({ agentsAtATime: 4 }, { method: "GET", sent: undefined }),
+      await send({ agentsAtATime: 0 }),
+      await send({ agentsAtATime: 2.5 }),
+      await send(4),
+    ],
+    [
+      [
+        401,
+        {
+          error:
+            "The token is missing or is not this server's: open the address pr-tree serve printed.",
+        },
+      ],
+      [405, { error: "This address is written to, not read." }],
+      refused,
+      refused,
+      refused,
+    ],
+  )
+  assert.equal(
+    (await server.askJson("/api/plans/NC-1499/state")).slots.total,
+    2,
+  )
+  assert.deepEqual(await send({ agentsAtATime: 4 }), [
+    200,
+    { agentsAtATime: 4 },
+  ])
+  assert.deepEqual(
+    JSON.parse(
+      fs.readFileSync(
+        path.join(repo.root, ".pr-tree/local/preferences.json"),
+        "utf8",
+      ),
+    ),
+    { agentsAtATime: 4 },
+  )
+  assert.equal(
+    (await server.askJson("/api/plans/NC-1499/state")).slots.total,
+    4,
+  )
 })

@@ -21,7 +21,11 @@ import {
 import { CommandFailure, EXIT_CODE_NOT_USABLE } from "../lib/commandFailure.mjs"
 import { keepGivenItems } from "../lib/inbox.mjs"
 import { readPlanPageData } from "../lib/planPage.mjs"
-import { readPreferences, readSettings } from "../lib/settings.mjs"
+import {
+  readPreferences,
+  readSettings,
+  writeAgentsAtATime,
+} from "../lib/settings.mjs"
 
 /**
  * @typedef {object} Answer what the server sends back
@@ -67,13 +71,19 @@ const NOT_FOUND = answerError(404, "Nothing at this address.")
 
 // The one route of a story that is written to, and never read.
 const WRITTEN_STORY_ROUTE = "inbox"
+// Where the page sets how many agents may work at the same time; written to, never read:
+// the state of each plan says it.
+const AGENTS_AT_A_TIME_ADDRESS = "preferences/agents-at-a-time"
 
 /**
  * @param {string[]} words the address under /api, cut at its slashes
- * @returns {boolean} whether it is the address a request may write to
+ * @returns {boolean} whether it is an address a request may write to
  */
 export const isWrittenAddress = (words) =>
-  words.length === 3 && words[0] === "plans" && words[2] === WRITTEN_STORY_ROUTE
+  (words.length === 3 &&
+    words[0] === "plans" &&
+    words[2] === WRITTEN_STORY_ROUTE) ||
+  words.join("/") === AGENTS_AT_A_TIME_ADDRESS
 
 // A page sends what the developer decided in one sitting: a handful of items.
 const MOST_ITEMS_PER_REQUEST = 20
@@ -216,9 +226,21 @@ const ANSWER_OF_STORY_ROUTE = {
 export async function answerApiRequest(words, context, sent) {
   const { mainCheckout, homeFolder } = context
   const [resource, story, storyRoute, ...otherWords] = words
-  // The inbox of a story is written to, never read through the server.
+  // The inbox of a story is written to, never read through the server; so is the
+  // number of agents at a time.
   if (sent === undefined && isWrittenAddress(words))
-    return answerError(405, "The inbox is written to, not read.")
+    return answerError(405, "This address is written to, not read.")
+  if (words.join("/") === AGENTS_AT_A_TIME_ADDRESS) {
+    const agentsAtATime = writeAgentsAtATime(
+      mainCheckout,
+      typeof sent === "object" && sent !== null
+        ? /** @type {{ agentsAtATime?: unknown }} */ (sent).agentsAtATime
+        : undefined,
+    )
+    // Not awaited: the pages are told their new state when it is computed.
+    void context.stateFeeds.refreshEveryStoryAfterWrite()
+    return answerJson({ agentsAtATime })
+  }
   if (resource === "settings" && words.length === 1) {
     const settings = readSettings(mainCheckout)
     return answerJson({

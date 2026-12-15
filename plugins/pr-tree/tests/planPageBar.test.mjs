@@ -40,14 +40,14 @@ test("the developer's words, answers and settings add up in the bar as correctio
     "One leaf per screen.",
   )
   page.findAll('#plan-facts input[type="radio"]')[1].click()
-  page.fill(page.find('[data-setting="agentsPerWave"]'), "3", "change")
+  page.fill(page.find('[data-setting="lineTarget"]'), "250", "change")
   page.fill(page.find('[data-setting="tool"]'), "codex", "change")
   assert.deepEqual(page.findAll("#feedback-lines li span").map(textOf), [
     "Feuille 4.2 : Split the header out, with its tests.",
     "Question p1 : No, 12",
     "Plan : One leaf per screen.",
     "Question p2 : No",
-    "Agents par vague : 3",
+    "Cible de lignes : 250",
     "Outil : codex",
   ])
   assert.equal(
@@ -69,22 +69,17 @@ test("the developer's words, answers and settings add up in the bar as correctio
   // A number setting emptied, or given less than 1 or a fraction, asks for nothing
   // and shows again the value that stands.
   for (const refusedValue of ["", "0", "2.5"]) {
-    page.fill(
-      page.find('[data-setting="agentsPerWave"]'),
-      refusedValue,
-      "change",
-    )
+    page.fill(page.find('[data-setting="lineTarget"]'), refusedValue, "change")
     assert.equal(
-      /** @type {HTMLInputElement} */ (
-        page.find('[data-setting="agentsPerWave"]')
-      ).value,
-      "3",
+      /** @type {HTMLInputElement} */ (page.find('[data-setting="lineTarget"]'))
+        .value,
+      "250",
     )
   }
 
   // Back to what the plan holds, or emptied: the correction goes.
   page.findAll('#plan-facts input[type="radio"]')[0].click()
-  page.fill(page.find('[data-setting="agentsPerWave"]'), "2", "change")
+  page.fill(page.find('[data-setting="lineTarget"]'), "300", "change")
   page.fill(page.find('textarea[data-correction="plan"]'), "   ")
   page
     .find(
@@ -169,7 +164,7 @@ test("what the script checked, the plan's own problems, questions, decisions and
     [
       ["broken", "Chaque feuille1 règle enfreinte : L3"],
       ["held", "Fichiers3 règles tenues"],
-      ["held", "Ordre et vagues6 règles tenues"],
+      ["held", "Ordre et vagues5 règles tenues"],
       ["broken", "Réglages, outil et questions2 règles enfreintes : T1, Q1"],
       ["held", "Ce qu'un modèle ne peut pas changer2 règles tenues"],
     ],
@@ -202,7 +197,6 @@ test("what the script checked, the plan's own problems, questions, decisions and
       ]),
     [
       ["Outilclaude-codecodex", "claude-code"],
-      ["Agents par vague", "2"],
       ["Cible de lignes", "300"],
       ["Plafond de lignes", "400"],
       ["RemisePR brouillon par feuille", undefined],

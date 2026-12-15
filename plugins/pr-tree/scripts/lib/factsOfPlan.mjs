@@ -4,6 +4,7 @@
 // branches', the developer's review comments waiting for the orchestrator, and the plan
 // as it was approved.
 import { readLeafCancellations } from "./cancelledLeaves.mjs"
+import { readAgentsAtATime } from "./settings.mjs"
 import { computeState } from "./computeState.mjs"
 import fs from "node:fs"
 import {
@@ -204,14 +205,23 @@ export function readFactsOfPlan({
  * @param {string} input.planFolder
  * @param {import("./plan.mjs").Plan} input.plan
  * @param {import("./settings.mjs").Settings} input.settings
+ * @param {string} input.homeFolder the developer's home folder, where their own
+ *   preferences are
  * @returns {import("./computeState.mjs").State}
  */
-export function readStateOfPlan({ mainCheckout, planFolder, plan, settings }) {
+export function readStateOfPlan({
+  mainCheckout,
+  planFolder,
+  plan,
+  settings,
+  homeFolder,
+}) {
   const now = new Date().toISOString()
   return computeState({
     plan,
     settings,
     ...readFactsOfPlan({ mainCheckout, planFolder, plan, settings, now }),
+    agentsAtATime: readAgentsAtATime(mainCheckout, homeFolder),
     now,
   })
 }

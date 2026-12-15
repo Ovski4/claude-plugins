@@ -105,7 +105,6 @@ export function buildPlanSummary(plan, settings) {
     "",
     `- tool: ${plan.settings.tool}`,
     `- line target: ${plan.settings.lineTarget}; line limit: ${plan.settings.lineLimit}`,
-    `- agents per wave: ${plan.settings.agentsPerWave}`,
     `- hand-over: ${plan.settings.handover}`,
     `- a review is quick under ${plan.settings.quickReviewUnder} lines; the orchestrator writes a leaf under ${plan.settings.orchestratorLeafUnder} estimated lines`,
     "",

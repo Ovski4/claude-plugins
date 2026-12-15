@@ -214,6 +214,7 @@ export const computeStateOfPlan = (facts) =>
     },
     githubHealth: GITHUB_JUST_READ,
     inboxItems: [],
+    agentsAtATime: 2,
     render: null,
     leftInCloneOfLeaves: Object.fromEntries(
       facts.plan.leaves.map((leaf) => [

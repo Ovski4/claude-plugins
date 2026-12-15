@@ -121,7 +121,6 @@ export const PAGE_TEXTS = {
     "planSettings.frozen":
       "Tes préférences par défaut. Figés à l'approbation : les changer ensuite refait du plan un brouillon.",
     "planSettings.tool": "Outil",
-    "planSettings.agentsPerWave": "Agents par vague",
     "planSettings.lineTarget": "Cible de lignes",
     "planSettings.lineLimit": "Plafond de lignes",
     "planSettings.handover": "Remise",
@@ -223,9 +222,6 @@ export const PAGE_TEXTS = {
     "rule.S1.short": "Empilement",
     "rule.S1.sentence":
       "Une feuille s'empile sur une seule feuille dont elle dépend, de la même branche cible, qui n'est pas elle-même empilée.",
-    "rule.W1.short": "Vague trop pleine",
-    "rule.W1.sentence":
-      "Une vague a au plus autant de feuilles écrites par un agent que d'agents par vague.",
     "rule.X1.short": "Ressource exclusive",
     "rule.X1.sentence":
       "Une feuille n'emploie que des ressources exclusives des réglages, et deux feuilles d'une vague n'emploient pas la même.",
@@ -355,7 +351,6 @@ export const PAGE_TEXTS = {
     "planSettings.frozen":
       "Your default preferences. Frozen at approval: changing them afterwards makes the plan a draft again.",
     "planSettings.tool": "Tool",
-    "planSettings.agentsPerWave": "Agents per wave",
     "planSettings.lineTarget": "Line target",
     "planSettings.lineLimit": "Line limit",
     "planSettings.handover": "Hand-over",
@@ -429,7 +424,6 @@ export const PAGE_TEXTS = {
     "rule.N2.short": "Contract first",
     "rule.N3.short": "Wave too early",
     "rule.S1.short": "Stacking",
-    "rule.W1.short": "Wave too full",
     "rule.X1.short": "Exclusive resource",
     "rule.P1.short": "Settings of the plan",
     "rule.T1.short": "Tool",

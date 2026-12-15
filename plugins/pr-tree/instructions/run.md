@@ -82,6 +82,7 @@ The developer decides; you carry. **Never answer a question in the developer's p
   - `designer-asked`: the developer wants the designer's word. Give them the draft comment to post; you post nothing on the design tool. The question opens again for the answer that comes back.
     Reply in the pull request's thread of the question, when it has one, with what was done, and resolve it.
 - **A decision the developer takes in passing** (while reading another pull request, in the chat) about a leaf not launched yet: `pr-tree decide <story> <leaf> "<their words>"`. About the plan itself: section 9. Record it before you act on it: what lives only in the conversation is lost at the next session.
+- **How many agents may work at the same time**: the developer changes it at any time, in the chat or in the page's settings (the cog, under the language). On their word in the chat, `pr-tree agents <n>`. A lower number stops no agent: those at work finish, and no leaf is launched until fewer work.
 - **A leaf the developer gives up** (its work moved to another story, or is no longer wanted), launched or not: `pr-tree cancel <story> <leaf> "<their words>"`. Only on their word, never on your own reading. A launched leaf is cancelled once no agent works on it (`pr-tree launch <leaf> --story <story> --end "<why>"`) and the developer closed its pull request: you never close it for them. The command names the leaves that needed it: check with the developer that each can be written without it before it is launched.
 
 ## 7. The developer's review comments

@@ -28,7 +28,6 @@ Authorization, in the developer's own words: « For this plan only, I authorize 
 
 - tool: claude-code
 - line target: 300; line limit: 400
-- agents per wave: 2
 - hand-over: draft-pr
 - a review is quick under 100 lines; the orchestrator writes a leaf under 80 estimated lines
 

@@ -103,7 +103,7 @@ test("a leaf's box can be ticked unless it breaks a rule, waits for a decision o
       ]),
       listLeafChecks(pageData, [
         { type: "plan-correction", leaf: null, words: "Fewer leaves." },
-        { type: "plan-setting", setting: "agentsPerWave", value: 3 },
+        { type: "plan-setting", setting: "lineTarget", value: 250 },
         { type: "plan-answer", question: "p9", option: 0 },
       ]),
       listLeafChecks(
@@ -167,13 +167,13 @@ test("a correction replaces the earlier one about the same thing, and the text t
     { type: "plan-correction", leaf: "4.2", words: "Split the header out." },
     { type: "plan-correction", leaf: null, words: "One leaf per screen." },
     { type: "plan-answer", question: "p1", option: 0 },
-    { type: "plan-setting", setting: "agentsPerWave", value: 3 },
+    { type: "plan-setting", setting: "lineTarget", value: 250 },
   ]
   assert.deepEqual(corrections.map(findCorrectionSubject), [
     "leaf:4.2",
     "plan",
     "answer:p1",
-    "setting:agentsPerWave",
+    "setting:lineTarget",
   ])
   const changed = setCorrection(
     setCorrection(corrections, {
@@ -186,13 +186,13 @@ test("a correction replaces the earlier one about the same thing, and the text t
   assert.deepEqual(changed.map(findCorrectionSubject), [
     "leaf:4.2",
     "plan",
-    "setting:agentsPerWave",
+    "setting:lineTarget",
     "answer:p1",
     "leaf:4.1",
   ])
   assert.deepEqual(
     removeCorrection(changed, "plan").map(findCorrectionSubject),
-    ["leaf:4.2", "setting:agentsPerWave", "answer:p1", "leaf:4.1"],
+    ["leaf:4.2", "setting:lineTarget", "answer:p1", "leaf:4.1"],
   )
   const pageData = {
     story: { key: "NC-1499" },
@@ -204,7 +204,7 @@ test("a correction replaces the earlier one about the same thing, and the text t
     `Corrections to the plan of NC-1499 (plan 0f3a9c1e):
 - leaf 4.2: Split the header out.
 - the plan: One leaf per screen.
-- setting agentsPerWave: 3
+- setting lineTarget: 250
 - question p1: option 1, "No, 12"
 - leaf 4.1: Add the slot type.
 Apply them to plan.json. My words go to developerDecisions unchanged; a leaf I corrected gets decidedBy "developer", and is named with --corrected when you render the plan again.`,

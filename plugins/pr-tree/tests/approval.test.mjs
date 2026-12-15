@@ -65,7 +65,7 @@ test("an approval stands only for the plan it was given for", () => {
   assert.equal(
     findApprovalState({
       ...approved,
-      settings: { ...approved.settings, agentsPerWave: 3 },
+      settings: { ...approved.settings, lineTarget: 250 },
     }),
     "changed-since-approval",
   )

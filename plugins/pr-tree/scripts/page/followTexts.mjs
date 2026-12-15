@@ -41,6 +41,14 @@ export const FOLLOW_TEXTS = {
       "Demande envoyée : l'orchestrateur relance un agent sur cette feuille.",
     "move.changes.waiting":
       "Des changements sont demandés : l'orchestrateur relance un agent sur cette feuille.",
+    "agentsAtATime.label": "Agents en même temps",
+    "agentsAtATime.hint":
+      "Pour tous les plans de ce dépôt. Une baisse n'arrête pas les agents au travail : ils finissent.",
+    "agentsAtATime.saved":
+      "Enregistré : vaut dès le prochain lancement, les agents au travail finissent.",
+    "agentsAtATime.refused": "Refusé : {reason}",
+    "agentsAtATime.unreachable":
+      "Le serveur ne répond pas : rien n'est enregistré.",
     "summary.slots.one": "{count} agent au travail sur {total}",
     "summary.slots.several": "{count} agents au travail sur {total}",
     ...FOLLOW_QUEUE_TEXTS.fr,
@@ -286,6 +294,14 @@ export const FOLLOW_TEXTS = {
       "Request sent: the orchestrator launches an agent on this leaf again.",
     "move.changes.waiting":
       "Changes are requested: the orchestrator launches an agent on this leaf again.",
+    "agentsAtATime.label": "Agents at the same time",
+    "agentsAtATime.hint":
+      "For every plan of this clone. A lower number stops no agent at work: they finish.",
+    "agentsAtATime.saved":
+      "Saved: it holds from the next launch on, and the agents at work finish.",
+    "agentsAtATime.refused": "Refused: {reason}",
+    "agentsAtATime.unreachable":
+      "The server does not answer: nothing is saved.",
     "summary.slots.one": "{count} of {total} agents at work",
     "summary.slots.several": "{count} of {total} agents at work",
     ...FOLLOW_QUEUE_TEXTS.en,

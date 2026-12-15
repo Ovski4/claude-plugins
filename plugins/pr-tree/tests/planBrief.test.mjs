@@ -39,7 +39,7 @@ test("the brief of a plan lists every rule once, and says so when the repo offer
   const ruleLines = rulesAndAfter
     .slice(0, rulesAndAfter.indexOf("\n\n"))
     .split("\n")
-  assert.equal(ruleLines.length, 21)
+  assert.equal(ruleLines.length, 20)
   assert.equal(
     ruleLines[7],
     "- **F1** No path is created by two leaves, nor listed twice by one leaf.",

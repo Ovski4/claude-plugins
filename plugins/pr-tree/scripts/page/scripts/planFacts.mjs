@@ -10,11 +10,7 @@ import { drawProblems } from "./planParts.mjs"
 /** @typedef {import("./planView.mjs").PlanView} PlanView */
 
 /** The settings of a plan the developer changes from the page, each with its field. */
-const NUMBER_SETTINGS = /** @type {const} */ ([
-  "agentsPerWave",
-  "lineTarget",
-  "lineLimit",
-])
+const NUMBER_SETTINGS = /** @type {const} */ (["lineTarget", "lineLimit"])
 
 /**
  * @param {PlanView} view

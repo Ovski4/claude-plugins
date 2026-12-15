@@ -12,7 +12,7 @@
  * when `leaf` is null. `plan-answer`: the option they pick for a question of the plan,
  * from 0. `plan-setting`: the value they want for a setting of the plan.
  */
-/** @typedef {"tool" | "lineTarget" | "lineLimit" | "agentsPerWave"} PlanSettingName */
+/** @typedef {"tool" | "lineTarget" | "lineLimit"} PlanSettingName */
 
 /**
  * @param {string | null} leafId null for the whole plan

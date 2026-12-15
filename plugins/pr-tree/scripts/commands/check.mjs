@@ -44,7 +44,7 @@ export const checkCommand = {
     "pr-tree check <leaf> [--story <story>] [--file <check.json> [--usage <name>=<number>,…]]",
   argumentCount: 1,
   options: ["story", "file", "usage"],
-  run([leafId], { currentFolder, print, options }) {
+  run([leafId], { currentFolder, homeFolder, print, options }) {
     const { story, mainCheckout, settings, planFolder, plan, leaf } =
       openLeafOfPlan(currentFolder, leafId, options.story)
     const { usage: agentUsage, problem: usageProblem } =
@@ -126,7 +126,13 @@ export const checkCommand = {
     const isFollowUpAtWork =
       lastLaunch?.kind === "follow-up" &&
       findLeafState(
-        readStateOfPlan({ mainCheckout, planFolder, plan, settings }),
+        readStateOfPlan({
+          mainCheckout,
+          planFolder,
+          plan,
+          settings,
+          homeFolder,
+        }),
         leafId,
       ).launch.live
     acceptCheck(locateLeafFolder(planFolder, leafId), fileText)

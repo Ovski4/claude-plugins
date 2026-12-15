@@ -63,7 +63,7 @@ export const inboxAddCommand = {
     "leaves",
     "authorization",
   ],
-  async run([story], { currentFolder, print, options }) {
+  async run([story], { currentFolder, homeFolder, print, options }) {
     const { mainCheckout, settings, planFolder, plan } = openStoryPlan(
       currentFolder,
       story,
@@ -74,6 +74,7 @@ export const inboxAddCommand = {
       planFolder,
       plan,
       settings,
+      homeFolder,
     })
     /** @type {string | null} */
     let githubFailureOnNeededMerges = null

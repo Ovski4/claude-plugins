@@ -2,6 +2,7 @@
 // The Follow view: the state of the plan as last known, the node the developer picked,
 // and the drawing of each part of the screen from them. In a page given by a server the
 // state arrives live; in a page written as a file it is the one the file holds.
+import { createAgentsAtATimeField } from "./agentsAtATime.mjs"
 import { describeSummary, isSameNode } from "./followCompose.mjs"
 import { drawLegend } from "./followMarks.mjs"
 import { drawNodePanel } from "./followNodePanel.mjs"
@@ -115,6 +116,7 @@ export function showFollowView(pageData, language, translate) {
     ...followView.querySelectorAll("button, a, input, textarea"),
   ]
   const inboxHandOver = createInboxHandOver(pageData, translate)
+  const agentsAtATimeField = createAgentsAtATimeField(pageData, translate)
 
   /** Draws what frames the view: the pill, what is wrong, the summary, the title. */
   function drawFrame() {
@@ -131,6 +133,7 @@ export function showFollowView(pageData, language, translate) {
     getElement("follow-summary").textContent = state
       ? describeSummary(state, translate)
       : translate("follow.loading")
+    agentsAtATimeField.draw(state)
     const queueCount = state?.developerQueue.length
     document.title = queueCount ? `(${queueCount}) ${pageTitle}` : pageTitle
   }

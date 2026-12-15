@@ -22,7 +22,7 @@ import { openStoryPlan } from "../lib/mainCheckout.mjs"
 export const cancelCommand = {
   usage: 'pr-tree cancel <story> <leaf> "<why, in the developer\'s words>"',
   argumentCount: 3,
-  run([story, leafId, reason], { currentFolder, print }) {
+  run([story, leafId, reason], { currentFolder, homeFolder, print }) {
     const { mainCheckout, planFolder, plan, settings } = openStoryPlan(
       currentFolder,
       story,
@@ -34,7 +34,13 @@ export const cancelCommand = {
     const leafState =
       isLeafOfPlan && !earlierCancellation
         ? findLeafState(
-            readStateOfPlan({ mainCheckout, planFolder, plan, settings }),
+            readStateOfPlan({
+              mainCheckout,
+              planFolder,
+              plan,
+              settings,
+              homeFolder,
+            }),
             leafId,
           )
         : null

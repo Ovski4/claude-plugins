@@ -52,13 +52,18 @@ const RULE_OF_TYPE = {
   },
   "plan-setting": {
     readsState: false,
-    listProblems: ({ setting, value }, { toolNames }) => [
-      setting === "tool"
-        ? !toolNames.includes(value) &&
-          `the tool "${value}" is not one of the settings': ${toolNames.join(", ")}`
-        : !(Number.isInteger(value) && value >= 1) &&
-          `${setting} must be a whole number, 1 or more`,
-    ],
+    listProblems: ({ setting, value }, { toolNames }) =>
+      setting === "agentsPerWave"
+        ? [
+            "the number of agents at a time is not a setting of the plan: it is the developer's preference agentsAtATime",
+          ]
+        : [
+            setting === "tool"
+              ? !toolNames.includes(value) &&
+                `the tool "${value}" is not one of the settings': ${toolNames.join(", ")}`
+              : !(Number.isInteger(value) && value >= 1) &&
+                `${setting} must be a whole number, 1 or more`,
+          ],
   },
   "plan-answer": {
     readsState: false,

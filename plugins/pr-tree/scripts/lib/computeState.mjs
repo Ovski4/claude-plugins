@@ -176,7 +176,8 @@ function summarizeWaitingInInbox(inboxItems, planHash) {
  *   `developerQueue` is about: those that wait for the developer's answer, review or
  *   merge, or for their request for changes on a reviewed pull request whose CI failed
  * @property {{ taken: number, total: number }} slots `taken`: the agents at work, each
- *   holding a slot until its launch ends. `total`: the plan's agents per wave
+ *   holding a slot until its launch ends. `total`: how many agents may work at the
+ *   same time, as the developer's preferences say now
  */
 
 /**
@@ -370,6 +371,7 @@ export const findLeafState = (state, leafId) =>
  *   per leaf id
  * @param {import("./reviewComments.mjs").ReviewCommentToHandle[]} [facts.reviewCommentsToHandle]
  *   the developer's review comments the orchestrator has not handled; none by default
+ * @param {number} facts.agentsAtATime how many agents may work at the same time
  * @param {import("./cancelledLeaves.mjs").LeafCancellation[]} [facts.leafCancellations]
  *   the leaves the developer gave up; none by default
  * @param {import("./planRender.mjs").PlanRender | null} facts.render the last render of
@@ -388,6 +390,7 @@ export function computeState({
   leftInCloneOfLeaves,
   reviewCommentsToHandle = [],
   leafCancellations = [],
+  agentsAtATime,
   render,
   now,
 }) {
@@ -507,7 +510,7 @@ export function computeState({
   }))
   const slots = {
     taken: leaves.filter((leaf) => leaf.launch.live).length,
-    total: plan.settings.agentsPerWave,
+    total: agentsAtATime,
   }
   /** @param {import("./leafStatus.mjs").LeafStatus[]} statuses */
   const countLeavesWithStatus = (...statuses) =>

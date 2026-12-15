@@ -44,6 +44,8 @@ const INBOX_FOLDER = "inbox"
 const FIELDS_OF_TYPE = {
   "plan-correction": { leaf: optional(LEAF_ID), words: filledText },
   "plan-setting": {
+    // agentsPerWave: only in the items kept while the number of agents at a time was a
+    // setting of the plan; a new item cannot name it (inboxRules.mjs).
     setting: oneOf(["tool", "lineTarget", "lineLimit", "agentsPerWave"]),
     /** @type {import("./shape.mjs").ShapeCheck} */
     value: (value, where) =>

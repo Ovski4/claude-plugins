@@ -220,6 +220,14 @@ h1 {
 .page-choice select {
   font: inherit;
 }
+/* How many agents may work at the same time: shown only in a page a server gives. */
+.agents-at-a-time[hidden] {
+  display: none;
+}
+.agents-at-a-time input {
+  width: 4em;
+  font: inherit;
+}
 /* A white surface on the page's grey: a capture, a side panel. */
 .card {
   border: 1px solid var(--border);

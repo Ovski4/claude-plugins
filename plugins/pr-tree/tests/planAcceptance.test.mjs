@@ -56,7 +56,6 @@ const WAYS_TO_BREAK_A_RULE = {
   N2: (plan) => changeLeaf(plan, "4.1", () => ({ needs: [] })),
   N3: (plan) => changeLeaf(plan, "6.2", () => ({ wave: 8 })),
   S1: (plan) => changeLeaf(plan, "5.3", () => ({ stackedOn: "4.1" })),
-  W1: (plan) => changeLeaf(plan, "6.1", () => ({ wave: 5 })),
   X1: (plan) => changeLeaf(plan, "5.2", () => ({ uses: ["staging-database"] })),
   P1: (plan) => ({ ...plan, settings: { ...plan.settings, lineLimit: 200 } }),
   T1: (plan) => ({ ...plan, settings: { ...plan.settings, tool: "codex" } }),
@@ -126,6 +125,13 @@ test("the approval of the real story's plan writes plan.md, and a launched leaf 
     readText,
     writePlan,
   } = createRepoWithWeekPlanningStory(testContext)
+  // Written while the number of agents at a time was a setting of the plan: the field
+  // is read by nothing, and the plan is rendered and approved as any other.
+  const planWithAgentsPerWave = readPlan()
+  writePlan({
+    ...planWithAgentsPerWave,
+    settings: { ...planWithAgentsPerWave.settings, agentsPerWave: 2 },
+  })
   assert.equal(run("plan", "render", story).exitCode, 0)
   assert.equal(
     run("plan", "approve", story, "--authorization", AUTHORIZATION).exitCode,

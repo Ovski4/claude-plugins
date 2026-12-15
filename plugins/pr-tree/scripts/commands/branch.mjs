@@ -16,7 +16,7 @@ import { findTargetBranches } from "../lib/targetBranches.mjs"
 export const branchCommand = {
   usage: "pr-tree branch <story>",
   argumentCount: 1,
-  run([story], { currentFolder, print }) {
+  run([story], { currentFolder, homeFolder, print }) {
     const { mainCheckout, settings, planFolder, plan } = openStoryPlan(
       currentFolder,
       story,
@@ -27,7 +27,13 @@ export const branchCommand = {
         EXIT_CODE_NOT_USABLE,
       )
     const launchableLeafIds = listLeavesOfState(
-      readStateOfPlan({ mainCheckout, planFolder, plan, settings }),
+      readStateOfPlan({
+        mainCheckout,
+        planFolder,
+        plan,
+        settings,
+        homeFolder,
+      }),
     )
       .filter((leaf) => leaf.status === "launchable")
       .map((leaf) => leaf.id)

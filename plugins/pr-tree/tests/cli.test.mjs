@@ -36,7 +36,7 @@ test("settings check reads the main checkout's settings from any folder, and the
   repo.commitAll("", "chore: settings")
   assert.deepEqual(repo.runPrTree("services/frontend", "settings", "check"), {
     exitCode: 0,
-    output: `.pr-tree/settings.json of ${repo.root} has no problem.\nPackages: frontend\nA new plan would start with: line target 300, line limit 400, 2 agents per wave, tool not chosen, pages in en, a review called quick under 100 lines, a leaf left to the orchestrator under 80 estimated lines.\nEvery brief carries 0 standing rule(s) of the developer.\n`,
+    output: `.pr-tree/settings.json of ${repo.root} has no problem.\nPackages: frontend\nA new plan would start with: line target 300, line limit 400, tool not chosen, pages in en, a review called quick under 100 lines, a leaf left to the orchestrator under 80 estimated lines.\nAt most 2 agent(s) work at the same time, on any plan of this clone.\nEvery brief carries 0 standing rule(s) of the developer.\n`,
     errorOutput: "",
   })
 
@@ -44,9 +44,9 @@ test("settings check reads the main checkout's settings from any folder, and the
     tools: { "claude-code": { steps: {} } },
     defaultTool: "claude-code",
   })
-  repo.write(".pr-tree/local/preferences.json", { agentsPerWave: 1 })
+  repo.write(".pr-tree/local/preferences.json", { agentsAtATime: 1 })
   repo.write(path.join(repo.homeFolder, ".config/pr-tree/preferences.json"), {
-    agentsPerWave: 3,
+    agentsAtATime: 3,
     lineTarget: 250,
     language: "fr",
     standingRules: ["A name makes its line understandable on its own."],
@@ -55,7 +55,7 @@ test("settings check reads the main checkout's settings from any folder, and the
   repo.git("", "worktree", "add", "--quiet", "../worktree", "-b", "NC-1-leaf")
   assert.equal(
     repo.runPrTree("../worktree", "settings", "check").output,
-    `.pr-tree/settings.json of ${repo.root} has no problem.\nPackages: none yet: a leaf needs one, with its setup and check commands\nA new plan would start with: line target 250, line limit 400, 1 agents per wave, tool claude-code, pages in fr, a review called quick under 100 lines, a leaf left to the orchestrator under 80 estimated lines.\nEvery brief carries 1 standing rule(s) of the developer.\n`,
+    `.pr-tree/settings.json of ${repo.root} has no problem.\nPackages: none yet: a leaf needs one, with its setup and check commands\nA new plan would start with: line target 250, line limit 400, tool claude-code, pages in fr, a review called quick under 100 lines, a leaf left to the orchestrator under 80 estimated lines.\nAt most 1 agent(s) work at the same time, on any plan of this clone.\nEvery brief carries 1 standing rule(s) of the developer.\n`,
   )
 })
 
@@ -165,4 +165,30 @@ test("init writes the settings and the fixed brief a repo starts from, keeps wha
   fs.rmSync(path.dirname(excludeFile), { recursive: true })
   repo.runPrTree("", "init")
   assert.equal(fs.readFileSync(excludeFile, "utf8"), ".pr-tree/local/\n")
+})
+
+test("agents sets how many agents may work at the same time on any plan of the clone", (testContext) => {
+  const repo = createTemporaryRepo(testContext)
+  assert.deepEqual(repo.runPrTree("", "agents", "4"), {
+    exitCode: 0,
+    output:
+      "At most 4 agent(s) work at the same time on any plan of this clone, from the next launch on: the agents already at work finish.\n",
+    errorOutput: "",
+  })
+  assert.deepEqual(
+    JSON.parse(
+      fs.readFileSync(
+        path.join(repo.root, ".pr-tree/local/preferences.json"),
+        "utf8",
+      ),
+    ),
+    { agentsAtATime: 4 },
+  )
+  for (const refused of ["0", "two", "1e1"])
+    assert.deepEqual(repo.runPrTree("", "agents", refused), {
+      exitCode: 2,
+      output: "",
+      errorOutput:
+        "The number of agents at a time must be a whole number, 1 or more.\n",
+    })
 })

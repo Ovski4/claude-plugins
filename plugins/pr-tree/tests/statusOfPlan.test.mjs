@@ -70,6 +70,13 @@ test("status shows the feature branch's checklist and the drift Git shows of a l
     "api repos/{owner}/{repo}/activity?ref=feature%2FNC-1520&per_page=10",
     "api graphql",
   ])
+
+  // The slots come from the preferences as they are now, not from the plan.
+  repo.write(".pr-tree/local/preferences.json", { agentsAtATime: 4 })
+  assert.match(
+    repo.runPrTree("", "status", "NC-1499").output.split("\n")[1],
+    /; 1 of 4 slot\(s\) taken;/,
+  )
 })
 
 test("a leaf's size comes from the remote branch when the local one is gone, else from its PR on GitHub", (testContext) => {

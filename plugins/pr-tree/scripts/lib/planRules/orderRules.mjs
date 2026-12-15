@@ -114,9 +114,6 @@ const listStackingProblems = ({ plan, leafById, targetOfLeaf }) =>
 function listWaveProblems({ plan }) {
   return listWaves(plan).flatMap((wave) => {
     const leavesOfWave = plan.leaves.filter((leaf) => leaf.wave === wave)
-    const idsOfLeavesWithAgent = leavesOfWave
-      .filter((leaf) => leaf.writtenBy !== "orchestrator")
-      .map((leaf) => leaf.id)
     const contractLeaf = leavesOfWave.find((leaf) => leaf.kind === "contract")
     return keepProblems([
       contractLeaf &&
@@ -126,12 +123,6 @@ function listWaveProblems({ plan }) {
           subject: String(wave),
           text: `the contract leaf ${contractLeaf.id} shares the wave ${wave} with other leaves: a contract goes alone`,
         },
-      idsOfLeavesWithAgent.length > plan.settings.agentsPerWave && {
-        rule: "W1",
-        leafIds: idsOfLeavesWithAgent,
-        subject: String(wave),
-        text: `the wave ${wave} has ${idsOfLeavesWithAgent.length} leaves written by an agent, for ${plan.settings.agentsPerWave} agents at a time`,
-      },
       ...listRepeatedValues(
         leavesOfWave.flatMap((leaf) => [...new Set(leaf.uses)]),
       ).map((resource) => ({

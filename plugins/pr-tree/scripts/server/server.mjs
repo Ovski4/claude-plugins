@@ -1,8 +1,10 @@
 // @ts-check
 // The server of a clone: it shows the plans of .pr-tree/local/plans to the developer's
 // browser, on this machine only. It runs no model and starts no agent. It answers reads,
-// and one write: POST /api/plans/<story>/inbox keeps what the developer decided in the
-// page as inbox items, which the orchestrator acts on. Reading a story's state keeps
+// and two writes: POST /api/plans/<story>/inbox keeps what the developer decided in the
+// page as inbox items, which the orchestrator acts on; POST
+// /api/preferences/agents-at-a-time sets in this clone's preferences how many agents may
+// work at the same time. Reading a story's state keeps
 // what GitHub answered (github.json): nothing else is written.
 import crypto from "node:crypto"
 import http from "node:http"
@@ -165,6 +167,7 @@ export async function startServer({
 }) {
   const stateFeeds = createStateFeeds({
     mainCheckout,
+    homeFolder,
     refreshMs,
     heartbeatMs,
     reuseMs,

@@ -9,10 +9,11 @@ import { describeOrchestratorQueue } from "../lib/orchestratorQueue.mjs"
 export const nextCommand = {
   usage: "pr-tree next <story>",
   argumentCount: 1,
-  run([story], { currentFolder, print }) {
-    const { orchestratorQueue } = readStateOfPlan(
-      openStoryPlan(currentFolder, story),
-    )
+  run([story], { currentFolder, homeFolder, print }) {
+    const { orchestratorQueue } = readStateOfPlan({
+      ...openStoryPlan(currentFolder, story),
+      homeFolder,
+    })
     print(describeOrchestratorQueue(story, orchestratorQueue))
   },
 }

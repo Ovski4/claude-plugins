@@ -43,6 +43,7 @@ const PAGE_SCRIPTS = [
   "scripts/followMoves.mjs",
   "scripts/followNodePanel.mjs",
   "scripts/followQueue.mjs",
+  "scripts/agentsAtATime.mjs",
   "scripts/followView.mjs",
   "scripts/liveState.mjs",
   "scripts/viewTabs.mjs",

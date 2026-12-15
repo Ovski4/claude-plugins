@@ -16,11 +16,12 @@ export const reviewCommentDoneCommand = {
   usage: "pr-tree review-comment done <story> <comment id>…",
   argumentCount: 2,
   takesSeveralLastArguments: true,
-  run([story, ...commentIds], { currentFolder, print }) {
+  run([story, ...commentIds], { currentFolder, homeFolder, print }) {
     const planToRead = openStoryPlan(currentFolder, story)
-    const waitingCommentIds = readStateOfPlan(
-      planToRead,
-    ).orchestratorQueue.flatMap(({ reviewComments = [] }) =>
+    const waitingCommentIds = readStateOfPlan({
+      ...planToRead,
+      homeFolder,
+    }).orchestratorQueue.flatMap(({ reviewComments = [] }) =>
       reviewComments.map(({ comment }) => comment.id),
     )
     const idsToMark = [...new Set(commentIds)].filter((commentId) =>

@@ -49,11 +49,11 @@ test("a page given by a server sends the corrections to the inbox, and keeps the
     page.find('textarea[data-correction="plan"]'),
     "One leaf per screen.",
   )
-  page.fill(page.find('[data-setting="agentsPerWave"]'), "3", "change")
+  page.fill(page.find('[data-setting="lineTarget"]'), "250", "change")
   const lines = [
     "Feuille 4.2 : Split the header out.",
     "Plan : One leaf per screen.",
-    "Agents par vague : 3",
+    "Cible de lignes : 250",
   ]
   assert.deepEqual(
     [readBar(page), page.get("feedback-hand-over").textContent],
@@ -87,7 +87,7 @@ test("a page given by a server sends the corrections to the inbox, and keeps the
           words: "Split the header out.",
         },
         { type: "plan-correction", words: "One leaf per screen." },
-        { type: "plan-setting", setting: "agentsPerWave", value: 3 },
+        { type: "plan-setting", setting: "lineTarget", value: 250 },
       ],
     },
   ])
@@ -103,7 +103,7 @@ test("a page given by a server sends the corrections to the inbox, and keeps the
   const expectedText = `Corrections to the plan of NC-1499 (plan ${pageData.planHash.slice(0, 8)}):
 - leaf 4.2: Split the header out.
 - the plan: One leaf per screen.
-- setting agentsPerWave: 3
+- setting lineTarget: 250
 Apply them to plan.json. My words go to developerDecisions unchanged; a leaf I corrected gets decidedBy "developer", and is named with --corrected when you render the plan again.`
   for (const requestCount of [2, 3]) {
     handOver.click()
@@ -311,14 +311,14 @@ test("corrections written while the server answers are not sent, and stay in the
     page.find('textarea[data-correction="plan"]'),
     "Two leaves per screen.",
   )
-  page.fill(page.find('[data-setting="agentsPerWave"]'), "3", "change")
+  page.fill(page.find('[data-setting="lineTarget"]'), "250", "change")
   await letThePageRead(page)
   assert.deepEqual(server.inboxRequests[0].items, [
     { type: "plan-correction", words: "One leaf per screen." },
   ])
   assert.deepEqual(readBar(page).lines, [
     "Plan : Two leaves per screen.",
-    "Agents par vague : 3",
+    "Cible de lignes : 250",
   ])
 })
 

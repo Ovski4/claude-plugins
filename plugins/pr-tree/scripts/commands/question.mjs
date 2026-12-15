@@ -27,7 +27,7 @@ export const questionAnswerCommand = {
     'pr-tree question answer <story> <question> (--option <position from 0> | --words "<the developer\'s words>")',
   argumentCount: 2,
   options: ["option", "words"],
-  async run([story, question], { currentFolder, print, options }) {
+  async run([story, question], { currentFolder, homeFolder, print, options }) {
     const { mainCheckout, settings, planFolder, plan } = openStoryPlan(
       currentFolder,
       story,
@@ -51,7 +51,13 @@ export const questionAnswerCommand = {
       settings,
       planFolder,
       plan,
-      readState: buildStateReader({ mainCheckout, planFolder, plan, settings }),
+      readState: buildStateReader({
+        mainCheckout,
+        planFolder,
+        plan,
+        settings,
+        homeFolder,
+      }),
     })
     print(
       `The answer to the question ${question} is kept. Next: act on it, then say how with pr-tree question apply ${story} ${question} --how <how>.`,

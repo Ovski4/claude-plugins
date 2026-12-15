@@ -13,7 +13,7 @@ import { buildStandalonePage } from "../lib/standalonePage.mjs"
 export const snapshotCommand = {
   usage: "pr-tree snapshot <story>",
   argumentCount: 1,
-  run([story], { currentFolder, print }) {
+  run([story], { currentFolder, homeFolder, print }) {
     const { mainCheckout, settings, planFolder, plan } = openStoryPlan(
       currentFolder,
       story,
@@ -27,7 +27,13 @@ export const snapshotCommand = {
         pageData: addFollowToPageData({
           planPageData,
           settings,
-          state: readStateOfPlan({ mainCheckout, planFolder, plan, settings }),
+          state: readStateOfPlan({
+            mainCheckout,
+            planFolder,
+            plan,
+            settings,
+            homeFolder,
+          }),
           token: null,
         }),
       }),

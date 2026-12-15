@@ -11,14 +11,20 @@ import { readAcceptedReport } from "../lib/report.mjs"
 export const prContextCommand = {
   usage: "pr-tree pr-context",
   argumentCount: 0,
-  run(_, { currentFolder, print }) {
+  run(_, { currentFolder, homeFolder, print }) {
     const { mainCheckout, settings, planFolder, plan, leaf } =
       openCurrentLeaf(currentFolder)
     print(
       describePrContext({
         plan,
         leafId: leaf.id,
-        state: readStateOfPlan({ mainCheckout, planFolder, plan, settings }),
+        state: readStateOfPlan({
+          mainCheckout,
+          planFolder,
+          plan,
+          settings,
+          homeFolder,
+        }),
         exportsOfLeaves: Object.fromEntries(
           leaf.needs.flatMap((neededId) => {
             const accepted = readAcceptedReport(

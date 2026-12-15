@@ -13,12 +13,18 @@ export const statusCommand = {
   usage: "pr-tree status <story> [--json]",
   argumentCount: 1,
   flags: ["json"],
-  run([story], { currentFolder, print, flags }) {
+  run([story], { currentFolder, homeFolder, print, flags }) {
     const { mainCheckout, settings, planFolder, plan } = openStoryPlan(
       currentFolder,
       story,
     )
-    const state = readStateOfPlan({ mainCheckout, planFolder, plan, settings })
+    const state = readStateOfPlan({
+      mainCheckout,
+      planFolder,
+      plan,
+      settings,
+      homeFolder,
+    })
     print(
       flags.includes("json")
         ? JSON.stringify(state, null, 2)

@@ -81,7 +81,6 @@ export function buildPlanBrief({
         ? `each line of the files these globs match counts its weight: ${describeLineWeights(settings.lineCap.weights)} (the first glob that matches decides); every other line counts 1`
         : "every line counts 1"
     }`,
-    `- agents per wave: ${planSettings.agentsPerWave}`,
     `- a leaf estimated under ${planSettings.orchestratorLeafUnder} lines may be written by the orchestrator (\`writtenBy: "orchestrator"\`)`,
     `- targets: ${targetsChoice}, ${TARGETS_TEXT[targetsChoice]}; pr-tree computes the branches from it and from the leaves' tickets`,
     "",

@@ -52,7 +52,7 @@ export const waitCommand = {
   usage: "pr-tree wait <story> [--timeout <seconds>] [--poll <seconds>]",
   argumentCount: 1,
   options: ["timeout", "poll"],
-  async run([story], { currentFolder, print, options }) {
+  async run([story], { currentFolder, homeFolder, print, options }) {
     const timeoutMs = readSeconds(options.timeout, {
       name: "timeout",
       defaultSeconds: DEFAULT_TIMEOUT_SECONDS,
@@ -65,7 +65,8 @@ export const waitCommand = {
     })
     // The plan is opened again at each reading: the orchestrator may change it meanwhile.
     const readQueue = () =>
-      readStateOfPlan(openStoryPlan(currentFolder, story)).orchestratorQueue
+      readStateOfPlan({ ...openStoryPlan(currentFolder, story), homeFolder })
+        .orchestratorQueue
     const queueAtStart = readQueue()
     const endsAtMs = Date.now() + timeoutMs
     for (let queue = queueAtStart; ; queue = readQueue()) {

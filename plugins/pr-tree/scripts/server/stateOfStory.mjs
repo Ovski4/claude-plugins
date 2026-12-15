@@ -38,15 +38,21 @@ export function readStatusOutcome(failure, output, errorOutput) {
 
 /**
  * @param {string} mainCheckout
+ * @param {string} homeFolder the developer's home folder, where the command reads their
+ *   own preferences
  * @param {string} story a story that has a plan
  * @returns {Promise<StateOrProblem>}
  */
-export const computeStateOfStory = (mainCheckout, story) =>
+export const computeStateOfStory = (mainCheckout, homeFolder, story) =>
   new Promise((resolve) => {
     execFile(
       process.execPath,
       [PR_TREE_COMMAND, "status", story, "--json"],
-      { cwd: mainCheckout, maxBuffer: LARGEST_STATE_BYTES },
+      {
+        cwd: mainCheckout,
+        env: { ...process.env, HOME: homeFolder },
+        maxBuffer: LARGEST_STATE_BYTES,
+      },
       (failure, output, errorOutput) =>
         resolve(readStatusOutcome(failure, output, errorOutput)),
     )

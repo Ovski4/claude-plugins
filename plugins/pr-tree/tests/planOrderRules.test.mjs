@@ -141,18 +141,10 @@ test("S1: a leaf is stacked on one leaf it needs, of the same target branch, whi
   )
 })
 
-test("W1 and X1: a wave holds no more leaves than agents, and no two of its leaves use the same exclusive resource", () => {
+test("X1: no two leaves of a wave use the same exclusive resource, however many leaves the wave holds", () => {
   const secondLeafOfWave = { ...WEEK_GRID_LEAF, needs: ["4.1"], wave: 2 }
-  const plan = buildPlanWith({}, [secondLeafOfWave])
-  assert.deepEqual(
-    listProblems({
-      ...plan,
-      settings: { ...plan.settings, agentsPerWave: 1 },
-    }),
-    [
-      "W1 4.2,4.3: the wave 2 has 2 leaves written by an agent, for 1 agents at a time",
-    ],
-  )
+  // A wave may hold more leaves than agents may work at a time: they wait for a slot.
+  assert.deepEqual(listProblems(buildPlanWith({}, [secondLeafOfWave])), [])
   assert.deepEqual(listProblems(buildPlanWith({ uses: ["gpu"] })), [
     'X1 4.2: the leaf 4.2 uses "gpu", which is not an exclusive resource of the settings (e2e-stack)',
   ])
@@ -173,12 +165,10 @@ test("P1, T1 and Q1: the plan's settings hold together, its tool knows every ste
   assert.deepEqual(
     listProblems({
       ...plan,
-      settings: { ...plan.settings, lineTarget: 500, agentsPerWave: 0 },
+      settings: { ...plan.settings, lineTarget: 500 },
     }),
     [
-      "W1 4.2: the wave 2 has 1 leaves written by an agent, for 0 agents at a time",
       "P1 : in the plan's settings, the line target (500) is over the line limit (400)",
-      "P1 : in the plan's settings, agentsPerWave must be at least 1",
     ],
   )
   assert.deepEqual(

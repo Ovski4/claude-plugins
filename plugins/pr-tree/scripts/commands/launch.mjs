@@ -110,7 +110,13 @@ export const launchCommand = {
     const { story, mainCheckout, settings, planFolder, plan, leaf } =
       openLeafOfPlan(currentFolder, leafId, options.story)
     const readState = () =>
-      readStateOfPlan({ mainCheckout, planFolder, plan, settings })
+      readStateOfPlan({
+        mainCheckout,
+        planFolder,
+        plan,
+        settings,
+        homeFolder,
+      })
     const { end, agent, usage } = options
     const whatFollowUpDoes = options["follow-up"]
     const isNoting =

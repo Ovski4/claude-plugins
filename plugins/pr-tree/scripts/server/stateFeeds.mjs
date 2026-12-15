@@ -47,6 +47,7 @@ const sendStateOrProblem = (send, stateOrProblem) =>
 /**
  * @param {object} input
  * @param {string} input.mainCheckout
+ * @param {string} input.homeFolder the developer's home folder
  * @param {number} input.refreshMs how often the state of a story a page listens to is
  *   computed again
  * @param {number} input.heartbeatMs how often a listening page is told the server is alive
@@ -55,6 +56,7 @@ const sendStateOrProblem = (send, stateOrProblem) =>
  */
 export function createStateFeeds({
   mainCheckout,
+  homeFolder,
   refreshMs,
   heartbeatMs,
   reuseMs,
@@ -85,18 +87,36 @@ export function createStateFeeds({
    */
   function refresh(story) {
     const feed = findFeed(story)
-    feed.computing ??= computeStateOfStory(mainCheckout, story).then(
-      (stateOrProblem) => {
-        feed.computing = null
-        const hash = hashWithoutItsTime(stateOrProblem)
-        if (hash !== feed.last?.hash)
-          for (const send of feed.listeners)
-            sendStateOrProblem(send, stateOrProblem)
-        feed.last = { hash, stateOrProblem, computedAtMs: Date.now() }
-        return stateOrProblem
-      },
-    )
+    feed.computing ??= computeStateOfStory(
+      mainCheckout,
+      homeFolder,
+      story,
+    ).then((stateOrProblem) => {
+      feed.computing = null
+      const hash = hashWithoutItsTime(stateOrProblem)
+      if (hash !== feed.last?.hash)
+        for (const send of feed.listeners)
+          sendStateOrProblem(send, stateOrProblem)
+      feed.last = { hash, stateOrProblem, computedAtMs: Date.now() }
+      return stateOrProblem
+    })
     return feed.computing
+  }
+
+  /**
+   * What the state of a story reads was written (its inbox, the developer's
+   * preferences): the pages listening to it are sent the state that holds what was
+   * written, without waiting for the next refresh. A computation under way may have read
+   * the files before the write: the new one starts once it ended.
+   * @param {string} story
+   * @returns {Promise<void>}
+   */
+  async function refreshAfterWrite(story) {
+    const feed = findFeed(story)
+    await feed.computing
+    // Nobody listens: what was computed before the write is not reused.
+    if (feed.listeners.size === 0) feed.last = null
+    else await refresh(story)
   }
 
   return {
@@ -140,20 +160,14 @@ export function createStateFeeds({
         if (feed.listeners.size === 0) feed.timers.forEach(clearInterval)
       }
     },
+    refreshAfterWrite,
     /**
-     * The inbox of a story was written: the pages listening to it are sent the state
-     * that holds what was written, without waiting for the next refresh. A computation
-     * under way may have read the inbox before the write: the new one starts once it
-     * ended.
-     * @param {string} story
+     * The developer's preferences were written: every story is sent its state again,
+     * as after a write of its inbox.
      * @returns {Promise<void>}
      */
-    async refreshAfterWrite(story) {
-      const feed = findFeed(story)
-      await feed.computing
-      // Nobody listens: what was computed before the write is not reused.
-      if (feed.listeners.size === 0) feed.last = null
-      else await refresh(story)
+    async refreshEveryStoryAfterWrite() {
+      await Promise.all([...feedOfStory.keys()].map(refreshAfterWrite))
     },
     /**
      * Stops every timer: the server is closing.

@@ -73,7 +73,7 @@ test("the plan's changes come first, then its approval, the answers to apply, th
       }),
       buildInboxItem("plan-correction", { leaf: "4", words: "Split it." }),
       buildInboxItem("plan-correction", { words: "Too many leaves." }),
-      buildInboxItem("plan-setting", { setting: "agentsPerWave", value: 3 }),
+      buildInboxItem("plan-setting", { setting: "lineTarget", value: 250 }),
       buildInboxItem("plan-answer", { question: "q2", words: "Keep both." }),
       buildInboxItem("plan-answer", { question: "q3", option: 0 }),
       // Not the orchestrator's to apply from the inbox: the question carries it.
@@ -154,7 +154,7 @@ test("the plan's changes come first, then its approval, the answers to apply, th
       "   Do: change plan.json, then: pr-tree plan render NC-1499 --corrected 4; pr-tree inbox done NC-1499 20261127T084500000Z-00-plan-correction-a1b2c3",
       "2. apply-correction: the developer corrects the plan: « Too many leaves. »",
       "   Do: change plan.json, then: pr-tree plan render NC-1499; pr-tree inbox done NC-1499 20261127T084500000Z-00-plan-correction-a1b2c3",
-      "3. apply-correction: the developer set agentsPerWave to 3",
+      "3. apply-correction: the developer set lineTarget to 250",
       "   Do: change plan.json, then: pr-tree plan render NC-1499; pr-tree inbox done NC-1499 20261127T084500000Z-00-plan-setting-a1b2c3",
       "4. apply-correction: the developer answered the plan's question q2: « Keep both. »",
       "   Do: change plan.json, then: pr-tree plan render NC-1499; pr-tree inbox done NC-1499 20261127T084500000Z-00-plan-answer-a1b2c3",
@@ -267,18 +267,13 @@ test("a follow-up to launch, a merged leaf to clean up, an agent that left no tr
 
 test("picked leaves are launched as far as slots are free, a pick with nothing left is closed, and a wave is offered only when nothing is picked", () => {
   const stackedPlan = buildStackedPlan()
-  /**
-   * @param {number} agentsPerWave
-   * @returns the stacked plan, approved, whose leaf 4 needs no other leaf: it can be
-   *   launched as the leaf 2 can
-   */
-  const planWithSlots = (agentsPerWave) =>
-    buildStackedPlan({
-      leaves: stackedPlan.leaves.map((leaf) =>
-        leaf.id === "4" ? { ...leaf, needs: [] } : leaf,
-      ),
-      settings: { ...stackedPlan.settings, agentsPerWave },
-    })
+  // The stacked plan, approved, whose leaf 4 needs no other leaf: it can be launched as
+  // the leaf 2 can.
+  const planWithLeaf4Free = buildStackedPlan({
+    leaves: stackedPlan.leaves.map((leaf) =>
+      leaf.id === "4" ? { ...leaf, needs: [] } : leaf,
+    ),
+  })
   const neverLaunched = {
     2: FACTS_OF_LEAF_NEVER_LAUNCHED,
     3: FACTS_OF_LEAF_NEVER_LAUNCHED,
@@ -291,9 +286,14 @@ test("picked leaves are launched as far as slots are free, a pick with nothing l
     "1. launch: the developer picked the leaf 2 to launch, and a slot is free"
   assert.deepEqual(
     [
-      describeQueueOf({ plan: planWithSlots(2), factsOfLeaves: neverLaunched }),
       describeQueueOf({
-        plan: planWithSlots(1),
+        plan: planWithLeaf4Free,
+        agentsAtATime: 2,
+        factsOfLeaves: neverLaunched,
+      }),
+      describeQueueOf({
+        plan: planWithLeaf4Free,
+        agentsAtATime: 1,
         factsOfLeaves: neverLaunched,
         inboxItems: [
           pickOf2And4,
@@ -302,13 +302,15 @@ test("picked leaves are launched as far as slots are free, a pick with nothing l
         ],
       }),
       describeQueueOf({
-        plan: planWithSlots(2),
+        plan: planWithLeaf4Free,
+        agentsAtATime: 2,
         factsOfLeaves: neverLaunched,
         inboxItems: [pickOf2And4],
       }),
       // An agent holds the only slot: neither a follow-up nor a wave is offered.
       describeQueueOf({
-        plan: planWithSlots(1),
+        plan: planWithLeaf4Free,
+        agentsAtATime: 1,
         factsOfLeaves: {
           ...neverLaunched,
           2: buildFactsOfReportedLeaf("2", null, {
@@ -348,18 +350,18 @@ test("picked leaves are launched as far as slots are free, a pick with nothing l
   // The wave offered proposes the first leaves, as many as the free slots, and one
   // leaf per exclusive resource.
   /**
-   * @param {number} agentsPerWave
+   * @param {number} agentsAtATime
    * @param {string[]} usesOf2And4 the exclusive resources the leaves 2 and 4 use
    */
-  const proposeWave = (agentsPerWave, usesOf2And4) =>
+  const proposeWave = (agentsAtATime, usesOf2And4) =>
     computeStateOfPlan({
       plan: buildStackedPlan({
-        leaves: planWithSlots(agentsPerWave).leaves.map((leaf) =>
+        leaves: planWithLeaf4Free.leaves.map((leaf) =>
           ["2", "4"].includes(leaf.id) ? { ...leaf, uses: usesOf2And4 } : leaf,
         ),
-        settings: { ...stackedPlan.settings, agentsPerWave },
       }),
       factsOfLeaves: neverLaunched,
+      agentsAtATime,
     }).orchestratorQueue[0].wave
   assert.deepEqual(
     [proposeWave(2, []), proposeWave(1, []), proposeWave(2, ["e2e-stack"])],
@@ -457,12 +459,12 @@ test("an approval is acted on only when it is of the plan as it is; a merged pul
           },
         },
       }).filter((line) => line.includes("rerun-ci")),
-      // Two agents at work, in a plan that lets one work since its setting was lowered.
+      // Two agents at work, when the developer lowered the agents at a time to one.
       describeQueueOf({
         plan: buildStackedPlan({
           leaves: stackedPlan.leaves.map((leaf) => ({ ...leaf, needs: [] })),
-          settings: { ...stackedPlan.settings, agentsPerWave: 1 },
         }),
+        agentsAtATime: 1,
         factsOfLeaves: {
           2: buildFactsOfReportedLeaf("2", {}, { report: null, runs: [] }),
           3: buildFactsOfReportedLeaf("3", {}, { report: null, runs: [] }),
