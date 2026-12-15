@@ -12,8 +12,9 @@ import { buildLeafBranchName } from "./targetBranches.mjs"
  * @property {string | null} parentBranch for a stacked leaf, the branch of the leaf it
  *   is stacked on, which its pull request targets until that leaf is merged; null for a
  *   leaf that is not stacked
- * @property {string[]} neededLeafIdsNotMerged the leaves it needs, directly, whose pull
- *   request is not merged; the leaf it is stacked on is one of those it needs
+ * @property {string[]} neededLeafIdsAwaited the leaves it needs, directly, that it still
+ *   waits for: their pull request is not merged, and the developer did not give them
+ *   up; the leaf it is stacked on is one of those it needs
  */
 
 /**
@@ -26,6 +27,7 @@ import { buildLeafBranchName } from "./targetBranches.mjs"
  * @param {import("./launches.mjs").Launch[]} facts.launchesOfPlan
  * @param {string[]} facts.mergedLeafIds the leaves whose pull request is known to be
  *   merged
+ * @param {string[]} facts.cancelledLeafIds the leaves the developer gave up
  * @returns {LeafPlace}
  */
 export function findLeafPlace({
@@ -35,6 +37,7 @@ export function findLeafPlace({
   targetOfLeaf,
   launchesOfPlan,
   mergedLeafIds,
+  cancelledLeafIds,
 }) {
   const parentLeaf = plan.leaves.find((each) => each.id === leaf.stackedOn)
   return {
@@ -44,8 +47,9 @@ export function findLeafPlace({
       ? (findBranchOfLaunchedLeaf(launchesOfPlan, parentLeaf.id) ??
         buildLeafBranchName(parentLeaf, plan.story, settings))
       : null,
-    neededLeafIdsNotMerged: leaf.needs.filter(
-      (leafId) => !mergedLeafIds.includes(leafId),
+    neededLeafIdsAwaited: leaf.needs.filter(
+      (leafId) =>
+        !mergedLeafIds.includes(leafId) && !cancelledLeafIds.includes(leafId),
     ),
   }
 }

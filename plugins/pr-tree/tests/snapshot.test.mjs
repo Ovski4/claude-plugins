@@ -47,7 +47,7 @@ test("snapshot writes the plan as it was last rendered in one page, with each le
     [
       null,
       "main",
-      { leaves: 2, merged: 0, running: 0, yours: 0 },
+      { leaves: 2, merged: 0, cancelled: 0, running: 0, yours: 0 },
       14,
       ["branch", "leaves-merged", "pr", "ci", "merged"],
     ],

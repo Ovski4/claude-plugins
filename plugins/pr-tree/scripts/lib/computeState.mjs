@@ -87,8 +87,11 @@ import {
  * @property {import("./githubFacts.mjs").PrFacts | null} pr its pull request as GitHub
  *   last said; null without one
  * @property {{ leaf: string, met: boolean }[]} needs each leaf it needs; `met`: that
- *   leaf is merged, or is the leaf it is stacked on and its pull request is open
+ *   leaf is merged, or the developer gave it up, or it is the leaf it is stacked on and
+ *   its pull request is open
  * @property {string | null} stackedOn the leaf whose open pull request it is stacked on
+ * @property {{ reason: string, at: string } | null} cancellation why the developer gave
+ *   the leaf up, in their words, and when; null for a leaf that is not cancelled
  */
 /** @typedef {LeafChecklist & LeafInPlan} LeafState */
 /**
@@ -168,7 +171,7 @@ function summarizeWaitingInInbox(inboxItems, planHash) {
  *   orchestrator has not acted on yet
  * @property {import("./drift.mjs").DriftItem[]} drift where the leaves depart from the
  *   approved plan
- * @property {{ leaves: number, merged: number, running: number, yours: number }} counts
+ * @property {{ leaves: number, merged: number, cancelled: number, running: number, yours: number }} counts
  *   `running`: the leaves whose status is "running". `yours`: the leaves an item of
  *   `developerQueue` is about: those that wait for the developer's answer, review or
  *   merge, or for their request for changes on a reviewed pull request whose CI failed
@@ -367,6 +370,8 @@ export const findLeafState = (state, leafId) =>
  *   per leaf id
  * @param {import("./reviewComments.mjs").ReviewCommentToHandle[]} [facts.reviewCommentsToHandle]
  *   the developer's review comments the orchestrator has not handled; none by default
+ * @param {import("./cancelledLeaves.mjs").LeafCancellation[]} [facts.leafCancellations]
+ *   the leaves the developer gave up; none by default
  * @param {import("./planRender.mjs").PlanRender | null} facts.render the last render of
  *   the plan; null when it never was
  * @param {string} facts.now ISO 8601 in UTC
@@ -382,6 +387,7 @@ export function computeState({
   inboxItems,
   leftInCloneOfLeaves,
   reviewCommentsToHandle = [],
+  leafCancellations = [],
   render,
   now,
 }) {
@@ -396,6 +402,9 @@ export function computeState({
   const mergedLeafIds = plan.leaves
     .map((leaf) => leaf.id)
     .filter((leafId) => prStateOf(leafId) === "merged")
+  const cancelledLeafIds = leafCancellations.map(
+    (cancellation) => cancellation.leaf,
+  )
   const stackedLeafOfBranch = Object.fromEntries(
     plan.leaves
       .filter((leaf) => leaf.stackedOn !== undefined)
@@ -424,6 +433,7 @@ export function computeState({
         targetOfLeaf,
         launchesOfPlan,
         mergedLeafIds,
+        cancelledLeafIds,
       }),
       findWhatDeveloperAskedThatWaits(leaf.id, {
         reviewCommentsToHandle,
@@ -434,20 +444,26 @@ export function computeState({
       leaf: neededLeafId,
       met:
         mergedLeafIds.includes(neededLeafId) ||
+        cancelledLeafIds.includes(neededLeafId) ||
         (neededLeafId === leaf.stackedOn && prStateOf(neededLeafId) === "open"),
     }))
+    const cancellation = leafCancellations.find((each) => each.leaf === leaf.id)
     return {
       ...checklist,
       status: findLeafStatus({
         steps: checklist.steps,
         launch: checklist.launch,
         needs,
+        isCancelled: cancellation !== undefined,
         isPlanApproved: approvalState === "approved",
         questionsWaitFor: checklist.questionsWaitFor,
       }),
       pr: leafFacts.pr,
       needs,
       stackedOn: leaf.stackedOn ?? null,
+      cancellation: cancellation
+        ? { reason: cancellation.reason, at: cancellation.at }
+        : null,
     }
   }
 
@@ -455,6 +471,8 @@ export function computeState({
     const leaves = plan.leaves
       .filter((leaf) => targetBranch.leafIds.includes(leaf.id))
       .map(computeLeafState)
+    // A leaf the developer gave up will never be merged: the branch does not wait for it.
+    const leavesToMerge = leaves.filter((leaf) => leaf.status !== "cancelled")
     const featureBranch = factsOfFeatureBranches[targetBranch.branch]
     const isMainBranch = targetBranch.reason === "main"
     return {
@@ -471,9 +489,9 @@ export function computeState({
               featureBranch,
               mainBranch: settings.mainBranch,
               leaves: {
-                merged: leaves.filter((leaf) => leaf.status === "merged")
+                merged: leavesToMerge.filter((leaf) => leaf.status === "merged")
                   .length,
-                total: leaves.length,
+                total: leavesToMerge.length,
               },
             }),
           },
@@ -481,6 +499,12 @@ export function computeState({
     }
   })
   const leaves = groups.flatMap((group) => group.leaves)
+  // A leaf the developer gave up asks nothing of anyone: neither queue looks at it,
+  // and what it left undone is no drift.
+  const groupsOfPursuedLeaves = groups.map((group) => ({
+    ...group,
+    leaves: group.leaves.filter((leaf) => leaf.status !== "cancelled"),
+  }))
   const slots = {
     taken: leaves.filter((leaf) => leaf.launch.live).length,
     total: plan.settings.agentsPerWave,
@@ -493,7 +517,7 @@ export function computeState({
   const orchestratorQueue = buildOrchestratorQueue({
     story: plan.story.key,
     plan: { hash: planHash, isApproved: approvalState === "approved" },
-    groups,
+    groups: groupsOfPursuedLeaves,
     usesOfLeaves: Object.fromEntries(
       plan.leaves.map((leaf) => [leaf.id, leaf.uses]),
     ),
@@ -506,7 +530,7 @@ export function computeState({
     now,
   })
   const developerQueue = buildDeveloperQueue({
-    groups,
+    groups: groupsOfPursuedLeaves,
     plan,
     canPlanBeApproved:
       approvalState !== "approved" &&
@@ -531,7 +555,7 @@ export function computeState({
     groups,
     developerQueue,
     pullRequestsWaitingOnOthers: listPullRequestsWaitingOnOthers({
-      groups,
+      groups: groupsOfPursuedLeaves,
       developerQueue,
       orchestratorQueue,
       reviewCommentsToHandle,
@@ -539,22 +563,25 @@ export function computeState({
     }),
     orchestratorQueue,
     waitingInInbox,
-    drift: leaves.flatMap((leafState) =>
-      findDriftOfLeaf({
-        leaf: /** @type {import("./plan.mjs").Leaf} */ (
-          plan.leaves.find((leaf) => leaf.id === leafState.id)
-        ),
-        plan,
-        approvedPlan,
-        leafFacts: factsOfLeaves[leafState.id],
-        checklist: leafState,
-        settings,
-        stackedLeafOfBranch,
-      }),
-    ),
+    drift: leaves
+      .filter((leafState) => leafState.status !== "cancelled")
+      .flatMap((leafState) =>
+        findDriftOfLeaf({
+          leaf: /** @type {import("./plan.mjs").Leaf} */ (
+            plan.leaves.find((leaf) => leaf.id === leafState.id)
+          ),
+          plan,
+          approvedPlan,
+          leafFacts: factsOfLeaves[leafState.id],
+          checklist: leafState,
+          settings,
+          stackedLeafOfBranch,
+        }),
+      ),
     counts: {
       leaves: leaves.length,
       merged: countLeavesWithStatus("merged"),
+      cancelled: countLeavesWithStatus("cancelled"),
       running: countLeavesWithStatus("running"),
       yours: new Set(
         developerQueue.flatMap(({ node }) =>

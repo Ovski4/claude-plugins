@@ -113,7 +113,13 @@ test("merges come before reviews, and among reviews the one that unblocks leaves
       since: "2026-11-27T08:30:00.000Z",
     },
   ])
-  assert.deepEqual(state.counts, { leaves: 4, merged: 0, running: 0, yours: 4 })
+  assert.deepEqual(state.counts, {
+    leaves: 4,
+    merged: 0,
+    cancelled: 0,
+    running: 0,
+    yours: 4,
+  })
   assert.deepEqual(describeState(state, STEP_LABELS).split("\n").slice(1, 9), [
     "4 leaves: 0 merged, 0 with an agent at work, 4 waiting for you; 0 of 2 slot(s) taken; 3 drift(s) from the plan",
     "",
@@ -159,7 +165,13 @@ test("the pull request of a feature branch is to merge once its leaves are, afte
       since: null,
     },
   ])
-  assert.deepEqual(state.counts, { leaves: 3, merged: 3, running: 0, yours: 0 })
+  assert.deepEqual(state.counts, {
+    leaves: 3,
+    merged: 3,
+    cancelled: 0,
+    running: 0,
+    yours: 0,
+  })
   assert.deepEqual(
     state.groups.map(({ kind, branch, ticket, integration, leaves }) => ({
       kind,
@@ -229,7 +241,13 @@ test("the pull request of a feature branch is to merge once its leaves are, afte
     },
   })
   assert.deepEqual(idle.developerQueue, [])
-  assert.deepEqual(idle.counts, { leaves: 3, merged: 0, running: 1, yours: 0 })
+  assert.deepEqual(idle.counts, {
+    leaves: 3,
+    merged: 0,
+    cancelled: 0,
+    running: 1,
+    yours: 0,
+  })
 })
 
 test("a leaf alone in its sub-task goes to the main branch, and its merge comes before the feature branch's when both wait", () => {

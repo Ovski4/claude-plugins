@@ -37,6 +37,8 @@ import {
  *   built on, or on a branch the plan's pull requests target
  * @property {string[]} mergedLeafIds the leaves whose pull request is merged: their
  *   files are written, so they neither write beside another leaf nor wait for a file
+ * @property {string[]} cancelledLeafIds the leaves the developer gave up
+ *   (`pr-tree cancel`): no agent will write their files
  * @property {import("./plan.mjs").Leaf[]} leavesDecidedByDeveloper the leaves the
  *   developer corrected, as they were kept at the last render
  * @property {import("./plan.mjs").Leaf[]} launchedLeaves the leaves an agent was started

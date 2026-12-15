@@ -41,6 +41,7 @@ export const buildFacts = (changes = {}) => ({
   leavesDecidedByDeveloper: [],
   launchedLeaves: [],
   mergedLeafIds: [],
+  cancelledLeafIds: [],
   ...changes,
 })
 

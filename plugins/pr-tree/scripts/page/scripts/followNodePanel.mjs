@@ -148,9 +148,20 @@ function drawLeafNode(view, leaf) {
       className: `node-status ${leaf.status}`,
       text: describeLeafStatus(leaf, labelOfStep, translate),
     }),
-    ...drawQuestionsOfLeaf(view, leaf),
-    ...drawDevelopersMove(view, move, leaf.pr),
-    ...drawChangesRequest(view, leaf),
+    // A leaf the developer gave up asks them nothing more: only why they did is shown.
+    ...(leaf.cancellation
+      ? [
+          createElement("p", {
+            text: translate("node.cancellationReason", {
+              reason: leaf.cancellation.reason,
+            }),
+          }),
+        ]
+      : [
+          ...drawQuestionsOfLeaf(view, leaf),
+          ...drawDevelopersMove(view, move, leaf.pr),
+          ...drawChangesRequest(view, leaf),
+        ]),
     drawFacts([
       [translate("node.ticket"), [text(leaf.ticket)]],
       [translate("node.pr"), [drawPullRequestFact(view, leaf.pr)]],
@@ -251,7 +262,7 @@ function drawIntegrationNode(view, group) {
   )
   const status = findIntegrationStatus(integration.steps)
   const leavesNotMerged = group.leaves
-    .filter((leaf) => leaf.status !== "merged")
+    .filter((leaf) => leaf.status !== "merged" && leaf.status !== "cancelled")
     .map((leaf) => leaf.id)
   return [
     createElement("h2", {

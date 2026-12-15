@@ -31,7 +31,7 @@ test("cancel records that the developer gave a leaf up, launched or not, and the
   assert.deepEqual(cancel("4.1", " No longer wanted. "), {
     exitCode: 0,
     output:
-      "The leaf 4.1 is cancelled, in the developer's words: « No longer wanted. » It stays in the plan, and the plan is unchanged.\n",
+      "The leaf 4.1 is cancelled, in the developer's words: « No longer wanted. » It stays in the plan, and the plan is unchanged.\nThese leaves need it and no longer wait for it: 4.2. Check with the developer that each can be written without it.\n",
     errorOutput: "",
   })
   assert.equal(
@@ -78,4 +78,23 @@ test("cancel records that the developer gave a leaf up, launched or not, and the
   )
   assert.match(cancellations[0].at, ISO_TIME)
   assert.equal(fs.readFileSync(planFile, "utf8"), planBefore)
+
+  // A cancelled leaf is not launched, and the status shows it with its reason alone.
+  const launchOfCancelledLeaf = repo.runPrTree("", "launch", "4.1")
+  assert.match(
+    launchOfCancelledLeaf.errorOutput,
+    /- the developer gave it up: « No longer wanted\. »\n/,
+  )
+  const statusLines = repo.runPrTree("", "status", "NC-1499").output.split("\n")
+  assert.match(statusLines[1], /^2 leaves: 0 merged, 2 cancelled, /)
+  assert.deepEqual(
+    statusLines.filter((line) => line.includes("cancelled, in the")).length,
+    2,
+  )
+  assert.deepEqual(
+    statusLines.filter(
+      (line) => /^ {2}(\[|-)/.test(line) && /\(code\)/.test(line),
+    ),
+    [],
+  )
 })

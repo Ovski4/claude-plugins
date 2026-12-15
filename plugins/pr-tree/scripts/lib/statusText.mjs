@@ -305,15 +305,18 @@ export const describeLeaf = (leaf, stepLabels) => [
 
 /**
  * @param {import("./computeState.mjs").LeafState} leaf
- * @returns {string} "to-review", "blocked: needs 4.1, 4.3"
+ * @returns {string} "to-review", "blocked: needs 4.1, 4.3", "cancelled, in the
+ *   developer's words: « Covered by the story NC-1672. »"
  */
 const describeLeafStatus = (leaf) =>
-  leaf.status === "blocked"
-    ? `blocked: needs ${leaf.needs
-        .filter((need) => !need.met)
-        .map((need) => need.leaf)
-        .join(", ")}`
-    : leaf.status
+  leaf.cancellation
+    ? `cancelled, in the developer's words: « ${leaf.cancellation.reason} »`
+    : leaf.status === "blocked"
+      ? `blocked: needs ${leaf.needs
+          .filter((need) => !need.met)
+          .map((need) => need.leaf)
+          .join(", ")}`
+      : leaf.status
 
 /** @param {number} leafCount */
 const describeLeafCount = (leafCount) =>
@@ -418,7 +421,7 @@ export const describeState = (state, stepLabels) =>
           ? `changed since its approval on ${state.plan.approvedAt}: a draft again`
           : `approved on ${state.plan.approvedAt}`
     }; tool ${state.plan.tool}`,
-    `${describeLeafCount(state.counts.leaves)}: ${state.counts.merged} merged, ${state.counts.running} with an agent at work, ${state.counts.yours} waiting for you; ${state.slots.taken} of ${state.slots.total} slot(s) taken; ${state.drift.length} drift(s) from the plan`,
+    `${describeLeafCount(state.counts.leaves)}: ${state.counts.merged} merged, ${state.counts.cancelled ? `${state.counts.cancelled} cancelled, ` : ""}${state.counts.running} with an agent at work, ${state.counts.yours} waiting for you; ${state.slots.taken} of ${state.slots.total} slot(s) taken; ${state.drift.length} drift(s) from the plan`,
     ...(state.developerQueue.length
       ? [
           "",
@@ -437,7 +440,8 @@ export const describeState = (state, stepLabels) =>
         return [
           "",
           `${heading}; status ${describeLeafStatus(leaf)}`,
-          ...stepLines,
+          // The steps of a leaf the developer gave up are no longer anyone's to do.
+          ...(leaf.cancellation ? [] : stepLines),
           ...state.drift
             .filter((driftItem) => driftItem.leaf === leaf.id)
             .map((driftItem) => `  Drift, ${describeDriftItem(driftItem)}`),

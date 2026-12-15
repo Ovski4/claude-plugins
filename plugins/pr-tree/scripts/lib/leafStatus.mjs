@@ -3,8 +3,9 @@
 import { findStepOfChecklist } from "./stepCatalog.mjs"
 
 /**
- * @typedef {"merged" | "mergeable" | "ci-failed" | "to-review" | "question" | "failed" | "ready" | "running" | "reported" | "launchable" | "blocked" | "planned"} LeafStatus
- * `merged`: its pull request is merged. `mergeable`: the developer can merge it now.
+ * @typedef {"cancelled" | "merged" | "mergeable" | "ci-failed" | "to-review" | "question" | "failed" | "ready" | "running" | "reported" | "launchable" | "blocked" | "planned"} LeafStatus
+ * `cancelled`: the developer gave it up, whatever was done of it. `merged`: its pull
+ * request is merged. `mergeable`: the developer can merge it now.
  * `ci-failed`: the developer reviewed it, a check of its last commit failed and nothing
  * else is under way: it cannot be merged as it is, and the developer asks for changes.
  * `to-review`: the developer's review is awaited. `question`: a question its agent asked
@@ -23,6 +24,7 @@ import { findStepOfChecklist } from "./stepCatalog.mjs"
  * @param {import("./computeState.mjs").StepState[]} facts.steps the leaf's checklist
  * @param {{ live: boolean, since: string | null }} facts.launch
  * @param {{ met: boolean }[]} facts.needs
+ * @param {boolean} facts.isCancelled whether the developer gave the leaf up
  * @param {boolean} facts.isPlanApproved
  * @param {"developer" | "orchestrator" | null} facts.questionsWaitFor whose move the
  *   leaf's questions are; null when none waits
@@ -32,11 +34,13 @@ export function findLeafStatus({
   steps,
   launch,
   needs,
+  isCancelled,
   isPlanApproved,
   questionsWaitFor,
 }) {
   /** @param {string} stepId */
   const stateOf = (stepId) => findStepOfChecklist(steps, stepId).state
+  if (isCancelled) return "cancelled"
   if (stateOf("merged") === "done") return "merged"
   // A move of the developer comes before a failed step: the step "merged" weighs what
   // holds the merge, and the developer who reviews sees the failure and asks for changes.

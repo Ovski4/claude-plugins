@@ -246,7 +246,13 @@ test("a pull request to review or to merge is not the developer's move while wha
       ],
     ],
   )
-  assert.deepEqual(state.counts, { leaves: 3, merged: 0, running: 0, yours: 1 })
+  assert.deepEqual(state.counts, {
+    leaves: 3,
+    merged: 0,
+    cancelled: 0,
+    running: 0,
+    yours: 1,
+  })
 })
 
 test("a reviewed pull request whose CI failed is not the developer's to send back while an agent is at work on it, an answer waits to be applied, or what the developer asked waits for the orchestrator", () => {

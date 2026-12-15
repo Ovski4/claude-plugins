@@ -245,7 +245,7 @@ test("a registered capture is served as its image, and the state of a story as s
     [
       "NC-1499",
       "feature/NC-1520",
-      { leaves: 2, merged: 0, running: 1, yours: 0 },
+      { leaves: 2, merged: 0, cancelled: 0, running: 1, yours: 0 },
     ],
   )
   // A file registered by hand whose name is no image's is never served as a page.

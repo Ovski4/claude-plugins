@@ -3,6 +3,7 @@
 // what Git says of its branch, what GitHub says of its pull request and of the feature
 // branches', the developer's review comments waiting for the orchestrator, and the plan
 // as it was approved.
+import { readLeafCancellations } from "./cancelledLeaves.mjs"
 import { computeState } from "./computeState.mjs"
 import fs from "node:fs"
 import {
@@ -41,6 +42,8 @@ import { findTargetBranches } from "./targetBranches.mjs"
  *   inbox the orchestrator has not acted on yet
  * @property {Record<string, import("./orchestratorQueueOfBranches.mjs").LeftInClone>} leftInCloneOfLeaves
  *   per leaf id
+ * @property {import("./cancelledLeaves.mjs").LeafCancellation[]} leafCancellations the
+ *   leaves the developer gave up, oldest first
  * @property {import("./reviewComments.mjs").ReviewCommentToHandle[]} reviewCommentsToHandle
  *   the developer's comments in the review threads of the leaves' open pull requests
  *   that the orchestrator has not handled
@@ -183,6 +186,7 @@ export function readFactsOfPlan({
         ]
       }),
     ),
+    leafCancellations: readLeafCancellations(planFolder),
     reviewCommentsToHandle: readReviewCommentsToHandle({
       mainCheckout,
       planFolder,

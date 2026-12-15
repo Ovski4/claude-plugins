@@ -109,6 +109,7 @@ export const reportCommand = {
               ),
               launchesOfPlan,
               mergedLeafIds: [],
+              cancelledLeafIds: [],
             }),
           ),
           /** @type {import("../lib/report.mjs").Report} */ (report),

@@ -2,7 +2,9 @@
 // pr-tree cancel <story> <leaf> "<the developer's words>": records that the developer
 // gave a leaf up, launched or not, without changing the plan. A launched leaf is
 // cancelled once no agent works on it and its pull request, if it has one, is closed
-// without being merged.
+// without being merged. A cancelled leaf no longer counts: the leaves that need it
+// stop waiting for it, its files are free for other leaves, and its feature branch
+// does not wait for its merge.
 import {
   EXIT_CODE_NOT_USABLE,
   failOnProblems,
@@ -57,8 +59,18 @@ export const cancelCommand = {
       reason: reason.trim(),
       at: new Date().toISOString(),
     })
+    const idsOfLeavesNeedingIt = plan.leaves
+      .filter((leaf) => leaf.needs.includes(leafId))
+      .map((leaf) => leaf.id)
     print(
-      `The leaf ${leafId} is cancelled, in the developer's words: « ${reason.trim()} » It stays in the plan, and the plan is unchanged.`,
+      [
+        `The leaf ${leafId} is cancelled, in the developer's words: « ${reason.trim()} » It stays in the plan, and the plan is unchanged.`,
+        ...(idsOfLeavesNeedingIt.length > 0
+          ? [
+              `These leaves need it and no longer wait for it: ${idsOfLeavesNeedingIt.join(", ")}. Check with the developer that each can be written without it.`,
+            ]
+          : []),
+      ].join("\n"),
     )
   },
 }

@@ -317,7 +317,7 @@ export function drawFollowTree(view) {
                 .filter(
                   (leaf) =>
                     !view.filters.includes("unmerged") ||
-                    leaf.status !== "merged" ||
+                    (leaf.status !== "merged" && leaf.status !== "cancelled") ||
                     isSameNode(view.pickedNode, { kind: "leaf", id: leaf.id }),
                 )
                 .map((leaf) => drawLeafRowOfTree(view, leaf)),

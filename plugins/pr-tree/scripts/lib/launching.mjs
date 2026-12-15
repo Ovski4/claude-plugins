@@ -35,26 +35,28 @@ export function findFreeSlot(state) {
  *   it; false for a reason that does not hold
  */
 const listProblemsOfLeaf = (leafState, kind) =>
-  kind === "follow-up"
-    ? [
-        leafState.launch.since === null &&
-          "it was never launched: a follow-up takes up a leaf whose agent finished",
-        leafState.launch.live &&
-          "its agent is still at work: a follow-up waits for its launch to end, by its agent's report, by the orchestrator's check of a follow-up's work (pr-tree check), or by pr-tree launch --end",
-        leafState.status === "merged" &&
-          "its pull request is merged: what is left goes to another leaf",
-      ]
-    : [
-        leafState.status === "planned" &&
-          "the plan is not approved, or changed since its approval",
-        leafState.status === "blocked" &&
-          `it needs leaves that are not merged yet: ${leafState.needs
-            .filter((need) => !need.met)
-            .map((need) => need.leaf)
-            .join(", ")}`,
-        !["planned", "blocked", "launchable"].includes(leafState.status) &&
-          `it was launched already (its status is "${leafState.status}"): a leaf is launched once`,
-      ]
+  leafState.cancellation
+    ? [`the developer gave it up: « ${leafState.cancellation.reason} »`]
+    : kind === "follow-up"
+      ? [
+          leafState.launch.since === null &&
+            "it was never launched: a follow-up takes up a leaf whose agent finished",
+          leafState.launch.live &&
+            "its agent is still at work: a follow-up waits for its launch to end, by its agent's report, by the orchestrator's check of a follow-up's work (pr-tree check), or by pr-tree launch --end",
+          leafState.status === "merged" &&
+            "its pull request is merged: what is left goes to another leaf",
+        ]
+      : [
+          leafState.status === "planned" &&
+            "the plan is not approved, or changed since its approval",
+          leafState.status === "blocked" &&
+            `it needs leaves that are not merged yet: ${leafState.needs
+              .filter((need) => !need.met)
+              .map((need) => need.leaf)
+              .join(", ")}`,
+          !["planned", "blocked", "launchable"].includes(leafState.status) &&
+            `it was launched already (its status is "${leafState.status}"): a leaf is launched once`,
+        ]
 
 /**
  * @param {object} facts

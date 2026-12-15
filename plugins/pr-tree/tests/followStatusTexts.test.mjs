@@ -184,11 +184,12 @@ test("a feature branch is merged, to merge, failed or waiting; an empty queue sa
     )
   assert.deepEqual(
     [
-      describeQueue({ leaves: 3, merged: 3, running: 0 }),
-      describeQueue({ leaves: 3, merged: 1, running: 1 }),
-      describeQueue({ leaves: 3, merged: 1, running: 2 }),
-      describeQueue({ leaves: 3, merged: 1, running: 0 }),
-      describeQueue({ leaves: 0, merged: 0, running: 0 }),
+      // A leaf the developer gave up is not waited for.
+      describeQueue({ leaves: 3, merged: 2, cancelled: 1, running: 0 }),
+      describeQueue({ leaves: 3, merged: 1, cancelled: 0, running: 1 }),
+      describeQueue({ leaves: 3, merged: 1, cancelled: 0, running: 2 }),
+      describeQueue({ leaves: 3, merged: 1, cancelled: 0, running: 0 }),
+      describeQueue({ leaves: 0, merged: 0, cancelled: 0, running: 0 }),
     ],
     [
       "Tout est mergé.",

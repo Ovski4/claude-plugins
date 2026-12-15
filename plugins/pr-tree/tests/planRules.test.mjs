@@ -207,6 +207,16 @@ test("F1 and F2: no file is created twice, nor owned by two leaves that could be
       "F2 4.2,4.3: services/frontend/src/dayTimeline.tsx is owned by the leaves 4.2 and 4.3, which do not need one another: two agents would write it at the same time",
     ],
   )
+  // No agent will write the files of a leaf the developer gave up.
+  assert.deepEqual(
+    listProblems(
+      buildPlanWith({}, [
+        { ...WEEK_GRID_LEAF, owns: [...ownsDayTimeline], needs: ["4.1"] },
+      ]),
+      { cancelledLeafIds: ["4.3"] },
+    ),
+    [],
+  )
   // A path listed twice by one leaf is that leaf's problem, not two owners of the file.
   assert.deepEqual(
     listProblems(

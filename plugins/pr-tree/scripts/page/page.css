@@ -533,6 +533,7 @@
   color: var(--state-problem);
 }
 .node-status.blocked,
+.node-status.cancelled,
 .node-status.planned,
 .node-status.waiting,
 .node-status.reported,

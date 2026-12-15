@@ -13,6 +13,7 @@ import {
 } from "./gitFacts.mjs"
 import { readKeptPullRequests } from "./githubCache.mjs"
 import { readJsonFileIfThere, writeJsonFile } from "./jsonFiles.mjs"
+import { readLeafCancellations } from "./cancelledLeaves.mjs"
 import { readLaunches } from "./launches.mjs"
 import { listPlanProblems, listPlanWarnings } from "./planRules.mjs"
 import { readSpecsSources } from "./planSources.mjs"
@@ -118,6 +119,9 @@ export function renderPlan({
     mergedLeafIds: launches
       .filter((launch) => keptPullRequests[launch.branch]?.state === "merged")
       .map((launch) => launch.leaf),
+    cancelledLeafIds: readLeafCancellations(planFolder).map(
+      (cancellation) => cancellation.leaf,
+    ),
     leavesDecidedByDeveloper: decidedBefore,
     launchedLeaves: (readApprovedPlan(planFolder)?.leaves ?? []).filter(
       (leaf) => launchedLeafIds.includes(leaf.id),

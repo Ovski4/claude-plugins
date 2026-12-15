@@ -48,6 +48,79 @@ test("a leaf never launched is launchable, blocked by what it needs, or only pla
   )
 })
 
+test("a leaf the developer gave up is cancelled whatever was done of it: it asks nothing more, and blocks neither the leaves that need it nor the feature branch", () => {
+  const factsOfLeaves = {
+    2: NEVER_LAUNCHED,
+    // Its agent reported and its pull request waits for a review.
+    3: buildFactsOfReportedLeaf("3"),
+    4: NEVER_LAUNCHED,
+  }
+  const plan = buildStackedPlan()
+  /** @param {import("../scripts/lib/computeState.mjs").State} state */
+  const listMovesOnLeaf3 = (state) =>
+    state.developerQueue
+      .filter(({ node }) => node?.kind === "leaf" && node.id === "3")
+      .map(({ type }) => type)
+  assert.deepEqual(
+    listMovesOnLeaf3(computeStateOfPlan({ plan, factsOfLeaves })),
+    ["review"],
+  )
+  const state = computeStateOfPlan({
+    plan,
+    factsOfLeaves,
+    leafCancellations: [
+      {
+        leaf: "3",
+        reason: "Covered by the story NC-1672.",
+        at: "2026-11-27T08:00:00.000Z",
+      },
+    ],
+  })
+  assert.deepEqual(
+    listLeavesOfState(state).map(({ status, needs, cancellation }) => ({
+      status,
+      needs,
+      cancellation,
+    })),
+    [
+      { status: "launchable", needs: [], cancellation: null },
+      {
+        status: "cancelled",
+        needs: [{ leaf: "2", met: false }],
+        cancellation: {
+          reason: "Covered by the story NC-1672.",
+          at: "2026-11-27T08:00:00.000Z",
+        },
+      },
+      {
+        status: "launchable",
+        needs: [{ leaf: "3", met: true }],
+        cancellation: null,
+      },
+    ],
+  )
+  assert.deepEqual(listMovesOnLeaf3(state), [])
+  assert.deepEqual(
+    [...state.orchestratorQueue, ...state.drift].filter(
+      (item) => "leaf" in item && item.leaf === "3",
+    ),
+    [],
+  )
+  assert.deepEqual(state.counts, {
+    leaves: 3,
+    merged: 0,
+    cancelled: 1,
+    running: 0,
+    yours: 0,
+  })
+  assert.deepEqual(
+    state.groups[0].integration?.steps.find(
+      (step) => step.id === "leaves-merged",
+    )?.facts,
+    { merged: 0, total: 2 },
+  )
+})
+
 test("a leaf goes from running to reported, to review, ready, mergeable and merged; reviewed with a failed CI, it waits for the developer's request for changes", () => {
   const leaf3AtEachMoment = [
     // Its agent is at work.

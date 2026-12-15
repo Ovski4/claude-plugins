@@ -49,6 +49,7 @@ export const gateCommand = {
         ),
         launchesOfPlan,
         mergedLeafIds: [],
+        cancelledLeafIds: [],
       }),
     )
     failOnProblems(

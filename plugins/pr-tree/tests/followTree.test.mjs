@@ -314,7 +314,7 @@ test("the display choices fade what does not wait for the developer or has no dr
     page.find(`#follow-filters label[data-filter="${filter}"] input`).click()
   assert.deepEqual(readTexts(page.findAll("#follow-filters label")), [
     "Seulement ce qui m'attend",
-    "Sans les feuilles mergées",
+    "Sans les feuilles mergées ou annulées",
     "Seulement les dérives",
   ])
   assert.deepEqual(readRows(), ["2", "3", "4", "feature/NC-1499"])

@@ -182,7 +182,7 @@ export function describeEmptyQueue(
 ) {
   if (
     counts.leaves > 0 &&
-    counts.merged === counts.leaves &&
+    counts.merged + counts.cancelled === counts.leaves &&
     pullRequestsWaitingOnOthers.length === 0
   )
     return translate("queue.empty.allMerged")

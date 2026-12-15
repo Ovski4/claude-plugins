@@ -51,7 +51,7 @@ export function evaluateMerged(
       state: "done",
       at: pr.mergedAt,
       facts: {
-        waitsForLeaves: place.neededLeafIdsNotMerged,
+        waitsForLeaves: place.neededLeafIdsAwaited,
         waitsForNewBase,
         ...(pr.mergedAt !== null && { mergedAt: pr.mergedAt }),
       },
@@ -71,7 +71,7 @@ export function evaluateMerged(
     !isOrchestratorCheckWaiting
   /** @type {MergedFacts} */
   const facts = {
-    waitsForLeaves: place.neededLeafIdsNotMerged,
+    waitsForLeaves: place.neededLeafIdsAwaited,
     waitsForNewBase,
     stepsNotDone: Object.entries(stateOfEarlierSteps)
       .filter(

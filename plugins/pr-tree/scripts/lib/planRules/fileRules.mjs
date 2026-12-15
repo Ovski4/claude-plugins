@@ -2,8 +2,9 @@
 // The rules on the files the leaves own: two agents never write the same file at the
 // same time, a created file is new, a modified or deleted file exists by the time its
 // leaf starts.
-// A merged leaf is out of the three: what it wrote is on the target branch. A launched
-// leaf is out of the last two: they say what a leaf finds when it starts.
+// A merged leaf is out of the three: what it wrote is on the target branch. So is a
+// leaf the developer gave up: no agent will write its files. A launched leaf is out of
+// the last two: they say what a leaf finds when it starts.
 import { keepProblems } from "../commandFailure.mjs"
 import { listRepeatedValues } from "../shape.mjs"
 
@@ -32,8 +33,11 @@ export function listFileProblems({ plan, facts, leafById, neededIdsOfLeaf }) {
   )
 
   const launchedLeafIds = facts.launchedLeaves.map((leaf) => leaf.id)
-  const isMerged = (/** @type {import("../plan.mjs").Leaf} */ leaf) =>
-    facts.mergedLeafIds.includes(leaf.id)
+  const isMergedOrCancelled = (
+    /** @type {import("../plan.mjs").Leaf} */ leaf,
+  ) =>
+    facts.mergedLeafIds.includes(leaf.id) ||
+    facts.cancelledLeafIds.includes(leaf.id)
   /** @type {import("../planRules.mjs").PlanProblem[]} */
   const problemsOfSharedPaths = [...ownersOfPath].flatMap(([path, owners]) => {
     const creatorIds = owners
@@ -56,8 +60,8 @@ export function listFileProblems({ plan, facts, leafById, neededIdsOfLeaf }) {
             neededIdsOfLeaf[leaf.id].has(otherLeaf.id) ||
             neededIdsOfLeaf[otherLeaf.id].has(leaf.id)
           return (
-            !isMerged(leaf) &&
-            !isMerged(otherLeaf) &&
+            !isMergedOrCancelled(leaf) &&
+            !isMergedOrCancelled(otherLeaf) &&
             (areInSameWave || !doesOneNeedTheOther) && {
               rule: "F2",
               leafIds: [leaf.id, otherLeaf.id],
@@ -76,7 +80,10 @@ export function listFileProblems({ plan, facts, leafById, neededIdsOfLeaf }) {
 
   /** @type {import("../planRules.mjs").PlanProblem[]} */
   const problemsOfPathsInRepo = plan.leaves
-    .filter((leaf) => !isMerged(leaf) && !launchedLeafIds.includes(leaf.id))
+    .filter(
+      (leaf) =>
+        !isMergedOrCancelled(leaf) && !launchedLeafIds.includes(leaf.id),
+    )
     .flatMap((leaf) =>
       keepProblems(
         leaf.owns.map(({ path, change }) => {

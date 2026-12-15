@@ -292,7 +292,7 @@ test("a pull request can be merged once reviewed, its checks green, the leaves i
     { ...READY, base: "feature/NC-1394" },
     "2026-11-27T10:00:00Z",
   )
-  const everyNeedMerged = { neededLeafIdsNotMerged: [] }
+  const everyNeedMerged = { neededLeafIdsAwaited: [] }
   assert.deepEqual(
     [
       describeStepOfNc1435(
@@ -395,6 +395,7 @@ test("a leaf's place gives its target branch, the branch of the leaf it is stack
     targetOfLeaf: findTargetBranchOfEachLeaf(
       findTargetBranches(plan, settings),
     ),
+    cancelledLeafIds: [],
   }
   // Nothing launched: the branch of the leaf it is stacked on is the one it will get.
   assert.deepEqual(
@@ -407,8 +408,19 @@ test("a leaf's place gives its target branch, the branch of the leaf it is stack
     {
       targetBranch: "feature/NC-1520",
       parentBranch: "NC-1520-planning-types",
-      neededLeafIdsNotMerged: ["4.1"],
+      neededLeafIdsAwaited: ["4.1"],
     },
+  )
+  // The developer gave up the leaf it needs: it no longer waits for it.
+  assert.deepEqual(
+    findLeafPlace({
+      ...placeFacts,
+      leaf: stackedLeaf,
+      launchesOfPlan: [],
+      mergedLeafIds: [],
+      cancelledLeafIds: ["4.1"],
+    }).neededLeafIdsAwaited,
+    [],
   )
   // Launched and merged: its branch is the one of its last launch.
   assert.deepEqual(
@@ -424,7 +436,7 @@ test("a leaf's place gives its target branch, the branch of the leaf it is stack
     {
       targetBranch: "feature/NC-1520",
       parentBranch: "NC-1520-types",
-      neededLeafIdsNotMerged: [],
+      neededLeafIdsAwaited: [],
     },
   )
   assert.deepEqual(
@@ -437,7 +449,7 @@ test("a leaf's place gives its target branch, the branch of the leaf it is stack
     {
       targetBranch: "feature/NC-1520",
       parentBranch: null,
-      neededLeafIdsNotMerged: [],
+      neededLeafIdsAwaited: [],
     },
   )
 })
