@@ -5,6 +5,7 @@
 // come with every reason listed.
 import { CommandFailure, EXIT_CODE_NOT_USABLE } from "./lib/commandFailure.mjs"
 import { branchCommand } from "./commands/branch.mjs"
+import { cancelCommand } from "./commands/cancel.mjs"
 import { captureBeforeCommand } from "./commands/captureBefore.mjs"
 import { checkCommand } from "./commands/check.mjs"
 import { cleanupCommand } from "./commands/cleanup.mjs"
@@ -85,6 +86,7 @@ const COMMANDS = {
   "question apply": questionApplyCommand,
   "review-comment done": reviewCommentDoneCommand,
   decide: decideCommand,
+  cancel: cancelCommand,
   check: checkCommand,
   next: nextCommand,
   wait: waitCommand,
