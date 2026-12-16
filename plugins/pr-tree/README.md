@@ -1,29 +1,59 @@
 # pr-tree — plan a story as a tree of small PRs, then follow the agents that write them
 
-A story is cut into **leaves**: one clear purpose, one agent, one worktree, one branch, one
-draft PR each. `pr-tree` keeps, for each leaf, the checklist of what its agent did, with
-the proof of each step, so that the developer and the session that orchestrates the agents
-know what happened without rebuilding it by hand.
+pr-tree is a Claude Code plugin for a story too big for one pull request:
 
-The full design is in [SPEC.md](SPEC.md). **Its first five steps are built** (SPEC § 18):
+- **Claude cuts the story into leaves**: one clear purpose, one agent, one worktree, one
+  branch, one draft PR each. You correct and approve that plan in a page.
+- **One agent writes each leaf**, several at the same time, in the order the plan allows.
+- **Each leaf has a checklist**, from the worktree's setup to the merge. A step is ticked
+  when a script saw its proof, and a gate refuses the PR while a step is missing.
+- **A page on your machine lists what waits for you**: the questions to answer, the pull
+  requests to review, those to merge. You review and merge; nothing is merged for you.
 
-- **the core** (M1): an agent records its steps from its worktree, a gate refuses the PR
-  while a step is missing, and `status` prints each leaf's checklist;
-- **the plan** (M2): a story's plan is started from approved specs, checked against 21
-  rules, shown to the developer in a page, and approved with their own words;
-- **following, read-only** (M3): the pull requests are read from GitHub, each leaf gets
-  a status, what waits for the developer is listed in order, what departs from the plan
-  is named, and a page served on the developer's machine shows it all and follows it;
-- **the loop** (M4): the page sends the developer's moves (corrections, approval,
-  answers, changes asked, the wave picked) to the plan's inbox; `next` and `wait` tell
-  the orchestrator what to do, and `launch`, `check`, `question apply` and `cleanup` do
-  it. It is accepted on a real story of 14 leaves;
-- **the instructions and the Claude Code adapter** (M5): two files say all an
-  orchestrator does to plan and to run a story, whatever the AI tool, and two skills
-  give them to Claude Code. A story planned and run by a session that read nothing else
-  is still to come.
+<!-- TODO: add an image of the page's Follow view here, once a capture of it is taken from a demo run. -->
 
-The last section lists what is not built.
+An example of what `pr-tree status` prints, shortened to one leaf and a few of its 14
+steps:
+
+```
+SHOP-42: Order history page; plan approved on 2026-11-27; tool claude-code
+3 leaves: 1 merged, 1 with an agent at work, 1 waiting for you; 1 of 2 slot(s) taken
+
+Your move, in this order:
+  1. answer the question 2.1/1 of the leaf 2.1: Keep 24 columns on mobile? (0: Yes; 1: No, 12)
+
+Leaf 2.1: Order list (ui, SHOP-42, lane Orders); 212 weighted lines, target 300, limit 400; status question
+  [x] 1. Worktree setup (setup): done, observed by command; 1 command(s) passed in 41 s
+  [x] 3. Code and tests (code): done, observed by git; 4 commit(s)
+  [x] 4. Checks (checks): done, observed by command; 2 command(s) passed in 18 s
+  [x] 8. Draft PR and self-review (pr): done, observed by github; #2067 draft, into feature/SHOP-42
+  [x] 10. Final report (report): done, attested by file; 1 question(s) for the developer
+  [ ] 13. Reviewed by you (developer-review): waiting, observed by github; the PR is a draft
+  [ ] 14. Merged (merged): waiting, observed by github; not merged
+```
+
+What is built and what is not is at the end: _What is built_, _Not built yet_.
+
+## The words
+
+| Word                | What it means here                                                                                                                       |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Story               | The ticket to deliver, named by its key (`SHOP-42` in the examples).                                                                     |
+| Leaf                | One piece of the story: one purpose, one branch, one small pull request.                                                                 |
+| Plan                | The story's leaves, with the files each one writes and the leaves it needs. A draft until you approve it.                                |
+| Orchestrator        | The AI session that writes the plan, then launches the agents and checks their work: your Claude Code session.                           |
+| Agent               | A background AI worker that writes one leaf, from its brief.                                                                             |
+| Brief               | The text an agent receives for its leaf. It is all the agent knows.                                                                      |
+| Wave                | Leaves that can be written at the same time. The plan proposes waves; you pick the leaves to start.                                      |
+| Lane                | A group of leaves that share no file with the leaves of other lanes.                                                                     |
+| Slot                | One place for an agent at work. The number of slots is how many agents work at the same time.                                            |
+| Gate                | The command an agent runs before it opens its pull request. It passes only when every earlier step has its proof.                        |
+| Follow-up           | More work on a leaf whose agent finished: changes you asked for, an answer to apply.                                                     |
+| Feature branch      | The branch the leaves' pull requests go into when the story has several leaves. It goes into the main branch with one last pull request. |
+| Stacked             | Said of a leaf started from the branch of a leaf it needs, before that leaf's pull request is merged.                                    |
+| Drift               | What departs from the plan (a file outside the leaf's own, a size over the estimate). It is named, and never blocks.                     |
+| Main checkout       | The folder you cloned your repo into, as opposed to the worktrees added to it.                                                           |
+| Observed / attested | Two levels of proof. Observed: a script saw it in Git or on GitHub, or ran the command. Attested: a model wrote a file a script checked. |
 
 ## Install
 
@@ -252,19 +282,18 @@ before each step.
 
 ```
 pr-tree init                                   once per repo
-pr-tree plan init NC-1499 --title "…" --specs <specs.md>…
+pr-tree plan init SHOP-42 --title "…" --specs <specs.md>…
    … the orchestrator reads plan-brief.md and the code, and fills plan.json …
-pr-tree plan render NC-1499                    until no rule is broken
-pr-tree snapshot NC-1499                       the developer opens snapshot.html
+pr-tree plan render SHOP-42                    until no rule is broken
+pr-tree snapshot SHOP-42                       the developer opens snapshot.html
    … they paste the page's corrections in the conversation; the orchestrator applies
      them to plan.json, renders with --corrected <leaf> for each corrected leaf, and
      writes the page again …
-pr-tree plan approve NC-1499 --authorization "<the developer's own words>"
+pr-tree plan approve SHOP-42 --authorization "<the developer's own words>"
 ```
 
-- **The sources are approved specs files**, as the skill `figma-component-specs` writes
-  them: a file without its line `Approved by the developer on <date>` is refused. Each
-  is copied into the plan folder. Jira is not read yet: `--title` names the story.
+- **The sources are approved specs files** (see _The specs file of a story_): a draft
+  is refused. Each is copied into the plan folder. Jira is not read yet: `--title` names the story.
 - **`plan render` checks the plan against the rules** and lists every broken one with
   its id (`F2 (2.3, 4.1): …`). The rules, each in one sentence, are in `plan-brief.md`
   and in `scripts/lib/planRules/ruleCatalog.mjs`: what a leaf says by itself (L1 to L6,
@@ -293,8 +322,8 @@ pr-tree plan approve NC-1499 --authorization "<the developer's own words>"
 
 ```
 pr-tree serve                the developer opens the address it prints
-pr-tree status NC-1499       the same state as text, for the orchestrator
-pr-tree snapshot NC-1499     the same page as one file, not live
+pr-tree status SHOP-42       the same state as text, for the orchestrator
+pr-tree snapshot SHOP-42     the same page as one file, not live
 ```
 
 - **The page has two views**: _Plan_, the one of the previous section, and _Follow_.
@@ -304,12 +333,12 @@ pr-tree snapshot NC-1499     the same page as one file, not live
   answer to apply, the orchestrator's check, its CI running or to run again, a feature
   branch's CI failed, a leaf to merge first, a retarget, or else the leaf's status). A
   reviewed pull request whose CI failed, with nothing else under way, is the developer's
-  move: a counted card « CI en échec » says it cannot be merged as it is, and its panel
+  move: a counted card "CI failed" says it cannot be merged as it is, and its panel
   asks for changes. A pull request to review or
   to merge is not the developer's move while their review comment or request for changes
   on it waits for the orchestrator. A pull request the developer reviewed is theirs to
   merge unless one of those is under way: its card then names the steps the agent left
-  undone (« étapes non faites : Captures dans la PR, Vérifications »). Then the tree of the
+  undone ("steps not done: Captures in the PR, Checks"). Then the tree of the
   leaves under the branch each targets, with one mark per step and the leaf's status;
   and, for the leaf picked, each step with its proof and what departs from the plan.
 - **The server changes nothing in the repo nor on GitHub**: it runs no command of the settings. It writes files of its own, `github.json`, `github-review-threads.json`, `review-comments.json` and `server.json`, the inbox items a page sends it (see _Files_), and the number of agents at a time the page's settings set (`POST /api/preferences/agents-at-a-time` writes `agentsAtATime` in `.pr-tree/local/preferences.json`, then computes the state of every story again; that address is written to, never read). `POST /api/plans/<story>/inbox` takes 1 to 20 items as JSON, checks each as `inbox add` does, keeps all or none, answers with the time it kept them, and computes the state again at once for the pages that listen. The page it gives sends there the corrections of the plan and its approval ("Send the corrections", "Approve"): the bar says what was sent, shows the server's reason when it refuses, and falls back on the text to paste in the conversation when the server does not answer. In the Follow view, the panel of a leaf answers each question its agent asked (an option, the developer's own words, or both) and asks for changes on its pull request while it is open and no agent works on it; each is sent alone, and in `snapshot.html` each is a text to paste in the conversation. "Yours" also lists the plan's questions to decide and the plan to approve (a click shows the Plan view), and the wave to pick: the leaves that can be launched, each with its box, the wave `next` proposes ticked (the first leaves up to the free slots, one per exclusive resource), and "Launch these leaves"; once sent, a note names the leaves the orchestrator is to launch, until it has. What waits in the inbox is not asked twice: no approval while corrections or an approval wait, no second request for changes on a leaf, no second pick of leaves. When the plan is changed or approved while the page is open, the page says it shows the earlier one and offers to load it again. It answers on this machine only (`127.0.0.1`), to requests that carry the
@@ -321,7 +350,7 @@ pr-tree snapshot NC-1499     the same page as one file, not live
   what waits for me" fades the rows with nothing for the developer, "without merged
   leaves" removes them, "drift only" fades the rows without a drift.
 - **A clone with several plans** gets their list at the server's address; a story's
-  page links back to it. With one plan, the address opens it. `?story=NC-1499` names one.
+  page links back to it. With one plan, the address opens it. `?story=SHOP-42` names one.
 - **A leaf is launched** when its plan is approved, the leaves it needs are merged (or
   it is stacked on one whose PR is open), a slot is free (the developer's preference
   `agentsAtATime`, read each time the state is computed) and no agent
@@ -339,7 +368,7 @@ pr-tree snapshot NC-1499     the same page as one file, not live
   concerns a leaf not launched yet is carried by that leaf's brief at its launch; a
   follow-up launched with `--question` carries the question and its answer.
 - **Review comments**: the developer may also answer in the review threads of a leaf's
-  open pull request, where the orchestrator asked with numbered options (« 1 »), or ask
+  open pull request, where the orchestrator asked with numbered options ("1"), or ask
   for a change there. Everything is posted under the developer's GitHub account, agents
   included, so **every comment an agent or the orchestrator posts starts with « 🤖 »**,
   quoted or in italics or not (`> 🤖 _AI-generated…_` counts). A comment by the pull
@@ -408,7 +437,7 @@ every reason.
 | `step <id> start`                                                                  | agent                   | marks the start of a step whose proof is a file, so that it shows as running                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `findings <simplify\|review> <file>`                                               | agent                   | checks a findings file and keeps it as the step's proof                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `gate`                                                                             | agent                   | exits with 0 only when every step before the PR is done for the current commit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `pr-context`                                                                       | agent                   | prints a "where we are" block (no brief asks to paste it in the pull request any more): the ticket, the leaf's place in the plan, the leaves it builds on with their pull requests and what they export, the leaves built on it, and for a stacked pull request what its diff shows; in the settings' `language`                                                                                                                                                                                                                                                                                    |
+| `pr-context`                                                                       | agent                   | prints a "where we are" block (no brief asks to paste it in the pull request): the ticket, the leaf's place in the plan, the leaves it builds on with their pull requests and what they export, the leaves built on it, and for a stacked pull request what its diff shows; in the settings' `language`                                                                                                                                                                                                                                                                                             |
 | `report <file>`                                                                    | agent                   | checks the final report against the diff and the findings, and keeps it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `check <leaf> [--story <story>] [--file <check.json> [--usage <name>=<number>,…]]` | orchestrator            | prints what to read of a leaf whose agent reported (each existing file it changed, the report's soft spots, the questions, the unexplained threads); with `--file`, checks the `check.json` the orchestrator wrote and keeps it, ends a follow-up at work on the leaf, and with `--usage` notes what its agent cost                                                                                                                                                                                                                                                                                 |
 | `status <story> [--json]`                                                          | anyone                  | prints what waits for the developer, then each leaf with its status, its checklist and its drift; `--json` prints the computed state                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -684,6 +713,26 @@ npx playwright install firefox   # once, for the next command
 npm run e2e           # the page in Firefox; not part of the coverage figure
 ```
 
+## What is built
+
+The full design is in [SPEC.md](SPEC.md). The first five steps of its build plan are done:
+
+- **the core**: an agent records its steps from its worktree, a gate refuses the PR
+  while a step is missing, and `status` prints each leaf's checklist;
+- **the plan**: a story's plan is started from approved specs, checked against 21
+  rules, shown to the developer in a page, and approved with their own words;
+- **following, read-only**: the pull requests are read from GitHub, each leaf gets
+  a status, what waits for the developer is listed in order, what departs from the plan
+  is named, and a page served on the developer's machine shows it all and follows it;
+- **the loop**: the page sends the developer's moves (corrections, approval,
+  answers, changes asked, the wave picked) to the plan's inbox; `next` and `wait` tell
+  the orchestrator what to do, and `launch`, `check`, `question apply` and `cleanup` do
+  it. It is accepted on a real story of 14 leaves;
+- **the instructions and the Claude Code adapter**: two files say all an
+  orchestrator does to plan and to run a story, whatever the AI tool, and two skills
+  give them to Claude Code. A story planned and run by a session that read nothing else
+  is still to come.
+
 ## Not built yet
 
 - **Starting the agent is not pr-tree's act**: `launch` prepares the leaf and prints the
@@ -694,7 +743,7 @@ npm run e2e           # the page in Firefox; not part of the coverage figure
 - **Jira is not read**: a plan starts from specs files only, and any ticket is taken for
   a leaf.
 - **The plan is not reviewed by a fresh agent** before the developer reads it (`plan
-review`, rule V1).
+review`).
 - **The page's notifications are not built.**
 - **GitHub is read for the pull requests of the plan's branches only**: a PR opened
   outside the plan is not seen. Reviews and threads are read up to 50 per PR, checks up
