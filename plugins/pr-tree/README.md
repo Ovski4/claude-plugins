@@ -36,16 +36,126 @@ In Claude Code:
 
 Then start a new session: the plugin loads when a session starts.
 
+## What it needs
+
+| Needed                           | Why                                                                                                                                |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Node 20 or later                 | To run the command. It uses Node's standard library only.                                                                          |
+| Git                              | Every state of a leaf's code is read from its branch.                                                                              |
+| `.pr-tree/settings.json`         | The repo's packages and their setup and check commands.                                                                            |
+| `.pr-tree/local/` ignored by Git | The plans and the proofs live there, in the main checkout only; `init` adds it to `.git/info/exclude`, which each clone runs once. |
+| `gh`, signed in                  | To read the pull requests. Without it, everything else works.                                                                      |
+| An approved specs file per story | What a plan is cut from: see _The specs file of a story_.                                                                          |
+
+### The settings of your repo
+
+The first `/pr-tree:pr-tree-plan` in a repo writes two files and stops, for you to
+complete them:
+
+- **`.pr-tree/settings.json`** starts with no package. Declare each part of the repo
+  that agents will work in, with the commands that prepare a fresh worktree (`setup`)
+  and those that prove a change (`checks`):
+
+  ```json
+  {
+    "mainBranch": "main",
+    "packages": {
+      "web": {
+        "path": "apps/web",
+        "setup": ["npm ci"],
+        "checks": ["npx vitest run {testFiles}", "npx eslint {files}"]
+      }
+    }
+  }
+  ```
+
+  Keep the `tools` and `defaultTool` entries the file came with. `{testFiles}` and
+  `{files}` are replaced by the files the leaf changed. Every field is in _Settings_.
+
+- **`.pr-tree/brief-fixed.md`** is the text every agent's brief is built from. Keep its
+  slots in braces (`{leaf}`, `{steps}`…), which a script fills from the plan, and write
+  around them what an agent must know of your repo: its conventions, how to run it,
+  what never to touch.
+
+Commit both files: everyone who works on the repo shares them. Then ask Claude to run
+`pr-tree settings check`, which lists what is wrong in either.
+
+### The specs file of a story
+
+A plan is cut from one or more **approved specs files**: Markdown files that say what
+the story builds, one section per part.
+
+```markdown
+# Week planning
+
+Approved by the developer on 2026-11-26
+
+## DayTimeline — To create
+
+What the component shows and does…
+
+## WeekHeader — To adapt
+
+What changes in it…
+```
+
+pr-tree reads two things in them:
+
+- **the line `Approved by the developer on <YYYY-MM-DD>`**, at the start of a line. A
+  file without it is a draft, and is refused. That line is yours to write, or to have
+  written by approving the file in the tool that made it: Claude does not approve a
+  specs file in your place;
+- **the `## <name> — <verdict>` headings**: each is a part of the story that a leaf can
+  name. The verdict says what the code has of it ("To create", "To adapt").
+
+The skill `figma-component-specs` (plugin `figma-component-inventory` of this
+marketplace) writes such a file from a Figma screen. A file written by hand is taken
+the same way. Give files that sit in folders with different names: each is copied into
+the plan under its folder's name (`week-planning/specs.md` becomes `week-planning.md`).
+
 ## Use it in Claude Code
 
 In a repo that has no `.pr-tree/settings.json` yet, the first `/pr-tree:pr-tree-plan` writes
-one and stops: you declare your packages in it, with their setup and check commands
-(see Settings). Then, for a story:
+one and stops: you declare your packages in it (see _The settings of your repo_). Then,
+for a story:
 
 | Command                                                | What Claude does                                                                                                                                                                                                                                           |
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/pr-tree:pr-tree-plan <story> [approved specs file]…` | Reads the specs and the code, writes the plan, has it checked, and gives you the page where you correct and approve it.                                                                                                                                    |
 | `/pr-tree:pr-tree-run <story>`                         | Launches one background agent per leaf you pick, checks each report, carries your answers and your review comments to follow-up agents, and cleans up after each merge. Once the plan is approved, you pick the leaves to start, answer, review and merge. |
+
+### Your first story
+
+`<story>` is the key of your ticket, such as `SHOP-42`.
+
+1. **Plan.** `/pr-tree:pr-tree-plan <story> <specs file>`. Claude reads the specs and
+   the code, cuts the story into leaves, and gives you the address of a page served on
+   your machine.
+2. **Correct and approve**, in the page's _Plan_ view. Read each leaf and its brief,
+   tick it, answer the questions the plan asks, and write what you want changed: "Send
+   the corrections" hands it to Claude, which changes the plan and shows it again. Once
+   every leaf is ticked, "Approve" sends your approval with one sentence, your
+   authorization: what the agents may do for this plan (commit, push, open draft pull
+   requests). Every brief quotes it.
+3. **Run.** `/pr-tree:pr-tree-run <story>`. From here the page's _Follow_ view lists
+   under "Yours" what waits for you, in the order to take it.
+4. **Pick the leaves to start**: tick them, then "Launch these leaves". Each gets one
+   agent, in a worktree and on a branch of its own, which ends with a draft pull
+   request. Two agents work at the same time by default.
+5. **Answer** the questions an agent could not settle, in the leaf's panel.
+6. **Review** each pull request once its agent reported and Claude checked the report.
+   To ask for changes, submit a review on GitHub or use the leaf's panel: one more
+   agent makes them. When you are satisfied, mark the pull request "ready for review":
+   that is what counts it as reviewed.
+7. **Merge** it once its checks pass. Claude never merges a pull request and never
+   marks one ready.
+8. **Finish.** After each merge, Claude removes the leaf's worktree, and the leaves
+   that waited for it can start. When the leaves went to a feature branch, Claude opens
+   that branch's pull request into the main branch, as a draft, once they are all
+   merged: you review and merge it like the others.
+
+You can end the session and come back later: `/pr-tree:pr-tree-run <story>` takes the
+story up where it stands.
 
 Each skill is a few lines: it tells Claude to read `instructions/plan.md` or
 `instructions/run.md`, which hold every rule of the job, then says how their words are
@@ -62,20 +172,40 @@ Two rules run through everything:
   on GitHub, or ran the command itself. _Attested_: a model wrote a file whose form a script checked,
   and whose fields are cross-checked wherever a script can compute them.
 
-## What it needs
+## Running the command yourself
 
-| Needed                           | Why                                                                                                                                |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Node 20 or later                 | To run the command. It uses Node's standard library only.                                                                          |
-| Git                              | Every state of a leaf's code is read from its branch.                                                                              |
-| `.pr-tree/settings.json`         | The repo's packages and their setup and check commands.                                                                            |
-| `.pr-tree/local/` ignored by Git | The plans and the proofs live there, in the main checkout only; `init` adds it to `.git/info/exclude`, which each clone runs once. |
-| `gh`, signed in                  | To read the pull requests. Without it, everything else works.                                                                      |
+In Claude Code you never type the command: the two skills run it, and start the page's
+server for you. Everywhere else in this README, `pr-tree <arguments>` stands for:
 
-The command is `bin/pr-tree.mjs`. It runs from anywhere inside the clone or one of its
-worktrees, and always reads and writes the plans in the **main checkout**.
+```
+node <plugin folder>/bin/pr-tree.mjs <arguments>
+```
+
+`/plugin install` puts the plugin folder in
+`~/.claude/plugins/cache/ovski4/pr-tree/<version>/`.
+
+To get a real `pr-tree` command in your terminal, clone this repository with Git and
+link the package once:
+
+```
+git clone https://github.com/Ovski4/claude-plugins.git
+cd claude-plugins/plugins/pr-tree
+npm link
+```
+
+`pr-tree` then runs the `bin/pr-tree.mjs` of that clone, so a `git pull` there updates
+it.
+
+Run the command from anywhere inside your repo or one of its worktrees: it always reads
+and writes the plans in your repo's **main checkout**, the folder you cloned, as opposed
+to the worktrees added to it.
 
 ## Try it
+
+Four demos play pr-tree in a throwaway repo, without Claude and without a real pull
+request. They need a copy of this repository cloned with Git
+(`git clone https://github.com/Ovski4/claude-plugins.git`), and are run from the root
+folder of that clone.
 
 ```
 plugins/pr-tree/tests/demo/plan-demo.sh
