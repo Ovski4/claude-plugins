@@ -3,6 +3,8 @@
 // the leaf's package; checks: those of each package the leaf changed a file of, on its
 // own files) or the command the plan gives for the leaf (smoke), and records the run.
 // The agent passes no command of its own.
+import fs from "node:fs"
+import path from "node:path"
 import {
   CommandFailure,
   EXIT_CODE_CONFIGURED_COMMAND_FAILED,
@@ -74,6 +76,8 @@ export const runCommand = {
         packageName,
         changedFiles,
         trackedFiles,
+        readTrackedFile: (trackedFile) =>
+          fs.readFileSync(path.join(worktree.root, trackedFile), "utf8"),
         slot: launch.slot,
         firstPorts: settings.agentSlots.ports,
       })

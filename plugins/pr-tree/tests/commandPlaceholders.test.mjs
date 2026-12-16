@@ -29,6 +29,7 @@ const LEAF_FACTS = {
     "src/month.test.ts",
     "other/day timeline.test.tsx",
   ],
+  readTrackedFile: () => "",
   slot: 1,
   firstPorts: { storybook: 6008, vite: 5173 },
 }
@@ -54,6 +55,43 @@ test("the files are those that still exist, the test files those changed or besi
       "port.storybook": "6008",
       "port.vite": "5173",
     },
+  )
+})
+
+test("a test file of the changed file's folder or the folder above it that names it by a relative path is a test file of the area", () => {
+  /** @type {Record<string, string>} */
+  const textOfFile = {
+    "auth/auth.test.ts": [
+      'await import("./cases/login.js")',
+      'import { other } from "./cases/logout.js"',
+    ].join("\n"),
+    "auth/session.test.ts": 'import { a } from "./cases/logout.js"',
+    "billing/invoice.test.ts": 'import { a } from "../auth/cases/login.js"',
+  }
+  const readFiles = /** @type {string[]} */ ([])
+  const values = buildPlaceholderValues({
+    ...LEAF_FACTS,
+    changedFiles: [
+      {
+        path: "auth/cases/login.ts",
+        change: "modified",
+        addedLines: 4,
+      },
+    ],
+    trackedFiles: [
+      "auth/cases/login.ts",
+      "auth/auth.test.ts",
+      "auth/session.test.ts",
+      "billing/invoice.test.ts",
+    ],
+    readTrackedFile: (trackedFile) => {
+      readFiles.push(trackedFile)
+      return textOfFile[trackedFile] ?? ""
+    },
+  })
+  assert.deepEqual(
+    [values.testFiles, readFiles],
+    ["'auth/auth.test.ts'", ["auth/auth.test.ts", "auth/session.test.ts"]],
   )
 })
 
