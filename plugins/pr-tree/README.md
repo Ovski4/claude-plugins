@@ -49,24 +49,25 @@ What is built and what is not is at the end: _What is built_, _Not built yet_.
 
 ## The words
 
-| Word                | What it means here                                                                                                                       |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Story               | The ticket to deliver, named by its key (`SHOP-42` in the examples).                                                                     |
-| Leaf                | One piece of the story: one purpose, one branch, one small pull request.                                                                 |
-| Plan                | The story's leaves, with the files each one writes and the leaves it needs. A draft until you approve it.                                |
-| Orchestrator        | The AI session that writes the plan, then launches the agents and checks their work: your Claude Code session.                           |
-| Agent               | A background AI worker that writes one leaf, from its brief.                                                                             |
-| Brief               | The text an agent receives for its leaf. It is all the agent knows.                                                                      |
-| Wave                | Leaves that can be written at the same time. The plan proposes waves; you pick the leaves to start.                                      |
-| Lane                | A group of leaves that share no file with the leaves of other lanes.                                                                     |
-| Slot                | One place for an agent at work. The number of slots is how many agents work at the same time.                                            |
-| Gate                | The command an agent runs before it opens its pull request. It passes only when every earlier step has its proof.                        |
-| Follow-up           | More work on a leaf whose agent finished: changes you asked for, an answer to apply.                                                     |
-| Feature branch      | The branch the leaves' pull requests go into when the story has several leaves. It goes into the main branch with one last pull request. |
-| Stacked             | Said of a leaf started from the branch of a leaf it needs, before that leaf's pull request is merged.                                    |
-| Drift               | What departs from the plan (a file outside the leaf's own, a size over the estimate). It is named, and never blocks.                     |
-| Main checkout       | The folder you cloned your repo into, as opposed to the worktrees added to it.                                                           |
-| Observed / attested | Two levels of proof. Observed: a script saw it in Git or on GitHub, or ran the command. Attested: a model wrote a file a script checked. |
+| Word                | What it means here                                                                                                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Story               | The ticket to deliver, named by its key (`SHOP-42` in the examples).                                                                                                                                   |
+| Leaf                | One piece of the story: one purpose, one branch, one small pull request.                                                                                                                               |
+| Plan                | The story's leaves, with the files each one writes and the leaves it needs. A draft until you approve it.                                                                                              |
+| Orchestrator        | The AI session that writes the plan, then launches the agents and checks their work: your Claude Code session.                                                                                         |
+| Agent               | A background AI worker that writes one leaf, from its brief.                                                                                                                                           |
+| Brief               | The text an agent receives for its leaf. It is all the agent knows.                                                                                                                                    |
+| Wave                | Leaves that can be written at the same time. The plan proposes waves; you pick the leaves to start.                                                                                                    |
+| Lane                | A group of leaves that share no file with the leaves of other lanes.                                                                                                                                   |
+| Package             | A part of the repo with its own folder and its own setup and check commands: one app, service or library of a monorepo, or the whole repo when it holds a single project. Each leaf is written in one. |
+| Slot                | One place for an agent at work. The number of slots is how many agents work at the same time.                                                                                                          |
+| Gate                | The command an agent runs before it opens its pull request. It passes only when every earlier step has its proof.                                                                                      |
+| Follow-up           | More work on a leaf whose agent finished: changes you asked for, an answer to apply.                                                                                                                   |
+| Feature branch      | The branch the leaves' pull requests go into when the story has several leaves. It goes into the main branch with one last pull request.                                                               |
+| Stacked             | Said of a leaf started from the branch of a leaf it needs, before that leaf's pull request is merged.                                                                                                  |
+| Drift               | What departs from the plan (a file outside the leaf's own, a size over the estimate). It is named, and never blocks.                                                                                   |
+| Main checkout       | The folder you cloned your repo into, as opposed to the worktrees added to it.                                                                                                                         |
+| Observed / attested | Two levels of proof. Observed: a script saw it in Git or on GitHub, or ran the command. Attested: a model wrote a file a script checked.                                                               |
 
 ## Install
 
@@ -85,7 +86,7 @@ Then start a new session: the plugin loads when a session starts.
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Node 20 or later                 | To run the command. It uses Node's standard library only.                                                                          |
 | Git                              | Every state of a leaf's code is read from its branch.                                                                              |
-| `.pr-tree/settings.json`         | The repo's packages and their setup and check commands.                                                                            |
+| `.pr-tree/settings.json`         | The repo's packages (see _The settings of your repo_) and their setup and check commands.                                          |
 | `.pr-tree/local/` ignored by Git | The plans and the proofs live there, in the main checkout only; `init` adds it to `.git/info/exclude`, which each clone runs once. |
 | `gh`, signed in                  | To read the pull requests. Without it, everything else works.                                                                      |
 | An approved specs file per story | What a plan is cut from: see _The specs file of a story_.                                                                          |
@@ -93,33 +94,56 @@ Then start a new session: the plugin loads when a session starts.
 ### The settings of your repo
 
 The first `/pr-tree:pr-tree-plan` in a repo writes two files and stops, for you to
-complete them:
+complete them: `.pr-tree/settings.json` and `.pr-tree/brief-fixed.md`.
 
-- **`.pr-tree/settings.json`** starts with no package. Declare each part of the repo
-  that agents will work in, with the commands that prepare a fresh worktree (`setup`)
-  and those that prove a change (`checks`):
+**`.pr-tree/settings.json` declares the packages of your repo.** A package is a part of
+the repo that has its own folder, and its own commands to install it and to check it.
+The word comes from monorepos, the repos that hold several apps, services or libraries:
+each of them is a package. It is not a package you install with npm.
 
-  ```json
-  {
-    "mainBranch": "main",
-    "packages": {
-      "web": {
-        "path": "apps/web",
-        "setup": ["npm ci"],
-        "checks": ["npx vitest run {testFiles}", "npx eslint {files}"]
-      }
+pr-tree needs them because each leaf is written in one package: that is how it knows
+which commands prepare the leaf's worktree (`setup`) and which ones prove its change
+(`checks`). The file starts with no package.
+
+In a monorepo, declare each package agents will work in:
+
+```json
+{
+  "mainBranch": "main",
+  "packages": {
+    "web": {
+      "path": "apps/web",
+      "setup": ["npm ci"],
+      "checks": ["npx vitest run {testFiles}", "npx eslint {files}"]
+    },
+    "api": {
+      "path": "services/api",
+      "setup": ["npm ci"],
+      "checks": ["npx vitest run {testFiles}"]
     }
   }
-  ```
+}
+```
 
-  Keep the `tools` and `defaultTool` entries the file came with. `{testFiles}` and
-  `{files}` are replaced by the files the leaf changed. Every field is in
-  [Settings](docs/settings.md).
+A repo that holds one single project has one package, its root folder:
 
-- **`.pr-tree/brief-fixed.md`** is the text every agent's brief is built from. Keep its
-  slots in braces (`{leaf}`, `{steps}`…), which a script fills from the plan, and write
-  around them what an agent must know of your repo: its conventions, how to run it,
-  what never to touch.
+```json
+{
+  "mainBranch": "main",
+  "packages": {
+    "app": { "path": ".", "setup": ["npm ci"], "checks": ["npm test"] }
+  }
+}
+```
+
+Keep the `tools` and `defaultTool` entries the file came with. `{testFiles}` and
+`{files}` are replaced by the files the leaf changed. Every field is in
+[Settings](docs/settings.md).
+
+**`.pr-tree/brief-fixed.md` is the text every agent's brief is built from.** Keep its
+slots in braces (`{leaf}`, `{steps}`…), which a script fills from the plan, and write
+around them what an agent must know of your repo: its conventions, how to run it, what
+never to touch.
 
 Commit both files: everyone who works on the repo shares them. Then ask Claude to run
 `pr-tree settings check`, which lists what is wrong in either.
@@ -230,7 +254,7 @@ node <plugin folder>/bin/pr-tree.mjs <arguments>
 `~/.claude/plugins/cache/ovski4/pr-tree/<version>/`.
 
 To get a real `pr-tree` command in your terminal, clone this repository with Git and
-link the package once:
+link it once:
 
 ```
 git clone https://github.com/Ovski4/claude-plugins.git
