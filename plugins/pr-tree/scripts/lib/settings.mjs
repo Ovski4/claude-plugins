@@ -314,7 +314,7 @@ export function readSettings(mainCheckout) {
   const settingsFile = path.join(mainCheckout, SETTINGS_PATH)
   if (!fs.existsSync(settingsFile))
     throw new CommandFailure(
-      `${SETTINGS_PATH} is missing in ${mainCheckout}. Create it: "{}" is enough to start, and the README of pr-tree describes every field.`,
+      `${SETTINGS_PATH} is missing in ${mainCheckout}. Create it: "{}" is enough to start, and docs/settings.md of pr-tree describes every field.`,
       EXIT_CODE_NOT_USABLE,
     )
   const { problems, settings } = parseSettings(

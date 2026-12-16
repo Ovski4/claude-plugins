@@ -64,7 +64,7 @@ test("settings that cannot be used stop every command with code 2 and every reas
   assert.deepEqual(repo.runPrTree("", "settings", "check"), {
     exitCode: 2,
     output: "",
-    errorOutput: `.pr-tree/settings.json is missing in ${repo.root}. Create it: "{}" is enough to start, and the README of pr-tree describes every field.\n`,
+    errorOutput: `.pr-tree/settings.json is missing in ${repo.root}. Create it: "{}" is enough to start, and docs/settings.md of pr-tree describes every field.\n`,
   })
 
   repo.write(".pr-tree/settings.json", {})
