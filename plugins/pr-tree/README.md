@@ -321,85 +321,164 @@ pr-tree plan approve SHOP-42 --authorization "<the developer's own words>"
 ## Following a story
 
 ```
-pr-tree serve                the developer opens the address it prints
+pr-tree serve                you open the address it prints
 pr-tree status SHOP-42       the same state as text, for the orchestrator
 pr-tree snapshot SHOP-42     the same page as one file, not live
 ```
 
-- **The page has two views**: _Plan_, the one of the previous section, and _Follow_.
-  Follow shows what waits for the developer, in the order to take it, then, greyed and
-  left out of the count, every other open pull request tagged with what it waits for (an
-  agent at work, an answer to the developer's review comment, a follow-up to launch, an
-  answer to apply, the orchestrator's check, its CI running or to run again, a feature
-  branch's CI failed, a leaf to merge first, a retarget, or else the leaf's status). A
-  reviewed pull request whose CI failed, with nothing else under way, is the developer's
-  move: a counted card "CI failed" says it cannot be merged as it is, and its panel
-  asks for changes. A pull request to review or
-  to merge is not the developer's move while their review comment or request for changes
-  on it waits for the orchestrator. A pull request the developer reviewed is theirs to
-  merge unless one of those is under way: its card then names the steps the agent left
-  undone ("steps not done: Captures in the PR, Checks"). Then the tree of the
-  leaves under the branch each targets, with one mark per step and the leaf's status;
-  and, for the leaf picked, each step with its proof and what departs from the plan.
-- **The server changes nothing in the repo nor on GitHub**: it runs no command of the settings. It writes files of its own, `github.json`, `github-review-threads.json`, `review-comments.json` and `server.json`, the inbox items a page sends it (see _Files_), and the number of agents at a time the page's settings set (`POST /api/preferences/agents-at-a-time` writes `agentsAtATime` in `.pr-tree/local/preferences.json`, then computes the state of every story again; that address is written to, never read). `POST /api/plans/<story>/inbox` takes 1 to 20 items as JSON, checks each as `inbox add` does, keeps all or none, answers with the time it kept them, and computes the state again at once for the pages that listen. The page it gives sends there the corrections of the plan and its approval ("Send the corrections", "Approve"): the bar says what was sent, shows the server's reason when it refuses, and falls back on the text to paste in the conversation when the server does not answer. In the Follow view, the panel of a leaf answers each question its agent asked (an option, the developer's own words, or both) and asks for changes on its pull request while it is open and no agent works on it; each is sent alone, and in `snapshot.html` each is a text to paste in the conversation. "Yours" also lists the plan's questions to decide and the plan to approve (a click shows the Plan view), and the wave to pick: the leaves that can be launched, each with its box, the wave `next` proposes ticked (the first leaves up to the free slots, one per exclusive resource), and "Launch these leaves"; once sent, a note names the leaves the orchestrator is to launch, until it has. What waits in the inbox is not asked twice: no approval while corrections or an approval wait, no second request for changes on a leaf, no second pick of leaves. When the plan is changed or approved while the page is open, the page says it shows the earlier one and offers to load it again. It answers on this machine only (`127.0.0.1`), to requests that carry the
-  token of the address it printed. One server per clone: a second `serve` prints the
-  address of the first. A server started again keeps its token (it is kept in `server.json`), so the address stays valid and can be bookmarked: a page left open connects again when the server comes back on the same port, and says it is disconnected otherwise. `serve --new-token` draws a new token; a page left open with the earlier one then says the server was started again.
-- **The page follows by itself.** While a page is open on a story, the server reads its
-  state again every 10 seconds and sends it when it changed. GitHub is asked at most once per `github.pollSeconds` (60 by default): one request for the pull requests of all the branches, and one more per open pull request marked ready (or labelled), for the last push of its branch. The review threads of the open pull requests are asked at most once per `github.reviewCommentPollSeconds` (30 by default), in one request.
-- **The Follow tree has three display choices**, kept by the browser per plan: "only
-  what waits for me" fades the rows with nothing for the developer, "without merged
-  leaves" removes them, "drift only" fades the rows without a drift.
-- **A clone with several plans** gets their list at the server's address; a story's
-  page links back to it. With one plan, the address opens it. `?story=SHOP-42` names one.
-- **A leaf is launched** when its plan is approved, the leaves it needs are merged (or
-  it is stacked on one whose PR is open), a slot is free (the developer's preference
-  `agentsAtATime`, read each time the state is computed) and no agent
-  at work holds an exclusive resource it uses. A launch is live, and holds its slot,
-  until a report is accepted for it or the orchestrator ends it; in a repo that turned
-  the report step off, until its PR is opened and reviewed by its author.
-- **When GitHub cannot be read**, what was read before stays shown, with when it was
-  read and when the next try comes: each failed try doubles the wait, up to 5 minutes.
+The page has two views: _Plan_, the one of the previous section, and _Follow_, which
+this section describes. From top to bottom, Follow shows what waits for you, the other
+open pull requests, the tree of the leaves, and the leaf you picked.
+
+### What waits for you
+
+"Yours" lists your moves in the order to take them: the questions to answer, then the
+pull requests to merge, then those to review once their agent reported. A review is
+tagged quick when other leaves wait for it and it is under `quickReviewUnder` lines.
+
+- **The plan's own moves** are listed there too: its questions to decide and the plan to
+  approve (a click shows the Plan view).
+- **The leaves to start**: the leaves that can be launched, each with its box, and
+  "Launch these leaves". The wave `next` proposes is ticked: the first leaves up to the
+  free slots, one per exclusive resource. Once sent, a note names the leaves the
+  orchestrator is to launch, until it has.
+- **A pull request to review or to merge is not your move** while your review comment
+  or your request for changes on it waits for the orchestrator.
+- **A pull request you reviewed is yours to merge**, unless something is under way on
+  it. Its card names the steps the agent left undone ("steps not done: Captures in the
+  PR, Checks").
+- **A reviewed pull request whose CI failed**, with nothing else under way, is your
+  move: a counted card "CI failed" says it cannot be merged as it is, and its panel asks
+  for changes.
+- **Nothing is asked twice**: while corrections or an approval wait in the inbox, no
+  approval is offered; nor a second request for changes on a leaf, nor a second pick of
+  leaves.
+
+Under them, greyed and left out of the count, comes every other open pull request,
+tagged with what it waits for: an agent at work, an answer to your review comment, a
+follow-up to launch, an answer to apply, the orchestrator's check, its CI running or to
+run again, a feature branch's CI failed, a leaf to merge first, a retarget, or else the
+leaf's status.
+
+### The tree of the leaves
+
+The leaves are drawn under the branch each targets, with one mark per step and the
+leaf's status. For the leaf you pick, a panel shows each step with its proof, and what
+departs from the plan.
+
+- **Three display choices**, kept by the browser per plan: "only what waits for me"
+  fades the rows with nothing for you, "without merged leaves" removes them, "drift
+  only" fades the rows without a drift.
 - **A leaf's status** is one of: planned, blocked (it needs leaves that are not merged),
   launchable, running, reported, question, to review, reviewed, mergeable, reviewed with
   its CI failed, merged, failed.
-- **A question** an agent could not settle comes with its report. While it waits (for the
-  developer's answer, then for the orchestrator to say how it applied it), the leaf's
-  status is "question" and its review is not the developer's move. An answer that
-  concerns a leaf not launched yet is carried by that leaf's brief at its launch; a
-  follow-up launched with `--question` carries the question and its answer.
-- **Review comments**: the developer may also answer in the review threads of a leaf's
-  open pull request, where the orchestrator asked with numbered options ("1"), or ask
-  for a change there. Everything is posted under the developer's GitHub account, agents
-  included, so **every comment an agent or the orchestrator posts starts with « 🤖 »**,
-  quoted or in italics or not (`> 🤖 _AI-generated…_` counts). A comment by the pull
-  request's author that does not is the developer's. It waits for the orchestrator
-  while its thread is not resolved, no « 🤖 » comment follows it, and it is not marked
-  handled with `review-comment done`. Comments written before the plan's threads were
-  first read wait only when they answer a « 🤖 » comment, so that a review of earlier
-  days does not wait all at once.
-- **A review is handed over when it is submitted**: the comments of a review the
-  developer started and has not submitted ("Start a review" on GitHub) are not read at
-  all, so they are in no count, in no item, and on no page. Once the developer clicks
-  "Submit review" they arrive together: `next` and `wait` print **one `review-comment`
-  item per pull request**, with each comment's file, line, thread and earlier comments.
-  The orchestrator answers the questions in their threads, gives all the changes asked
-  to **one** follow-up agent (`launch <leaf> --follow-up`, one commit per comment is
-  fine), never one agent per comment, and marks the comments handled with one
-  `review-comment done <story> <id> <id>…`.
-- **A follow-up ends with the orchestrator's check**: its brief ends with the run of the
-  leaf's checks, and asks for a report only when a question is left for the developer.
-  When `check <leaf> --file` accepts the check of the pull request's last commit while
-  the follow-up is at work, it ends that launch and says so; `--usage` on the same
-  command notes what the agent cost. `launch <leaf> --end` is for a launch that must end
-  without a check.
-- **What waits for the developer** is the questions to answer, then the pull requests to merge, then those to review
-  once their agent reported; a review is tagged quick when other leaves wait for it and
-  it is under `quickReviewUnder` lines.
 - **Drift** is what departs from the plan, named and never blocking: a file outside the
-  leaf's own, a size over 1.5 times the estimate, over the target or over the limit, a PR on the wrong
-  branch or not opened as a draft, a step done before an earlier one, a commit subject
-  outside `commitPattern`, a push after the developer's review, a leaf whose entry
+  leaf's own, a size over 1.5 times the estimate, over the target or over the limit, a
+  PR on the wrong branch or not opened as a draft, a step done before an earlier one, a
+  commit subject outside `commitPattern`, a push after your review, a leaf whose entry
   changed since the approval, a stack too deep.
+
+### What the page sends
+
+- **In the Plan view**, "Send the corrections" and "Approve" send the corrections of
+  the plan and its approval. The bar says what was sent, shows the server's reason when
+  it refuses, and falls back on the text to paste in the conversation when the server
+  does not answer.
+- **In the Follow view**, the panel of a leaf answers each question its agent asked (an
+  option, your own words, or both), and asks for changes on its pull request while it is
+  open and no agent works on it. Each is sent alone. In `snapshot.html`, each is a text
+  to paste in the conversation.
+- **The page's settings** (the cog) set how many agents work at the same time.
+- **When the plan is changed or approved while the page is open**, the page says it
+  shows the earlier one and offers to load it again.
+
+### When a leaf is launched
+
+A leaf is launched when its plan is approved, the leaves it needs are merged (or it is
+stacked on one whose PR is open), a slot is free (your preference `agentsAtATime`, read
+each time the state is computed) and no agent at work holds an exclusive resource it
+uses.
+
+A launch is live, and holds its slot, until a report is accepted for it or the
+orchestrator ends it. In a repo that turned the report step off: until its PR is opened
+and reviewed by its author.
+
+### Questions
+
+A question an agent could not settle comes with its report. While it waits (for your
+answer, then for the orchestrator to say how it applied it), the leaf's status is
+"question" and its review is not your move.
+
+An answer that concerns a leaf not launched yet is carried by that leaf's brief at its
+launch. A follow-up launched with `--question` carries the question and its answer.
+
+### Review comments
+
+- **You may also answer on GitHub**, in the review threads of a leaf's open pull
+  request, where the orchestrator asked with numbered options ("1"), or ask for a change
+  there.
+- **Every comment an agent or the orchestrator posts starts with « 🤖 »**, quoted or in
+  italics or not (`> 🤖 _AI-generated…_` counts): everything is posted under your GitHub
+  account, agents included, and that mark is what tells their comments from yours. A
+  comment by the pull request's author without it is yours.
+- **Your comment waits for the orchestrator** while its thread is not resolved, no
+  « 🤖 » comment follows it, and it is not marked handled with `review-comment done`.
+- **Comments written before the plan's threads were first read** wait only when they
+  answer a « 🤖 » comment, so that a review of earlier days does not wait all at once.
+- **A review is handed over when it is submitted.** The comments of a review you
+  started and have not submitted ("Start a review" on GitHub) are not read at all: they
+  are in no count, in no item, and on no page. Once you click "Submit review" they
+  arrive together: `next` and `wait` print **one `review-comment` item per pull
+  request**, with each comment's file, line, thread and earlier comments.
+- **One follow-up per review.** The orchestrator answers the questions in their
+  threads, gives all the changes asked to **one** follow-up agent
+  (`launch <leaf> --follow-up`, one commit per comment is fine), never one agent per
+  comment, and marks the comments handled with one
+  `review-comment done <story> <id> <id>…`.
+
+### Follow-ups
+
+A follow-up ends with the orchestrator's check: its brief ends with the run of the
+leaf's checks, and asks for a report only when a question is left for you.
+
+When `check <leaf> --file` accepts the check of the pull request's last commit while the
+follow-up is at work, it ends that launch and says so; `--usage` on the same command
+notes what the agent cost. `launch <leaf> --end` is for a launch that must end without a
+check.
+
+### The server
+
+- **It answers on this machine only** (`127.0.0.1`), to requests that carry the token
+  of the address it printed.
+- **One server per clone**: a second `serve` prints the address of the first.
+- **The address stays valid**, and can be bookmarked: a server started again keeps its
+  token, which is kept in `server.json`. A page left open connects again when the server
+  comes back on the same port, and says it is disconnected otherwise.
+  `serve --new-token` draws a new token; a page left open with the earlier one then says
+  the server was started again.
+- **A clone with several plans** gets their list at the server's address; a story's
+  page links back to it. With one plan, the address opens it. `?story=SHOP-42` names
+  one.
+- **The page follows by itself.** While a page is open on a story, the server reads its
+  state again every 10 seconds and sends it when it changed.
+- **GitHub is asked at most once per `github.pollSeconds`** (60 by default): one request
+  for the pull requests of all the branches, and one more per open pull request marked
+  ready (or labelled), for the last push of its branch. The review threads of the open
+  pull requests are asked at most once per `github.reviewCommentPollSeconds` (30 by
+  default), in one request.
+- **When GitHub cannot be read**, what was read before stays shown, with when it was
+  read and when the next try comes: each failed try doubles the wait, up to 5 minutes.
+- **It changes nothing in the repo nor on GitHub**: it runs no command of the settings.
+  It writes files of its own (`github.json`, `github-review-threads.json`,
+  `review-comments.json` and `server.json`), the inbox items a page sends it (see
+  _Files_), and the number of agents at a time the page's settings set.
+
+The two addresses a page writes to:
+
+| Address                                  | What it does                                                                                                                                                                         |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /api/plans/<story>/inbox`          | Takes 1 to 20 items as JSON, checks each as `inbox add` does, keeps all or none, answers with the time it kept them, and computes the state again at once for the pages that listen. |
+| `POST /api/preferences/agents-at-a-time` | Writes `agentsAtATime` in `.pr-tree/local/preferences.json`, then computes the state of every story again. That address is written to, never read.                                   |
 
 ## Commands
 
