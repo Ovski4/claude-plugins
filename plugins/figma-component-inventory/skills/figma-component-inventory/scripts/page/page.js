@@ -959,6 +959,7 @@ function copyFeedbackText() {
 
 drawHeader()
 const drawnScreens = inventory.screens.map(drawScreen)
+wireSidePanelFold("side-panel-fold")
 wireSettingSwitch("texts-outside-leaves")
 wireSettingSwitch("not-outlined-uses")
 wireSettingSwitch(HIDE_OUT_OF_SCOPE_SWITCH_ID, () => {

@@ -69,11 +69,24 @@ export function parseFigmaUrl(url) {
 }
 
 /**
+ * Whether the node is a layer inside an instance: its id is the path from the instance placed on
+ * the canvas down to the layer, "I87:91461;585:20047".
+ * @param {string} nodeId in the API's form
+ */
+export const isLayerInsideInstance = (nodeId) => nodeId.startsWith("I")
+
+/**
+ * The link that opens a node in Figma. Figma only opens nodes placed on the canvas: a link to a
+ * layer inside an instance lands on the file's first page. Such a layer gets the link of the
+ * instance on the canvas that holds it: "I87:91461;585:20047" opens 87:91461.
  * @param {string} fileKey
  * @param {string} nodeId in the API's form, "87:91461"
  */
 export function buildFigmaNodeUrl(fileKey, nodeId) {
-  return `${FIGMA_SITE}/design/${fileKey}/?node-id=${encodeURIComponent(nodeId.replace(/:/g, "-"))}`
+  const nodeOnCanvasId = isLayerInsideInstance(nodeId)
+    ? nodeId.slice(1).split(";")[0]
+    : nodeId
+  return `${FIGMA_SITE}/design/${fileKey}/?node-id=${nodeOnCanvasId.replace(/:/g, "-")}`
 }
 
 /**

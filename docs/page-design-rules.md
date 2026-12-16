@@ -243,6 +243,10 @@ Use the variables of `pageBase.css`, never a raw colour for these roles:
 - The state of a button is in an ARIA attribute the CSS reads (`aria-selected` for a tab,
   `aria-pressed` for a toggle, `aria-current` for a node of a tree), not in a class alone.
 - A text shown on hover is also shown on focus.
+- A native control drawn another way (a radio button shown as a filled label) is put out
+  of sight, never removed with `display: none`: removed, the keyboard cannot reach it.
+  What stands for it is outlined while the control holds the focus.
+- While a dialog is open, Tab and Shift+Tab stay inside it.
 
 ## Before handing a page over
 

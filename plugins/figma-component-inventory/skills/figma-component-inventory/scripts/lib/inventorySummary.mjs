@@ -8,7 +8,7 @@ import {
   nameScreens,
   titleInventory,
 } from "./inventoryWording.mjs"
-import { buildFigmaNodeUrl } from "./figma.mjs"
+import { buildFigmaNodeUrl, isLayerInsideInstance } from "./figma.mjs"
 import { listScreenNumbers } from "./mergeScreens.mjs"
 import { groupByJudgement, VERDICT_KEYS } from "./verdicts.mjs"
 
@@ -73,7 +73,7 @@ export function buildInventorySummary({
             hasSeveralScreens && screenNumbers.length < screens.length
               ? `, ${nameScreens(screenNumbers, translateForWrittenFiles)}`
               : ""
-          const figmaLink = `[node](${buildFigmaNodeUrl(fileKey, firstNodeId)})`
+          const figmaLink = `[${isLayerInsideInstance(firstNodeId) ? "inside this node" : "node"}](${buildFigmaNodeUrl(fileKey, firstNodeId)})`
           return [
             `- **${nameOutlines(candidate, instances)} ${codeComponent ?? candidate.figmaName}**${codePath ? ` — \`${codePath}\`` : ""} — Figma "${candidate.figmaName}" ×${instances.length}${where} (${figmaLink})`,
             ...(note ? [`  - ${note}`] : []),

@@ -1,0 +1,17 @@
+{
+  "packages": {
+    "frontend": {
+      "path": "services/frontend"
+    }
+  },
+  "exclusiveResources": ["e2e-stack"],
+  "tools": {
+    "claude-code": {
+      "steps": {
+        "simplify": "/simplify",
+        "review": "/code-review medium"
+      }
+    }
+  },
+  "defaultTool": "claude-code"
+}
