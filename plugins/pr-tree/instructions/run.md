@@ -127,7 +127,7 @@ Whatever the developer asks about the plan goes to the inbox first, then to `pla
 - in the page, it arrives as `apply-correction`;
 - in the chat: `pr-tree inbox add <story> --type plan-correction [--leaf <leaf>] --words "<their words>"`, which raises the same item.
 
-Then, as `plan.md` says: change `plan.json` (a launched leaf is locked, so new work is a new leaf), `pr-tree plan render <story>`, `pr-tree inbox done <story> <item>`. The plan is a draft again: no leaf can be launched for the first time, and no feature branch created, until the developer approves it again, with their authorization again (`pr-tree plan approve`, on their item or their own words). Agents at work go on, and a follow-up can still be launched.
+Then, as `plan.md` says: change `plan.json` (a launched leaf is locked, so new work is a new leaf), `pr-tree plan render <story>`, `pr-tree inbox done <story> <item>`. The plan is a draft again until the developer approves the change, which `plan render` lists leaf by leaf: their `approve-plan` item from the page, or, on their own message, `pr-tree plan approve <story> --change "<their words>"`. Their authorization stays: you never give it again in their place. Meanwhile the leaves the change does not touch can still be launched, agents at work go on and a follow-up can still be launched; a leaf added or changed waits for the approval, and so does the creation of a feature branch.
 
 ## 10. The pull request of a feature branch
 

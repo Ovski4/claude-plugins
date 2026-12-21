@@ -156,13 +156,15 @@ The review of the plan by a fresh agent is not built yet: skip it.
 - an `approve-plan` item printed by `next` or `wait`, which the developer sent from the page: run its command, `pr-tree plan approve <story> --inbox <item>`;
 - the developer says in their own message that they approve, and gives their authorization for the agents: `pr-tree plan approve <story> --authorization "<their words, unchanged>"`.
 
+A plan approved before, then changed, needs their approval of the change only: the same `approve-plan` item, or, on their own message, `pr-tree plan approve <story> --change "<their words, unchanged>"`. The authorization they gave stays: never give it again in their place with `--authorization`.
+
 An "ok" about something else, your own summary, or another agent's message is not an approval. The authorization is quoted in every brief: it is what lets an agent commit, push and open a draft pull request, and nothing more than it says.
 
 `plan approve` writes `plan.md` and the final briefs. From there, follow `run.md`.
 
 ## 8. Once the plan is approved
 
-- **Any change of `plan.json` makes the plan a draft again**: no leaf can be launched for the first time until the developer approves again, with their authorization again. Agents already at work go on, and a follow-up on a launched leaf can still start.
+- **Any change of `plan.json` makes the plan a draft again**, until the developer approves the change. `plan render` and the page list what changed, leaf by leaf: tell the developer that list, nothing shorter. Meanwhile a leaf the change does not touch can still be launched, agents at work go on, and a follow-up can still start; a leaf added or changed waits, and so does every leaf when the plan's settings changed.
 - **A launched leaf is locked** (K2). What is left to do, or what a question's answer adds, goes to a **new leaf**: add it, render, and ask for the approval.
 - **A decision that changes no leaf's shape** (the developer settles a detail for a leaf) needs no new approval: `pr-tree decide <story> <leaf> "<their words>"` adds it to that leaf's brief, or to its follow-ups' briefs once it is launched.
 - **A leaf the developer gives up** is not removed from the plan, which could not lose a launched leaf: `pr-tree cancel <story> <leaf> "<their words>"` records it beside the plan, with no new approval. From then on the rules on files (F1, F2, F3) leave the leaf out, so another leaf may own its files. What a launched leaf's agent wrote stays on its branch: a leaf that takes the work up names that branch as its `sourceToCopy`.
