@@ -182,6 +182,24 @@ test("F1 and F2: no file is created twice, nor owned by two leaves that could be
       "F1 4.2,4.3: services/frontend/src/dayTimeline.test.tsx is created by several leaves: 4.2, 4.3",
     ],
   )
+  // A leaf may create the file a leaf the developer gave up was to create.
+  assert.deepEqual(
+    listProblems(
+      buildPlanWith({}, [
+        {
+          ...WEEK_GRID_LEAF,
+          owns: [
+            {
+              path: "services/frontend/src/dayTimeline.test.tsx",
+              change: "create",
+            },
+          ],
+        },
+      ]),
+      { cancelledLeafIds: ["4.2"] },
+    ),
+    [],
+  )
   assert.deepEqual(
     listProblems(
       buildPlanWith({}, [

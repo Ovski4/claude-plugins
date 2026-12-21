@@ -41,7 +41,9 @@ export function listFileProblems({ plan, facts, leafById, neededIdsOfLeaf }) {
   /** @type {import("../planRules.mjs").PlanProblem[]} */
   const problemsOfSharedPaths = [...ownersOfPath].flatMap(([path, owners]) => {
     const creatorIds = owners
-      .filter(({ change }) => change === "create")
+      .filter(
+        ({ leaf, change }) => change === "create" && !isMergedOrCancelled(leaf),
+      )
       .map(({ leaf }) => leaf.id)
     if (creatorIds.length > 1)
       return [

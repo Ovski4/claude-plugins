@@ -67,7 +67,10 @@ test("cancel records that the developer gave a leaf up, launched or not, and the
     `${notCancelled}- its pull request #2105 is merged\n`,
   )
   answerPullRequest({ state: "CLOSED" })
-  assert.equal(cancel("4.2", "Covered by NC-1672.").exitCode, 0)
+  assert.equal(
+    cancel("4.2", "Covered by NC-1672.").output,
+    "The leaf 4.2 is cancelled, in the developer's words: « Covered by NC-1672. » It stays in the plan, and the plan is unchanged.\nWhat its agent wrote stays on the branch NC-1520-day-timeline. A leaf that takes its work up names that branch as its sourceToCopy, with what to leave out of it.\n",
+  )
 
   const cancellations = readLeafCancellations(planFolder)
   assert.deepEqual(

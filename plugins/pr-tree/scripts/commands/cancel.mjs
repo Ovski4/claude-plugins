@@ -4,7 +4,8 @@
 // cancelled once no agent works on it and its pull request, if it has one, is closed
 // without being merged. A cancelled leaf no longer counts: the leaves that need it
 // stop waiting for it, its files are free for other leaves, and its feature branch
-// does not wait for its merge.
+// does not wait for its merge. What a launched leaf's agent wrote stays on its branch,
+// for a leaf that takes its work up.
 import {
   EXIT_CODE_NOT_USABLE,
   failOnProblems,
@@ -68,6 +69,7 @@ export const cancelCommand = {
     const idsOfLeavesNeedingIt = plan.leaves
       .filter((leaf) => leaf.needs.includes(leafId))
       .map((leaf) => leaf.id)
+    const branchOfItsCode = leafState?.launch.branch ?? null
     print(
       [
         `The leaf ${leafId} is cancelled, in the developer's words: « ${reason.trim()} » It stays in the plan, and the plan is unchanged.`,
@@ -76,6 +78,11 @@ export const cancelCommand = {
               `These leaves need it and no longer wait for it: ${idsOfLeavesNeedingIt.join(", ")}. Check with the developer that each can be written without it.`,
             ]
           : []),
+        ...(branchOfItsCode === null
+          ? []
+          : [
+              `What its agent wrote stays on the branch ${branchOfItsCode}. A leaf that takes its work up names that branch as its sourceToCopy, with what to leave out of it.`,
+            ]),
       ].join("\n"),
     )
   },
