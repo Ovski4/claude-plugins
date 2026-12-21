@@ -17,8 +17,8 @@ import { findStepOfChecklist } from "./stepCatalog.mjs"
  * wrote in the review threads of a leaf's open pull request, answers to the
  * orchestrator's questions there or requests of their own; one item holds every
  * comment of the pull request that waits. `check-report`: an
- * agent reported and nobody checked its work. `rerun-ci`: a check of a pull request was
- * cancelled. `launch-follow-up`: the developer asked for changes on a leaf they read.
+ * agent reported and nobody checked its work. `rerun-ci`: a check of the last commit of a
+ * pull request was cancelled, and no agent is at work on it. `launch-follow-up`: the developer asked for changes on a leaf they read.
  * `launch`: they picked a leaf to launch and a slot is free. `offer-wave`: a slot is
  * free, leaves can be launched and none is picked. `open-integration-pr`: every leaf of
  * a feature branch is merged and the branch has no pull request. `cleanup`: a merged
@@ -180,12 +180,17 @@ export function buildOrchestratorQueue(facts) {
           reason: `the agent of the leaf ${leaf.id} reported, and its work is not checked at the last commit of its pull request #${leaf.pr.number}`,
           action: `pr-tree check ${leaf.id} --story ${story}`,
         })
-      if (leaf.pr?.state === "open" && stateOfStep("ci") === "cancelled")
+      // While an agent is at work on the leaf, its next push runs the checks again.
+      if (
+        leaf.pr?.state === "open" &&
+        stateOfStep("ci") === "cancelled" &&
+        !leaf.launch.live
+      )
         items.push({
           type: "rerun-ci",
           leaf: leaf.id,
           reason: `a check of the pull request #${leaf.pr.number} of the leaf ${leaf.id} was cancelled`,
-          action: buildRerunAction(leaf.launch.branch),
+          action: buildRerunAction(leaf.launch.branch, leaf.pr.headCommit),
         })
     }
     const integration = group.integration
@@ -197,7 +202,7 @@ export function buildOrchestratorQueue(facts) {
         type: "rerun-ci",
         leaf: null,
         reason: `a check of the pull request #${integration.pr.number} of ${group.branch} was cancelled`,
-        action: buildRerunAction(group.branch),
+        action: buildRerunAction(group.branch, integration.pr.headCommit),
       })
   }
   // The sort keeps the order the items were found in within a type.
@@ -210,11 +215,13 @@ export function buildOrchestratorQueue(facts) {
 
 /**
  * @param {string | null} branch the head of the pull request whose check was cancelled
+ * @param {string} headCommit the last commit of that pull request: a cancelled run of a
+ *   commit it replaced is left alone
  * @returns {string} how to start the cancelled run again: GitHub's answer kept by
  *   pr-tree names the checks, not their runs
  */
-const buildRerunAction = (branch) =>
-  `gh run list --branch ${branch} --status cancelled, then for each run: gh run rerun <run>`
+const buildRerunAction = (branch, headCommit) =>
+  `gh run list --branch ${branch} --commit ${headCommit} --status cancelled, then for each run it lists: gh run rerun <run>`
 
 /**
  * One item for every comment of the developer that waits on one pull request: the

@@ -181,9 +181,9 @@ test("the plan's changes come first, then its approval, the answers to apply, th
       "9. check-report: the agent of the leaf 2 reported, and its work is not checked at the last commit of its pull request #2102",
       "   Do: pr-tree check 2 --story NC-1499",
       "10. rerun-ci: a check of the pull request #2102 of the leaf 2 was cancelled",
-      "   Do: gh run list --branch NC-1434-seed-serial-selection --status cancelled, then for each run: gh run rerun <run>",
+      "   Do: gh run list --branch NC-1434-seed-serial-selection --commit 10e7f9c91a7209a0f723fccf607189070c7a786a --status cancelled, then for each run it lists: gh run rerun <run>",
       "11. rerun-ci: a check of the pull request #2110 of feature/NC-1499 was cancelled",
-      "   Do: gh run list --branch feature/NC-1499 --status cancelled, then for each run: gh run rerun <run>",
+      "   Do: gh run list --branch feature/NC-1499 --commit 10e7f9c91a7209a0f723fccf607189070c7a786a --status cancelled, then for each run it lists: gh run rerun <run>",
     ].join("\n"),
   )
 })
@@ -418,7 +418,7 @@ test("a feature branch whose leaves are all merged asks for its pull request, un
   )
 })
 
-test("an approval is acted on only when it is of the plan as it is; a merged pull request asks for no check to run again; no slot is given when more agents work than the plan lets", () => {
+test("an approval is acted on only when it is of the plan as it is; a merged pull request asks for no check to run again, nor does one an agent is at work on; no slot is given when more agents work than the plan lets", () => {
   const draft = buildStackedPlan({ approval: undefined })
   const neverLaunched = {
     2: FACTS_OF_LEAF_NEVER_LAUNCHED,
@@ -463,6 +463,18 @@ test("an approval is acted on only when it is of the plan as it is; a merged pul
           },
         },
       }).filter((line) => line.includes("rerun-ci")),
+      // The next push of an agent at work runs the checks again.
+      describeQueueOf({
+        plan: stackedPlan,
+        factsOfLeaves: {
+          ...neverLaunched,
+          2: buildFactsOfReportedLeaf(
+            "2",
+            { checks: CANCELLED_CHECKS },
+            { report: null },
+          ),
+        },
+      }).filter((line) => line.includes("rerun-ci")),
       // Two agents at work, when the developer lowered the agents at a time to one.
       describeQueueOf({
         plan: buildStackedPlan({
@@ -487,6 +499,7 @@ test("an approval is acted on only when it is of the plan as it is; a merged pul
         "1. approve-plan: the developer approved the plan, which changed since",
         "   Do: pr-tree inbox done NC-1499 20261127T084500000Z-00-plan-approved-a1b2c3; then ask the developer to read the plan as it is and approve it again",
       ],
+      [],
       [],
       [],
     ],
