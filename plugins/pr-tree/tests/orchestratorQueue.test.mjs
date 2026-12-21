@@ -4,7 +4,11 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { hashPlan } from "../scripts/lib/approval.mjs"
-import { describeOrchestratorQueue } from "../scripts/lib/orchestratorQueue.mjs"
+import {
+  describeOrchestratorQueue,
+  listItemsNotShownYet,
+  nameOrchestratorItem,
+} from "../scripts/lib/orchestratorQueue.mjs"
 import { buildCheckRun, buildPrFacts } from "./support/githubFixtures.mjs"
 import { buildInboxItem } from "./support/inboxFixtures.mjs"
 import {
@@ -531,6 +535,36 @@ test("an agent whose dates cannot be read, or lie in the future, is not said to 
       [],
       "1. open-integration-pr: every leaf of feature/NC-1499 is merged, and the branch has no open pull request into main",
     ],
+  )
+})
+
+test("an item not shown yet is told by its type, its leaf, its reason and what to run; an agent that left no trace stays the same item as the minutes pass", () => {
+  /**
+   * @param {number} minutes
+   * @returns {import("../scripts/lib/orchestratorQueue.mjs").OrchestratorItem}
+   */
+  const buildStalledItem = (minutes) => ({
+    type: "stalled",
+    leaf: "2",
+    reason: `the agent of the leaf 2 left no commit and no recorded run for ${minutes} minutes`,
+    action: "look at the agent",
+  })
+  /**
+   * @param {string} questionId
+   * @returns {import("../scripts/lib/orchestratorQueue.mjs").OrchestratorItem}
+   */
+  const buildAnswerItem = (questionId) => ({
+    type: "apply-answer",
+    leaf: "2",
+    reason: `the developer answered the question ${questionId}`,
+    action: "act on the answer",
+  })
+  assert.deepEqual(
+    listItemsNotShownYet(
+      [buildStalledItem(20), buildAnswerItem("2/1")].map(nameOrchestratorItem),
+      [buildStalledItem(40), buildAnswerItem("2/1"), buildAnswerItem("2/2")],
+    ),
+    [buildAnswerItem("2/2")],
   )
 })
 
