@@ -67,6 +67,8 @@ const TEXT_KEYS_TO_APPROVE_A_CHANGE = {
  *   takes a state the server sent
  * @property {() => Promise<void>} handOverCorrections
  * @property {(leafId: string | null) => void} pickLeaf
+ * @property {(leafId: string) => void} showLeaf picks a leaf of the plan and brings its
+ *   row of the breakdown into view
  * @property {(hash: string, isTicked: boolean) => void} tickLeaf
  * @property {() => void} pointNextCheck
  * @property {(correction: import("./corrections.mjs").Correction, options?: { whileTyping?: boolean }) => void} setCorrection
@@ -107,6 +109,16 @@ function findFocusedControl() {
         ),
       }
     : null
+}
+
+/** @param {string} leafId a leaf the breakdown has a row for */
+function bringRowOfLeafIntoView(leafId) {
+  const rowOfLeaf = /** @type {Element} */ (
+    [...document.querySelectorAll("tr[data-leaf]")].find(
+      (row) => row.getAttribute("data-leaf") === leafId,
+    )
+  )
+  rowOfLeaf.scrollIntoView({ block: "center" })
 }
 
 /**
@@ -234,6 +246,10 @@ export function showPlanView(pageData, translate) {
       view.pointedLeafId = null
       draw()
     },
+    showLeaf(leafId) {
+      view.pickLeaf(leafId)
+      bringRowOfLeafIntoView(leafId)
+    },
     tickLeaf(hash, isTicked) {
       view.tickedHashes = [
         ...view.tickedHashes.filter((tickedHash) => tickedHash !== hash),
@@ -254,12 +270,7 @@ export function showPlanView(pageData, translate) {
       view.pickedLeafId = null
       view.pointedLeafId = nextCheck.leafId
       draw()
-      const rowOfLeaf = /** @type {Element} */ (
-        [...document.querySelectorAll("tr[data-leaf]")].find(
-          (row) => row.getAttribute("data-leaf") === nextCheck.leafId,
-        )
-      )
-      rowOfLeaf.scrollIntoView({ block: "center" })
+      bringRowOfLeafIntoView(nextCheck.leafId)
     },
     setCorrection: (correction, options) =>
       changeCorrections(setCorrection(view.corrections, correction), options),

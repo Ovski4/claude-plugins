@@ -604,6 +604,18 @@
 .node-status.launchable {
   color: var(--text-muted);
 }
+/* From a leaf of the Follow view to its row of the plan: a link, not one more button. */
+.show-in-plan {
+  display: block;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .developers-move {
   display: inline-block;
   margin: 0 0 4px;

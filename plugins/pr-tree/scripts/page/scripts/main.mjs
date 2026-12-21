@@ -41,7 +41,10 @@ export function startPage() {
   writeNamedTexts(translate)
   showHeader(pageData, language, translate)
   const planView = showPlanView(pageData, translate)
-  const followView = showFollowView(pageData, language, translate)
+  const followView = showFollowView(pageData, language, translate, (leafId) => {
+    getElement("tab-plan").click()
+    planView.showLeaf(leafId)
+  })
   // One plans before one follows: the page opens on the plan until it is approved.
   showViewTabs(pageData.approval.state === "approved" ? "follow" : "plan")
 

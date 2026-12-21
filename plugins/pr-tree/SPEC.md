@@ -1542,7 +1542,7 @@ The `pick-wave` card is different: it lists the launchable leaves with a checkbo
 
 **Panel** of the picked leaf, in this order:
 
-1. Title; status.
+1. Title; a link "Show in the plan", which opens the Plan view with the leaf picked and its row of the breakdown in view (none for a leaf the plan this page was drawn from does not hold); status.
 2. Facts: ticket, PR (number, draft or ready or merged, link), branch → base, worktree, needs (each with met or not), "mergeable now" or what it waits for, launch (slot, since when, last activity; "silent for 25 min" when stalled), and its cost when the tool reported it (tokens, duration).
 3. **The developer's move**, when there is one: the question with its context, its options as buttons with the agent's recommended one first and marked, a field for their own words, and the designer draft when there is one; or "Open #2066 on GitHub" with one line saying what marks the review as done ("Mark it ready for review when you are satisfied"); or "Open #2063 to merge it".
 4. **Steps of the agent** (1–9) then **After the agent** (10–13): per step its mark, the step's name **in the plan's tool** (§ 7.2), its state in words, and its proof line (§ 16.5).

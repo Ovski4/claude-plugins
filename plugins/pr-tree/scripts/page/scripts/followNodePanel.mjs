@@ -139,11 +139,18 @@ function drawLeafNode(view, leaf) {
   const move = DEVELOPER_MOVE_OF_LEAF_STATUS[leaf.status] ?? null
   /** @param {string} content */
   const text = (content) => document.createTextNode(content)
+  const showInPlan = createElement("button", {
+    type: "button",
+    className: "show-in-plan",
+    text: translate("node.showInPlan"),
+  })
+  showInPlan.addEventListener("click", () => view.showLeafInPlan(leaf.id))
   return [
     createElement("h2", {
       className: "section-heading panel-leaf",
       text: `${leaf.id} · ${leaf.title}`,
     }),
+    view.leafIdsOfPagePlan.includes(leaf.id) ? showInPlan : null,
     createElement("p", {
       className: `node-status ${leaf.status}`,
       text: describeLeafStatus(leaf, labelOfStep, translate),

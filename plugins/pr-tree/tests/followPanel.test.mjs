@@ -215,3 +215,29 @@ test("the panel of a feature branch gives its pull request, its steps and the le
     "0 agent au travail sur 2 · PR mergées : 3 sur 3 · 5 écarts avec le plan",
   )
 })
+
+test("the panel of a leaf links to its row of the plan, which the Plan view then shows picked", async () => {
+  const page = await openPage({ pageData: buildFollowPageData() })
+  page.find('tr[data-followed-leaf="3"] .node-pick').click()
+  assert.equal(page.get("plan-view").hidden, true)
+  assert.equal(page.find(".show-in-plan").textContent, "Voir dans le plan")
+  page.find(".show-in-plan").click()
+  assert.equal(page.get("plan-view").hidden, false)
+  assert.equal(page.get("follow-view").hidden, true)
+  assert.equal(
+    page.find('tr[data-leaf="3"] .leaf-pick').getAttribute("aria-current"),
+    "true",
+  )
+})
+
+test("a leaf added to the plan since the page was drawn has no link to the plan", async () => {
+  const pageData = buildFollowPageData()
+  const page = await openPage({
+    pageData: {
+      ...pageData,
+      leaves: pageData.leaves.filter((leaf) => leaf.id !== "3"),
+    },
+  })
+  page.find('tr[data-followed-leaf="3"] .node-pick').click()
+  assert.equal(page.findAll(".show-in-plan").length, 0)
+})

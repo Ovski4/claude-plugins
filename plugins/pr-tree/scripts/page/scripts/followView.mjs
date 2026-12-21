@@ -63,6 +63,10 @@ import { createInboxHandOver, isKeptInState } from "./sendToInbox.mjs"
  *   lets go of it when it is the one picked; null lets go of whatever is picked
  * @property {(node: FollowNode) => void} showNode picks a node and brings its panel
  *   into view
+ * @property {(leafId: string) => void} showLeafInPlan opens the Plan view on a leaf of
+ *   the plan this page was drawn from
+ * @property {string[]} leafIdsOfPagePlan the leaves of the plan this page was drawn
+ *   from: the state followed may hold others, added to the plan since
  * @property {(eventName: string, data: any) => void} receiveEvent takes an event of the
  *   server's stream
  * @property {() => void} showCut the stream was cut; the page listens again
@@ -103,9 +107,11 @@ function describeWhatIsWrong({ state, problem, translate, words }) {
  * @param {import("../../lib/planPage.mjs").PageData} pageData
  * @param {import("../pageTexts.mjs").PageLanguage} language the one the page is read in
  * @param {import("../pageTexts.mjs").Translate} translate
+ * @param {(leafId: string) => void} showLeafInPlan opens the Plan view on a leaf of the
+ *   page's plan
  * @returns {FollowView}
  */
-export function showFollowView(pageData, language, translate) {
+export function showFollowView(pageData, language, translate, showLeafInPlan) {
   const { follow } = pageData
   // The page's title without the count of what waits for the developer.
   const pageTitle = document.title
@@ -223,6 +229,8 @@ export function showFollowView(pageData, language, translate) {
       keep(filtersKey, JSON.stringify(view.filters))
       draw()
     },
+    showLeafInPlan,
+    leafIdsOfPagePlan: pageData.leaves.map((leaf) => leaf.id),
     pickedNode: null,
     pickNode(node) {
       view.pickedNode = isSameNode(view.pickedNode, node) ? null : node
