@@ -10,6 +10,10 @@ import {
   openPullRequestOfLaunchedLeaf,
   LEAF_BRANCH,
 } from "./launchedLeaf.mjs"
+import {
+  EVIDENCE_OF_SCREEN_QUESTION,
+  registerImageOfScreenQuestion,
+} from "./questionFixtures.mjs"
 import { createRepoWithFilledPlan } from "./repoWithPlan.mjs"
 import { buildReportOfNc1435 } from "./sessionFixtures.mjs"
 
@@ -22,7 +26,8 @@ export const PULL_REQUEST_BODY =
  * @returns {{ repo: import("./temporaryRepo.mjs").TemporaryRepo, openPullRequestAndReport: (reportChanges?: Partial<import("../../scripts/lib/report.mjs").Report>, options?: { isChecked?: boolean }) => void }}
  *   the repo with the gate of the leaf 4.2 open; `openPullRequestAndReport` plays the
  *   agent's last acts (its draft pull request, then its report, which asks no question
- *   unless the test gives some), then the orchestrator's check of them, unless
+ *   unless the test gives some, each then showing what a question of a leaf with a
+ *   screen must), then the orchestrator's check of them, unless
  *   `isChecked` is false. GitHub is asked again
  *   at every reading of the state
  */
@@ -95,8 +100,6 @@ export function createRepoWithLeafReadyForItsPullRequest(testContext) {
       const reportFile = path.join(path.dirname(repo.root), "report.json")
       repo.write(reportFile, {
         ...buildReportOfNc1435(),
-        // The agent settled everything: nothing holds the developer's review back.
-        questions: [],
         // 3 lines, 2 of them in a test file counted half.
         diffLines: 2,
         findings: {
@@ -108,7 +111,12 @@ export function createRepoWithLeafReadyForItsPullRequest(testContext) {
           "services/frontend/src/dayTimeline.tsx",
         ],
         ...reportChanges,
+        questions: (reportChanges.questions ?? []).map((question) => ({
+          ...EVIDENCE_OF_SCREEN_QUESTION,
+          ...question,
+        })),
       })
+      registerImageOfScreenQuestion(repo, worktree)
       runAsAgent("report", reportFile)
       if (!isChecked) return
       // The orchestrator reads what the report cannot prove, and says so.

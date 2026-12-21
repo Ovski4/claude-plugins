@@ -158,7 +158,7 @@ Run \`pr-tree gate\` before opening the PR. Do not open the PR if it fails.`,
   )
   assert.match(
     sections["When in doubt"],
-    /^Stop at that point, finish what the doubt does not affect, and report the question with a title of a few words that names what is to decide, and 2 to 4 concrete options, the one you recommend first\. /,
+    /^Stop at that point, finish what the doubt does not affect, and report the question with a title of a few words that names what is to decide, and 2 to 4 concrete options, the one you recommend first\. A case the design does not draw is such a doubt\. A question shows what it is about, for the developer to decide from the page: at least one image of the screen as it is today \(`pr-tree capture question <image>`, then `images`: `\{ label, file \}`\) and one link to the design concerned \(`links`: `\{ label, url, "kind": "design" \}`\); `pr-tree report` refuses it otherwise\. Other links \(a code line, a PR thread, a ticket\) go in `links`\. When an option takes a few lines to try, try it, attach an image of the screen it gives with the option's index in `option`, then undo the trial: none of it stays in your commits\.$/,
   )
   assert.match(
     sections["Authorization (the developer's own words, for this plan)"],
@@ -174,6 +174,10 @@ test("a leaf without a screen, in a repo that names no tool step and weighs no f
     settings: buildSettings({ lineCap: { weights: [] } }),
   })
   assert.equal("Design (follow the drawing)" in sections, false)
+  assert.match(
+    sections["When in doubt"],
+    / A question shows what it is about, for the developer to decide from the page: at least one text in `excerpts` \(`\{ label, text \}`\): the code concerned, a route's answer before and after, the output of a test or of a command; `pr-tree report` refuses it otherwise\. .+, try it, attach an excerpt of what it gives with the option's index in `option`, then undo the trial: none of it stays in your commits\.$/,
+  )
   // A plan that changed after its approval gives no authorization either.
   const approvedPlan = buildPlan()
   assert.match(

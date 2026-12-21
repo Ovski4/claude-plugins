@@ -13,6 +13,10 @@ import {
   openPullRequestOfLaunchedLeaf,
 } from "./support/launchedLeaf.mjs"
 import { ISO_TIME } from "./support/temporaryRepo.mjs"
+import {
+  EVIDENCE_OF_SCREEN_QUESTION,
+  registerImageOfScreenQuestion,
+} from "./support/questionFixtures.mjs"
 import { buildReportOfNc1435 } from "./support/sessionFixtures.mjs"
 
 const FEATURE_SUBJECT = "feat(frontend): compact day timeline | NC-1520"
@@ -145,8 +149,14 @@ test("findings is refused with code 3 and every broken rule, and with code 2 whe
 test("report compares the agent's report with the diff and the findings, then keeps it", (testContext) => {
   const { repo, worktree, leafFolder, simplifyFindings } =
     createLeafWithTwoCommits(testContext)
+  registerImageOfScreenQuestion(repo, worktree)
   const report = {
     ...buildReportOfNc1435(),
+    // The leaf has a screen: each question shows it, and the design it is about.
+    questions: buildReportOfNc1435().questions.map((question) => ({
+      ...question,
+      ...EVIDENCE_OF_SCREEN_QUESTION,
+    })),
     // 3 lines, 2 of them in a test file counted half.
     diffLines: 2,
     findings: {

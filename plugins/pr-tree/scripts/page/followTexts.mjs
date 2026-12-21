@@ -50,6 +50,11 @@ export const FOLLOW_TEXTS = {
     "questions.rankOfCount": "Question {rank} sur {count}",
     "questions.mark.prepared": "réponse préparée",
     "questions.context": "Pourquoi l'agent demande",
+    "questions.evidence": "Ce que l'agent te montre",
+    "questions.evidence.imageOnServedPage":
+      "Image visible dans la page que donne pr-tree serve",
+    "questions.evidence.trials":
+      "Ce qu'une option montre est un essai de l'agent sur sa branche : ce que ce choix donnerait, pas du code livré.",
     "questions.yourAnswer": "Ta réponse",
     "questions.recommended": "Recommandée par l'agent",
     "questions.words.placeholder":
@@ -327,6 +332,11 @@ export const FOLLOW_TEXTS = {
     "questions.rankOfCount": "Question {rank} of {count}",
     "questions.mark.prepared": "answer prepared",
     "questions.context": "Why the agent asks",
+    "questions.evidence": "What the agent shows you",
+    "questions.evidence.imageOnServedPage":
+      "Image shown in the page pr-tree serve gives",
+    "questions.evidence.trials":
+      "What an option shows is a trial of the agent on its branch: what that choice would give, not delivered code.",
     "questions.yourAnswer": "Your answer",
     "questions.recommended": "Recommended by the agent",
     "questions.words.placeholder":

@@ -42,9 +42,10 @@ scripts/
     countLeafLines.mjs      a leaf's size, and where it stands against the target and the limit
     commandPlaceholders.mjs the placeholders of setup and check commands
     runs.mjs                runs.jsonl; runs the configured commands
-    captures.mjs            the "before" captures
+    captures.mjs            the "before" captures, and the images of a leaf's questions
     findings.mjs            checks a findings file
     report.mjs              checks a report
+    questionEvidence.mjs    what a question of a report shows, and what its leaf's kind asks for
     stepCatalog.mjs         the 14 steps, declared once
     steps/                  the rule of each step
     leafFacts.mjs           everything known of one leaf, read once

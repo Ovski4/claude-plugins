@@ -100,13 +100,19 @@ run run checks
 run run smoke
 run gate
 
+say "The leaf has a screen: the question of its report shows it, from an image registered first"
+printf 'the week today' > "$DEMO/week-today.png"
+run capture question "$DEMO/week-today.png"
+
 say "Steps 8 and 10: without its pull request the report is refused; so is one that lies about its size"
 report() { cat <<JSON
 { "prUrl": "https://github.com/example-org/navixis/pull/2067", "diffLines": $1,
   "exports": [], "tests": ["draws one block per planning slot"],
   "checks": [{ "command": "grep -q HOURS", "result": "passed" }],
   "findings": { "simplify": { "kept": 1, "skipped": 0 }, "review": { "kept": 0, "skipped": 0 } },
-  "questions": [{ "id": "q1", "text": "Keep 24 columns on mobile?", "options": ["Yes", "No, 12"], "recommended": 0 }],
+  "questions": [{ "id": "q1", "text": "Keep 24 columns on mobile?", "options": ["Yes", "No, 12"], "recommended": 0,
+    "images": [{ "label": "The week today, on mobile", "file": "week-today.png" }],
+    "links": [{ "label": "Design of the week", "url": "https://design.example.com/week", "kind": "design" }] }],
   "lockfileChanges": [], "sharedFilesTouched": [],
   "filesTouched": ["services/frontend/src/dayTimeline.test.tsx", "services/frontend/src/dayTimeline.tsx"],
   "unsettledChoices": [], "briefProblems": [] }

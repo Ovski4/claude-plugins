@@ -5,7 +5,9 @@ What `pr-tree serve` runs: where it answers, how often it reads GitHub, what it 
 Part of the reference of [pr-tree](../README.md).
 
 - **It answers on this machine only** (`127.0.0.1`), to requests that carry the token
-  of the address it printed.
+  of the address it printed. The page sends it in a header; the address of an image an
+  agent registered carries it itself, so that the page can show the image and open it in
+  a tab of its own.
 - **One server per clone**: a second `serve` prints the address of the first.
 - **The address stays valid**, and can be bookmarked: a server started again keeps its
   token, which is kept in `server.json`. A page left open connects again when the server

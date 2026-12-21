@@ -21,6 +21,7 @@ import { buildPlansIndexPage } from "./plansIndexPage.mjs"
 import {
   answerApiRequest,
   answerError,
+  isImageAddress,
   isWrittenAddress,
   listPlans,
 } from "./routes.mjs"
@@ -198,9 +199,15 @@ export async function startServer({
     if (request.method !== "GET" && !isWrite)
       return answerError(405, "This server answers reads only.")
     const isPage = address.pathname === "/"
-    const givenToken = isPage
+    const tokenInHeader = request.headers[TOKEN_HEADER]
+    // The page shows an image by its address, in an <img> or in a tab of its own:
+    // neither can send a header, so the address carries the token, as the page's does.
+    const isTokenInAddress =
+      isPage ||
+      (tokenInHeader === undefined && api === "api" && isImageAddress(words))
+    const givenToken = isTokenInAddress
       ? address.searchParams.get("t")
-      : request.headers[TOKEN_HEADER]
+      : tokenInHeader
     if (!isRightToken(givenToken, token))
       return answerError(
         401,

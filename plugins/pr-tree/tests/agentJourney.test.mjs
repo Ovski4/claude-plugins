@@ -12,6 +12,10 @@ import {
   createRepoWithLaunchedLeaf,
   openPullRequestOfLaunchedLeaf,
 } from "./support/launchedLeaf.mjs"
+import {
+  EVIDENCE_OF_SCREEN_QUESTION,
+  registerImageOfScreenQuestion,
+} from "./support/questionFixtures.mjs"
 import { buildReportOfNc1435 } from "./support/sessionFixtures.mjs"
 
 /**
@@ -156,8 +160,14 @@ test("an agent records its steps one by one; the gate opens only when all those 
   )
 
   // Step 10: the report, the agent's last act.
+  registerImageOfScreenQuestion(repo, worktree)
   repo.write(path.join(worktree, "report.json"), {
     ...buildReportOfNc1435(),
+    // The leaf has a screen: each question shows it, and the design it is about.
+    questions: buildReportOfNc1435().questions.map((question) => ({
+      ...question,
+      ...EVIDENCE_OF_SCREEN_QUESTION,
+    })),
     // 3 lines, 2 of them in a test file counted half.
     diffLines: 2,
     findings: {

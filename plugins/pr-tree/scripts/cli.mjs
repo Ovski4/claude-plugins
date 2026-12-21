@@ -8,6 +8,7 @@ import { branchCommand } from "./commands/branch.mjs"
 import { agentsCommand } from "./commands/agents.mjs"
 import { cancelCommand } from "./commands/cancel.mjs"
 import { captureBeforeCommand } from "./commands/captureBefore.mjs"
+import { captureQuestionCommand } from "./commands/captureQuestion.mjs"
 import { checkCommand } from "./commands/check.mjs"
 import { cleanupCommand } from "./commands/cleanup.mjs"
 import { decideCommand } from "./commands/decide.mjs"
@@ -95,6 +96,7 @@ const COMMANDS = {
   cleanup: cleanupCommand,
   run: runCommand,
   "capture before": captureBeforeCommand,
+  "capture question": captureQuestionCommand,
   lines: linesCommand,
   step: stepCommand,
   findings: findingsCommand,

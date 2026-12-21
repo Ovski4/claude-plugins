@@ -1,5 +1,6 @@
 // @ts-check
 // A question a leaf's agent asked in its report, and the same once it is kept.
+import path from "node:path"
 
 /** As the agent writes it in its report. */
 export const ASKED_QUESTION = {
@@ -25,3 +26,30 @@ export const buildQuestion = (id, status) => ({
   recommended: 1,
   status,
 })
+
+/** What a question of a leaf with a screen shows, as `pr-tree report` requires it. */
+export const EVIDENCE_OF_SCREEN_QUESTION = {
+  images: [{ label: "The week today, on a phone", file: "week-on-phone.png" }],
+  links: [
+    {
+      label: "Design of the week",
+      url: "https://design.example.com/week",
+      kind: /** @type {const} */ ("design"),
+    },
+  ],
+}
+
+/**
+ * Plays the agent of a leaf with a screen before it reports a question: registers the
+ * image EVIDENCE_OF_SCREEN_QUESTION names.
+ * @param {import("./temporaryRepo.mjs").TemporaryRepo} repo
+ * @param {string} worktree the leaf's worktree
+ */
+export function registerImageOfScreenQuestion(repo, worktree) {
+  const image = path.join(
+    path.dirname(repo.root),
+    EVIDENCE_OF_SCREEN_QUESTION.images[0].file,
+  )
+  repo.write(image, "the week on a phone")
+  repo.runPrTree(worktree, "capture", "question", image)
+}

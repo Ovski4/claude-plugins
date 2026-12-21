@@ -343,3 +343,127 @@
   font: inherit;
   font-size: 12px;
 }
+/* What the agent shows with a question: the images side by side, the text excerpts, then
+   the links. */
+.question-evidence {
+  margin: 0 0 18px;
+}
+.question-evidence h3 {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.evidence-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.evidence-image,
+.evidence-excerpt {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+.evidence-images .evidence-image {
+  flex: 1 1 240px;
+}
+.evidence-image a {
+  display: block;
+}
+/* An image is shown whole, however large: a click opens it at its own size. */
+.evidence-image img {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  margin: 0 auto;
+  border-radius: 4px;
+}
+.evidence-image-unseen {
+  margin: 0;
+  padding: 16px 10px;
+  border-radius: 4px;
+  background: var(--page-background);
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+.evidence-image figcaption,
+.evidence-excerpt figcaption {
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.evidence-image figcaption {
+  margin-top: 6px;
+}
+.evidence-excerpt {
+  margin-bottom: 10px;
+}
+/* A long excerpt scrolls inside its block, both ways: it stretches neither the dialog
+   nor the card of an option. */
+.evidence-excerpt pre {
+  max-height: 220px;
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: 4px;
+  background: var(--page-background);
+  font:
+    12px/1.5 ui-monospace,
+    monospace;
+}
+.evidence-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+.evidence-link {
+  padding: 4px 10px;
+  border: 1px solid var(--state-waiting);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.evidence-link:hover {
+  border-color: var(--text);
+}
+/* What the agent got by trying an option, in the option's card: the images in a column
+   of their own beside the option's text, the excerpts under it, as wide as the card.
+   Images taller than the text leave their extra height under it, in a third row. */
+.answer-choice:has(> .answer-images) {
+  grid-template-rows: auto auto 1fr;
+  grid-template-columns: 24px minmax(0, 1fr) minmax(0, 260px);
+}
+.answer-images {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  grid-row: 1 / span 3;
+  grid-column: 3;
+}
+.answer-choice > .evidence-excerpt {
+  grid-column: 2 / -1;
+  margin: 4px 0 0;
+}
+.evidence-trials-note {
+  margin: 4px 0 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--page-background);
+  color: var(--text-muted);
+  font-size: 13px;
+}

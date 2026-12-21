@@ -182,6 +182,22 @@ const INSTRUCTION_OF_STEP = {
 }
 
 /**
+ * @param {import("./stepCatalog.mjs").LeafKind} leafKind
+ * @returns {string} what a question of a leaf of that kind shows for the developer to
+ *   decide from the page, as `pr-tree report` requires it, and what to try per option
+ */
+const describeWhatQuestionShows = (leafKind) =>
+  `A question shows what it is about, for the developer to decide from the page: ${
+    leafKind === "ui"
+      ? 'at least one image of the screen as it is today (`pr-tree capture question <image>`, then `images`: `{ label, file }`) and one link to the design concerned (`links`: `{ label, url, "kind": "design" }`)'
+      : "at least one text in `excerpts` (`{ label, text }`): the code concerned, a route's answer before and after, the output of a test or of a command"
+  }; \`pr-tree report\` refuses it otherwise. Other links (a code line, a PR thread, a ticket) go in \`links\`. When an option takes a few lines to try, try it, attach ${
+    leafKind === "ui"
+      ? "an image of the screen it gives"
+      : "an excerpt of what it gives"
+  } with the option's index in \`option\`, then undo the trial: none of it stays in your commits.`
+
+/**
  * @param {BriefFacts} facts
  * @returns {string} the brief of the leaf, in Markdown
  */
@@ -356,10 +372,12 @@ export function buildBrief(facts) {
         : "The developer did not approve this leaf as it is: their authorization is written here when they do. Until then, do not start.",
     forbidden:
       "Forbidden: merging; marking the PR ready for review; pushing any other branch; force-push; `git stash`; writing in the main checkout except through `pr-tree`; touching a file another leaf owns; the issue tracker; the design tool. If a skill still refuses without the developer, do not insist: write the exact command in `heldBack` of the report.",
-    whenInDoubt:
+    whenInDoubt: [
       "Stop at that point, finish what the doubt does not affect, and report the question with a title of a few words that names what is to decide, and 2 to 4 concrete options, the one you recommend first. A case the design does not draw is such a doubt.",
+      describeWhatQuestionShows(leaf.kind),
+    ].join(" "),
     reportFormat:
-      "The fields of the report file: the PR's URL; the size; the files touched; the exported names with their signatures; the test names; the result of each check; the findings of the simplify step and of the review, applied and skipped; every lockfile change to a package this leaf does not own; the existing files touched outside what the leaf owns; the choices this brief did not settle and what you chose; the open questions with their options; what slowed you down or what this brief got wrong, one line each.",
+      "The fields of the report file: the PR's URL; the size; the files touched; the exported names with their signatures; the test names; the result of each check; the findings of the simplify step and of the review, applied and skipped; every lockfile change to a package this leaf does not own; the existing files touched outside what the leaf owns; the choices this brief did not settle and what you chose; the open questions with their options and what each shows; what slowed you down or what this brief got wrong, one line each.",
   })
 }
 
@@ -526,7 +544,7 @@ export const buildFollowUpBrief = ({
           ]
         : []),
       `Reply in the PR threads you settle, each reply starting with « ${AGENT_COMMENT_MARKER} », and resolve them.`,
-      "Only when a question is left for the developer: write a report that asks it, with a title of a few words that names what is to decide, and register it with `pr-tree report <file>`.",
+      `Only when a question is left for the developer: write a report that asks it, with a title of a few words that names what is to decide, and register it with \`pr-tree report <file>\`. ${describeWhatQuestionShows(leaf.kind)}`,
       // Last, whatever the follow-up is for: the leaf's step "checks" is done only by a
       // run on the branch's last commit.
       "Checks, last, on your last commit: `pr-tree run checks`, then `pr-tree gate`. A commit made afterwards asks for them again.",

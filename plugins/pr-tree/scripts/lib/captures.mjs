@@ -1,7 +1,9 @@
 // @ts-check
-// The "before" captures of a ui leaf: the screens as they are before the agent edits any
-// file. The CLI copies them into the leaf's folder and stamps them, so that their being
-// taken before the first change is observed, not claimed.
+// The images an agent registers for its leaf, which the CLI copies into the leaf's
+// folder, where they outlive the worktree. The "before" captures of a ui leaf: the
+// screens as they are before the agent edits any file, stamped so that their being taken
+// before the first change is observed, not claimed. And the images an agent shows with
+// the questions of its report.
 import { createHash } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
@@ -28,6 +30,7 @@ export const CONTENT_TYPE_OF_IMAGE_EXTENSION =
 const IMAGE_EXTENSIONS = Object.keys(CONTENT_TYPE_OF_IMAGE_EXTENSION)
 const BEFORE_CAPTURES_FOLDER = "captures/before"
 const CAPTURES_FILE = "captures.json"
+const QUESTION_IMAGES_FOLDER = "captures/questions"
 
 /** @param {string} file */
 const isImage = (file) =>
@@ -153,3 +156,42 @@ export function locateBeforeCapture(leafFolder, file) {
     ? path.join(leafFolder, BEFORE_CAPTURES_FOLDER, file)
     : null
 }
+
+/**
+ * Copies the images an agent shows with its questions into the leaf's folder, beside
+ * those registered earlier: an image whose name is registered already takes its place.
+ * @param {string} leafFolder
+ * @param {string[]} images absolute paths, each with its own name
+ * @returns {string[]} the names the images are registered under
+ */
+export function registerQuestionImages(leafFolder, images) {
+  const imagesFolder = path.join(leafFolder, QUESTION_IMAGES_FOLDER)
+  fs.mkdirSync(imagesFolder, { recursive: true })
+  return images.map((image) => {
+    const file = path.basename(image)
+    // Read whole, then written: an image given from the folder itself is kept.
+    fs.writeFileSync(path.join(imagesFolder, file), fs.readFileSync(image))
+    return file
+  })
+}
+
+/**
+ * @param {string} leafFolder
+ * @returns {string[]} the names of the images registered for the leaf's questions; none
+ *   when its agent registered none
+ */
+export function listQuestionImages(leafFolder) {
+  const imagesFolder = path.join(leafFolder, QUESTION_IMAGES_FOLDER)
+  return fs.existsSync(imagesFolder) ? fs.readdirSync(imagesFolder).sort() : []
+}
+
+/**
+ * @param {string} leafFolder
+ * @param {string} file an image's name, as a request gives it
+ * @returns {string | null} where the image of that name registered for the leaf's
+ *   questions is kept; null when none is registered under it, whatever the name holds
+ */
+export const locateQuestionImage = (leafFolder, file) =>
+  listQuestionImages(leafFolder).includes(file)
+    ? path.join(leafFolder, QUESTION_IMAGES_FOLDER, file)
+    : null

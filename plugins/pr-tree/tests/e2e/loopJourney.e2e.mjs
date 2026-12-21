@@ -1,11 +1,13 @@
 // @ts-check
 // End to end, the acceptance of the loop: on a story planned and approved with the real
 // commands, the developer picks the wave in the Follow view and the orchestrator
-// launches it through `pr-tree wait`; the leaf's agent asks two questions, the developer
-// answers both at once in the page and the orchestrator applies the answers. The orchestrator only
+// launches it through `pr-tree wait`; the leaf's agent asks two questions and shows what
+// they are about, the developer reads it in the page, answers both at once, and the
+// orchestrator applies the answers. The orchestrator only
 // runs what `wait` tells it to: no state is rebuilt by hand. GitHub is played by the
 // stand-in for `gh`; the page is loaded once. Run with `npm run e2e`.
 import assert from "node:assert/strict"
+import fs from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
 import { createRepoWithApprovedStory } from "../support/approvedStory.mjs"
@@ -22,6 +24,22 @@ const QUESTION_TEXT = "Does a slot that ends the day end at 24:00 or at 23:59?"
 const SECOND_QUESTION_ID = "4.1/2"
 const SECOND_QUESTION_TEXT = "Is a slot's start inclusive?"
 const ANSWER_WORDS = "Write it 24:00, as the designer draws it."
+// What the agent shows with its first question: an image, a text and a link.
+const IMAGE_FILE = "slot-end.png"
+const IMAGE_LABEL = "The last slot of a day, today"
+const EXCERPT_LABEL = "The type as it is written"
+const EXCERPT_TEXT = "export type PlanningSlot = { start: string, end: string }"
+const TRIAL_LABEL = "The test, with 23:59"
+const TRIAL_TEXT = "✖ a day is covered whole: one minute is left"
+const LINK = {
+  label: "Thread of the pull request",
+  url: "https://github.com/example-org/navixis/pull/2104#discussion_r1",
+}
+// An image a browser can draw: one pixel.
+const ONE_PIXEL_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+  "base64",
+)
 
 /**
  * @param {string} waitOutput what `pr-tree wait` printed
@@ -159,6 +177,8 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
       ],
     },
   })
+  fs.writeFileSync(path.join(folderBesideRepo, IMAGE_FILE), ONE_PIXEL_PNG)
+  runAsAgent("capture", "question", path.join(folderBesideRepo, IMAGE_FILE))
   repo.write(path.join(folderBesideRepo, "report.json"), {
     prUrl: "https://github.com/example-org/navixis/pull/2104",
     diffLines: 1,
@@ -187,11 +207,18 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
         text: QUESTION_TEXT,
         options: ["At 24:00", "At 23:59"],
         recommended: 0,
+        images: [{ label: IMAGE_LABEL, file: IMAGE_FILE }],
+        excerpts: [
+          { label: EXCERPT_LABEL, text: EXCERPT_TEXT },
+          { label: TRIAL_LABEL, text: TRIAL_TEXT, option: 1 },
+        ],
+        links: [LINK],
       },
       {
         id: "q2",
         text: SECOND_QUESTION_TEXT,
         options: ["Inclusive", "Exclusive"],
+        excerpts: [{ label: EXCERPT_LABEL, text: EXCERPT_TEXT }],
       },
     ],
     lockfileChanges: [],
@@ -232,8 +259,78 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
   await page.locator(`${answerCard} [data-answer-questions]`).click()
   await expectPageToShow("#questions-view .question-text", QUESTION_TEXT)
   assert.equal(await page.locator("#questions-veil").isVisible(), true)
+  // Under the question, what the agent shows: the image comes from the server, at an
+  // address a tab of its own can open; the text is read as written; the link leaves.
+  const evidence = page.locator("#questions-view .question-evidence")
+  const image = evidence.locator(".evidence-image img")
+  await page.waitForFunction(
+    () =>
+      /** @type {HTMLImageElement | null} */ (
+        document.querySelector("#questions-view .evidence-image img")
+      )?.naturalWidth === 1,
+  )
+  const linkToImage = evidence.locator(".evidence-image a")
+  const imageAddress = /** @type {string} */ (
+    await linkToImage.getAttribute("href")
+  )
+  assert.equal(
+    imageAddress.split("?t=")[0],
+    `/api/plans/NC-1499/captures/4.1/questions/${IMAGE_FILE}`,
+  )
+  const imageAsATabGetsIt = await page.request.get(
+    new URL(imageAddress, page.url()).href,
+  )
+  assert.deepEqual(
+    [
+      await evidence.locator("h3").textContent(),
+      await image.getAttribute("alt"),
+      await evidence.locator(".evidence-image figcaption").textContent(),
+      await linkToImage.getAttribute("target"),
+      imageAsATabGetsIt.status(),
+      imageAsATabGetsIt.headers()["content-type"],
+      (await imageAsATabGetsIt.body()).equals(ONE_PIXEL_PNG),
+      await evidence.locator(".evidence-excerpt").allTextContents(),
+      await evidence
+        .locator(".evidence-links a")
+        .evaluateAll((links) =>
+          links.map((link) => [
+            link.textContent,
+            link.getAttribute("href"),
+            link.getAttribute("target"),
+            link.getAttribute("rel"),
+          ]),
+        ),
+    ],
+    [
+      "What the agent shows you",
+      IMAGE_LABEL,
+      IMAGE_LABEL,
+      "_blank",
+      200,
+      "image/png",
+      true,
+      [`${EXCERPT_LABEL}${EXCERPT_TEXT}`],
+      [[`${LINK.label} ↗`, LINK.url, "_blank", "noopener"]],
+    ],
+  )
   // The radio is visually hidden: its card is what takes the click.
   const options = page.locator("#questions-view .answer-choice")
+  // What the agent's trial of an option gave is in that option's card.
+  assert.deepEqual(
+    [
+      await options.locator(".evidence-excerpt").count(),
+      await options
+        .filter({ hasText: "At 23:59" })
+        .locator(".evidence-excerpt")
+        .textContent(),
+      await page.locator("#questions-view .evidence-trials-note").textContent(),
+    ],
+    [
+      1,
+      `${TRIAL_LABEL}${TRIAL_TEXT}`,
+      "What an option shows is a trial of the agent on its branch: what that choice would give, not delivered code.",
+    ],
+  )
   await options.filter({ hasText: "At 24:00" }).click()
   assert.equal(
     await page

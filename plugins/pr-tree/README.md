@@ -408,6 +408,12 @@ A question an agent could not settle comes with its report. While it waits (for 
 answer, then for the orchestrator to say how it applied it), the leaf's status is
 "question" and its review is not your move.
 
+A question comes with what lets you decide from the page. For a leaf with a screen: an
+image of the screen as it is today and a link to its design. For any other leaf: a text
+excerpt, such as the code concerned or a route's answer before and after. The report of
+a question without them is refused. When an option is quick to try, its card also shows
+what the agent's trial of it gave.
+
 An answer that concerns a leaf not launched yet is carried by that leaf's brief at its
 launch. A follow-up launched with `--question` carries the question and its answer.
 

@@ -74,6 +74,10 @@ import { createInboxHandOver, isKeptInState } from "./sendToInbox.mjs"
  *   the questions of a leaf, which it picks in the tree; null closes it
  * @property {(questionId: string) => void} showQuestion shows another question of the
  *   leaf the dialog of questions is open on
+ * @property {(leafId: string, file: string) => string | null} buildAddressOfQuestionImage
+ *   the address the server gives an image at, registered for the questions of a leaf
+ *   under that file name; null in a page written as a file, which no server gives
+ *   images to
  * @property {(leafId: string) => void} showLeafInPlan opens the Plan view on a leaf of
  *   the plan this page was drawn from
  * @property {string[]} leafIdsOfPagePlan the leaves of the plan this page was drawn
@@ -242,6 +246,10 @@ export function showFollowView(pageData, language, translate, showLeafInPlan) {
       draw()
     },
     showLeafInPlan,
+    buildAddressOfQuestionImage: (leafId, file) =>
+      follow.token === null
+        ? null
+        : `/api/plans/${pageData.story.key}/captures/${leafId}/questions/${encodeURIComponent(file)}?t=${encodeURIComponent(follow.token)}`,
     leafIdsOfPagePlan: pageData.leaves.map((leaf) => leaf.id),
     pickedNode: null,
     pickNode(node) {

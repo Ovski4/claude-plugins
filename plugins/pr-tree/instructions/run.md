@@ -87,7 +87,7 @@ Once the check is accepted, the pull request becomes the developer's to review: 
 
 The developer decides; you carry. **Never answer a question in the developer's place**, even when the answer looks obvious, and never let an agent do it.
 
-- An agent's question reaches the developer through the page, with its options. Do not ask it again in the chat, unless the developer is there and no server runs.
+- An agent's question reaches the developer through the page, with its options and what the agent shows for them to decide: images, text excerpts, links. Do not ask it again in the chat, unless the developer is there and no server runs.
 - Whatever you ask the developer yourself is asked as 2 to 4 concrete options, the one you recommend first, understandable without the conversation above.
 - **An answer given in the chat is recorded at once**: `pr-tree question answer <story> <question> --option <n from 0>`, or `--words "<their words, unchanged>"`. Otherwise the page keeps asking. `--option` counts among the question's own options, in the order the page shows them, never among options you wrote in the chat; what they chose that is none of these is recorded as `--words`.
 - `apply-answer`: act on the answer, then say how with `pr-tree question apply <story> <question> --how <how>`:

@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { checkReportText } from "../scripts/lib/report.mjs"
 import { buildLeaf } from "./support/planFixtures.mjs"
+import { EVIDENCE_OF_SCREEN_QUESTION } from "./support/questionFixtures.mjs"
 import {
   buildReportOfNc1435,
   buildReviewFindingsOfNc1435,
@@ -23,6 +24,7 @@ const buildReportCheckFactsOfNc1435 = () => ({
     simplify: buildSimplifyFindingsOfNc1435(),
     review: buildReviewFindingsOfNc1435(),
   },
+  registeredQuestionImages: [],
 })
 
 /**
@@ -148,6 +150,12 @@ test("an agent that cannot open its pull request reports why, with a question an
         id: "q1",
         text: "The gate lints a file of another package with e2e's rules. Open the PR anyway?",
         options: ["Open it on the hand-run lint", "Leave that file out"],
+        excerpts: [
+          {
+            label: "What the gate prints",
+            text: "lint: 2 errors in packages/pure/src/units.ts",
+          },
+        ],
       },
     ],
   }
@@ -259,6 +267,81 @@ test("the report waits for the findings files, names the existing files it touch
     listProblems({ ...report, overLimitAcceptance: sizeAcceptanceWords }),
     [
       '"overLimitAcceptance" is given, and no acceptance of the size over the limit was recorded before the gate (pr-tree lines --accepted "<the developer\'s words>")',
+    ],
+  )
+})
+
+test("a question shows what its leaf's kind asks for, names registered images, and ties what it shows to options it has", () => {
+  const report = buildReportOfNc1435()
+  const [question] = report.questions
+  const { excerpts: _excerpts, ...questionWithoutEvidence } = question
+  assert.deepEqual(
+    listProblems({
+      ...report,
+      questions: [questionWithoutEvidence, report.questions[1]],
+    }),
+    [
+      `the question "q1" quotes nothing: its leaf has no screen, so give in "excerpts", without "option", the text that lets the developer decide: the code concerned, a route's answer before and after, the output of a test or of a command`,
+    ],
+  )
+
+  const screenLeaf = buildLeaf({
+    id: "3",
+    kind: "ui",
+    owns: [...NC_1435_OWNED_FILES],
+  })
+  /** @param {object} evidence what the first question shows */
+  const listProblemsOfScreenQuestion = (evidence) =>
+    listProblems(
+      {
+        ...report,
+        questions: [
+          { ...questionWithoutEvidence, ...evidence },
+          { ...report.questions[1], ...EVIDENCE_OF_SCREEN_QUESTION },
+        ],
+      },
+      { leaf: screenLeaf, registeredQuestionImages: ["week-on-phone.png"] },
+    )
+  assert.deepEqual(
+    listProblemsOfScreenQuestion(EVIDENCE_OF_SCREEN_QUESTION),
+    [],
+  )
+  // What illustrates an option, and a link that is not to the design, do not show the
+  // situation.
+  assert.deepEqual(
+    listProblemsOfScreenQuestion({
+      excerpts: question.excerpts,
+      images: [
+        { label: "With 12 columns", file: "week-on-phone.png", option: 1 },
+        { label: "With 6 columns", file: "six-columns.png", option: 3 },
+      ],
+      links: [
+        {
+          label: "The thread",
+          url: "https://github.com/example-org/navixis/pull/2105#discussion_r1",
+        },
+      ],
+    }),
+    [
+      'the question "q1" shows no image of the screen as it is today: its leaf has a screen, so register one (pr-tree capture question <image>) and name it in "images", without "option"',
+      'the question "q1" has no link to the design it is about: its leaf has a screen, so give one in "links", with "kind": "design"',
+      'the question "q1" shows the image "six-columns.png", which is not registered for the leaf: register it first (pr-tree capture question <image>), then name it by its file name',
+      'the question "q1" ties "With 6 columns" to the option 3, and its options are numbered from 0 to 2',
+    ],
+  )
+  // The page makes a link of each address: only a web address is taken.
+  assert.deepEqual(
+    listProblemsOfScreenQuestion({
+      links: [{ label: "Design", url: "javascript:alert(1)", kind: "drawing" }],
+      excerpts: [{ label: "The grid", text: "", option: -1 }],
+      images: [{ file: "week-on-phone.png" }],
+    }),
+    [
+      '"questions[0].links[0].url" must be a web address that starts with http:// or https://',
+      '"questions[0].links[0].kind" must be one of design',
+      '"questions[0].excerpts[0].text" must be a non-empty text',
+      '"questions[0].excerpts[0].option" must be a whole number',
+      '"questions[0].images[0].label" is missing',
     ],
   )
 })

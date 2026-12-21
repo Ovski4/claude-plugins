@@ -1,7 +1,7 @@
 // @ts-check
 // What the server answers to each address under /api: reads only. Every value a request
 // gives is matched against what the clone holds before it names a file: a story against
-// the plan folders, a leaf against the plan's leaves, a capture against those registered.
+// the plan folders, a leaf against the plan's leaves, an image against those registered.
 import fs from "node:fs"
 import path from "node:path"
 import { findApprovalState } from "../lib/approval.mjs"
@@ -9,6 +9,7 @@ import { readBrief } from "../lib/briefFiles.mjs"
 import {
   CONTENT_TYPE_OF_IMAGE_EXTENSION,
   locateBeforeCapture,
+  locateQuestionImage,
 } from "../lib/captures.mjs"
 import {
   listStoriesWithPlan,
@@ -84,6 +85,19 @@ export const isWrittenAddress = (words) =>
     words[0] === "plans" &&
     words[2] === WRITTEN_STORY_ROUTE) ||
   words.join("/") === AGENTS_AT_A_TIME_ADDRESS
+
+// The route of a story that answers with the images registered for a leaf.
+const IMAGES_STORY_ROUTE = "captures"
+// What follows a leaf in the address of an image registered for its questions.
+const QUESTION_IMAGES_WORD = "questions"
+
+/**
+ * @param {string[]} words the address under /api, cut at its slashes
+ * @returns {boolean} whether it is the address of an image registered for a leaf, which
+ *   the page shows by its address
+ */
+export const isImageAddress = (words) =>
+  words[0] === "plans" && words[2] === IMAGES_STORY_ROUTE
 
 // A page sends what the developer decided in one sitting: a handful of items.
 const MOST_ITEMS_PER_REQUEST = 20
@@ -193,13 +207,23 @@ const ANSWER_OF_STORY_ROUTE = {
       ? NOT_FOUND
       : { status: 200, contentType: "text/plain; charset=utf-8", body: brief }
   },
-  captures([leafId, file, ...otherWords], { planFolder }) {
+  // A "before" capture is named right after its leaf; an image of the leaf's
+  // questions, after one more word.
+  [IMAGES_STORY_ROUTE]([leafId, ...wordsAfterLeaf], { planFolder }) {
+    const leafFolder = isLeafOfPlan(planFolder, leafId)
+      ? locateLeafFolder(planFolder, leafId)
+      : null
+    const isImageOfQuestions =
+      wordsAfterLeaf.length === 2 && wordsAfterLeaf[0] === QUESTION_IMAGES_WORD
+    const fileName = /** @type {string} */ (wordsAfterLeaf.at(-1))
     const captureFile =
-      file !== undefined &&
-      otherWords.length === 0 &&
-      isLeafOfPlan(planFolder, leafId)
-        ? locateBeforeCapture(locateLeafFolder(planFolder, leafId), file)
-        : null
+      leafFolder === null
+        ? null
+        : isImageOfQuestions
+          ? locateQuestionImage(leafFolder, fileName)
+          : wordsAfterLeaf.length === 1
+            ? locateBeforeCapture(leafFolder, fileName)
+            : null
     return captureFile
       ? {
           status: 200,

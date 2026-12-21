@@ -199,12 +199,24 @@ export const buildReportOfNc1435 = () => ({
       context:
         "The app already deletes this table's rows when it gets the deletion's recompute message. Rows are left only if that message is lost.",
       thread: "https://github.com/example-org/navixis/pull/2105#discussion_r1",
+      excerpts: [
+        {
+          label: "The tables the seed erases",
+          text: 'const HISTORY_TABLES = ["DeviceHistory", "DeviceEvent", "DeviceLastStatus"]',
+        },
+      ],
     },
     {
       id: "q2",
       text: "Should countHistoryRowsBySeedSerialNumber get a test with the fake client?",
       options: ["No: the manual local run covers it", "Yes, add it"],
       recommended: 0,
+      excerpts: [
+        {
+          label: "The manual local run",
+          text: "3 rows left for the serial number of the seed",
+        },
+      ],
     },
   ],
   lockfileChanges: [],

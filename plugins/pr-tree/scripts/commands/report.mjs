@@ -11,6 +11,7 @@ import {
   EXIT_CODE_RULE_BROKEN,
   failOnProblems,
 } from "../lib/commandFailure.mjs"
+import { listQuestionImages } from "../lib/captures.mjs"
 import { computeLeafChecklist } from "../lib/computeState.mjs"
 import { countLeafLines } from "../lib/countLeafLines.mjs"
 import { refreshPullRequestOrFail } from "../lib/githubCache.mjs"
@@ -68,6 +69,7 @@ export const reportCommand = {
           readAcceptedFindings(leafFolder, step)?.findingsFile ?? null,
         ]),
       ),
+      registeredQuestionImages: listQuestionImages(leafFolder),
     })
     failOnProblems(`${file} is refused`, problems, EXIT_CODE_RULE_BROKEN)
     acceptReport(leafFolder, fileText)

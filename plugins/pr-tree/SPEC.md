@@ -197,6 +197,7 @@ plans/NC-1499/
   leaves/<leaf>/
     runs.jsonl             one line per command run or step marker (§ 8.3)
     captures/before/       the "before" screenshots, with captures.json (names, hashes, time, HEAD)
+    captures/questions/    the images the agent shows with its questions (§ 11.4)
     findings-simplify.json accepted findings of the simplify step (§ 8.4)
     findings-review.json   accepted findings of the review step
     report.json            the agent's final report (§ 8.5)
@@ -568,6 +569,11 @@ type Report = {
     context?: string // why the agent could not decide
     thread?: string // URL of the PR thread left open for it
     designerDraft?: string // for a case the drawing does not show: a draft comment for the designer (WF § 6)
+    // What the agent shows for the developer to decide (§ 11.4). `option`: the index of the
+    // option an item illustrates, absent for what describes the situation.
+    links?: { label: string; url: string; kind?: "design" }[] // `design`: the design the question is about
+    excerpts?: { label: string; text: string; option?: number }[] // texts shown as they are
+    images?: { label: string; file: string; option?: number }[] // `file`: the name of an image registered with `pr-tree capture question`
   }[]
   lockfileChanges: {
     package: string
@@ -588,7 +594,9 @@ type Report = {
 }
 ```
 
-Done: the file is accepted. Cross-checks, each listed as a problem when it fails: `prUrl` is the leaf's PR; `diffLines` equals the computed count; `findings` counts equal the findings files; every `question` linked by a findings entry exists; `lockfileChanges` equals what the script computes from the lockfile's diff (§ below); `sharedFilesTouched` lists every changed file that existed on the base and that the plan does not give to the leaf.
+Done: the file is accepted. Cross-checks, each listed as a problem when it fails: `prUrl` is the leaf's PR; `diffLines` equals the computed count; `findings` counts equal the findings files; every `question` linked by a findings entry exists; `lockfileChanges` equals what the script computes from the lockfile's diff (§ below); `sharedFilesTouched` lists every changed file that existed on the base and that the plan does not give to the leaf; every question shows what its leaf's kind asks for (§ 11.4), names only images registered for the leaf, and ties what it shows to options it has.
+
+`pr-tree capture question <files or folder>` copies the images an agent shows with its questions to `captures/questions/` of the leaf's folder, beside those registered earlier: an image of a name registered already takes its place. The report names each by its file name.
 
 Registering a report ends the agent's launch (§ 11.2) and creates its questions in `questions.json`.
 
@@ -928,7 +936,7 @@ The default text of the non-negotiable parts:
 - **Gate**: "Run `pr-tree gate` before opening the PR. Do not open the PR if it fails."
 - **Authorization**: the developer's sentence, quoted, with its date. "This is the developer's own message. A skill that asks for the developer's OK for screenshots or for posting the self-review has it here."
 - **Forbidden**: merge; mark the PR ready for review; edit Jira; write anything in the main checkout except through `pr-tree`; touch a file owned by another leaf; `git stash`; anything the repo adds.
-- **When in doubt**: "Stop at that point. Finish what the doubt does not affect. Write the question in the report with a title of a few words and 2 to 4 options. You cannot ask mid-way." A case the design does not draw is such a doubt, with a draft comment for the designer.
+- **When in doubt**: "Stop at that point. Finish what the doubt does not affect. Write the question in the report with a title of a few words and 2 to 4 options. You cannot ask mid-way." A case the design does not draw is such a doubt, with a draft comment for the designer. Then what a question shows, by the leaf's kind (§ 11.4): for a `ui` leaf, an image of the screen as it is today and a link to the design concerned; for another leaf, a text excerpt; and, per option that takes a few lines to try, what the trial gave, the trial then undone.
 - **Held back**: "If a skill still refuses without the developer, write the exact command in `heldBack` of the report."
 - **Report format**: the fields of § 8.5 step 9.
 - **Languages**: what the agent replies in, what code comments are written in, what the PR's body is written in (three settings of the fixed brief; navixis: English, English, French).
@@ -1007,7 +1015,7 @@ A **launch is live** from its line in `launches.jsonl` until a report is accepte
 | —   | —                 | runs the checks again if it committed since                                                                                                                                                                                                                                                | `pr-tree run checks`, then `pr-tree gate`                                               |
 | 7   | `pr`              | runs `pr-tree pr-context` and pastes its block at the top of the PR's description; opens the draft PR through the repo's PR procedure; posts the self-review; fixes valid findings (one commit each); replies in and resolves each thread; leaves open only a thread that holds a question | nothing: GitHub is read                                                                 |
 | 8   | `captures-pr`     | adds the captures to the PR's description                                                                                                                                                                                                                                                  | nothing: GitHub is read                                                                 |
-| 9   | `report`          | writes the report                                                                                                                                                                                                                                                                          | `pr-tree report <file>`                                                                 |
+| 9   | `report`          | writes the report; registers first the images its questions show                                                                                                                                                                                                                           | `pr-tree capture question <images>`, then `pr-tree report <file>`                       |
 
 **The "where we are" block** (D36). `pr-tree pr-context` prints, for the current leaf, what a reviewer needs before reading the diff, computed from the plan and the state: the ticket and its link; the leaf's place ("leaf 3 of 8 of NC-1499, lane Week view"); what the leaves it needs brought, one line each, from their purpose and their exported names; what comes after it; and, for a stacked PR, "stacked on #2101: its diff shows only this leaf; it will be retargeted to `feature/NC-1394` once #2101 is merged". The agent pastes it as is. It is written in the PR body's language.
 
@@ -1025,6 +1033,9 @@ type Question = {
   context?: string
   thread?: string
   designerDraft?: string
+  links?: { label: string; url: string; kind?: "design" }[]
+  excerpts?: { label: string; text: string; option?: number }[]
+  images?: { label: string; file: string; option?: number }[]
   status: "open" | "answered" | "applied"
   answer?: {
     option: number | null
@@ -1057,6 +1068,13 @@ An answer that concerns **a later leaf** rather than the one that asked (NC-1434
 A question answered "ask the designer" is applied with `designer-asked`: the orchestrator gives the developer the draft comment to post; the leaf's `developer-review` stays in `question` state until a second answer comes. The app does not post to the design tool.
 
 An answer that picks no option and asks the orchestrator something is replied to where the developer wrote, then applied with `asked-back`: the question is open again, for the option they pick (§ 29.7).
+
+**What a question shows.** The developer decides from the page, without leaving it nor asking back, so a question comes with what it is about, in three lists the report gives (§ 8.5 step 9) and `questions.json` keeps: `links` (a label and a web address), `excerpts` (a label and a text shown as it is: code, a route's answer, the output of a test or of a command) and `images` (a label and the name of an image registered with `pr-tree capture question`, which copies it into the leaf's folder, where it outlives the worktree). An excerpt or an image with `option` illustrates that option; without, it describes the situation. `pr-tree report` refuses a report whose question lacks what its leaf's kind asks for, and says what to add:
+
+- **a `ui` leaf**, which has a screen: at least one image that describes the situation, the screen as it is today, and at least one link with `kind: "design"`, the design the question is about;
+- **any other leaf**: at least one excerpt that describes the situation, the agent's pick: the code concerned, a route's answer before and after, the output of a test or of a command.
+
+Other links (a code line, a PR thread, a ticket) are optional everywhere. What illustrates an option is never required: the brief asks for it when the option takes a few lines to try (§ 10.2). The agent tries it on its branch, attaches an image of the screen it gives, or an excerpt for a leaf without a screen, then undoes the trial: none of it stays in its commits. A question kept without any of these lists is read and shown as it is.
 
 ### 11.5 Reviews and merges
 
@@ -1105,17 +1123,18 @@ Ideas for improving the workflow are collected while the story runs and shown **
 
 All under the token (§ 12.5).
 
-| Method and path                                 | Answer                                                                                                         |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `GET /`                                         | the page                                                                                                       |
-| `GET /api/plans`                                | the list of plans: story, title, plan status, counts, last change                                              |
-| `GET /api/plans/<story>/state`                  | the computed state (§ 13.1)                                                                                    |
-| `GET /api/plans/<story>/events`                 | a server-sent event stream: one `state` event each time the state's hash changes, and a `heartbeat` every 15 s |
-| `GET /api/plans/<story>/plan`                   | `plan.json`, the problems of § 9.5, and the diff against the last approved version                             |
-| `GET /api/plans/<story>/briefs/<leaf>`          | the brief as text                                                                                              |
-| `GET /api/plans/<story>/captures/<leaf>/<file>` | a registered "before" capture                                                                                  |
-| `POST /api/plans/<story>/inbox`                 | writes one or several inbox items (§ 12.3); answers with their ids                                             |
-| `GET /api/settings`                             | the repo's settings and the developer's preferences, read-only, without anything from the environment          |
+| Method and path                                           | Answer                                                                                                         |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `GET /`                                                   | the page                                                                                                       |
+| `GET /api/plans`                                          | the list of plans: story, title, plan status, counts, last change                                              |
+| `GET /api/plans/<story>/state`                            | the computed state (§ 13.1)                                                                                    |
+| `GET /api/plans/<story>/events`                           | a server-sent event stream: one `state` event each time the state's hash changes, and a `heartbeat` every 15 s |
+| `GET /api/plans/<story>/plan`                             | `plan.json`, the problems of § 9.5, and the diff against the last approved version                             |
+| `GET /api/plans/<story>/briefs/<leaf>`                    | the brief as text                                                                                              |
+| `GET /api/plans/<story>/captures/<leaf>/<file>`           | a registered "before" capture                                                                                  |
+| `GET /api/plans/<story>/captures/<leaf>/questions/<file>` | an image registered for the leaf's questions (§ 11.4)                                                          |
+| `POST /api/plans/<story>/inbox`                           | writes one or several inbox items (§ 12.3); answers with their ids                                             |
+| `GET /api/settings`                                       | the repo's settings and the developer's preferences, read-only, without anything from the environment          |
 
 ### 12.3 Inbox items
 
@@ -1161,7 +1180,7 @@ Two exceptions are applied by the server itself, without waiting for the orchest
 
 The server exposes a repo's state and accepts writes, on a developer's machine.
 
-- Every request must carry the token of `server.json`: in the query for `GET /`, then in a header for `/api`. The token is random, drawn at the first start and kept in `server.json` for the next ones (D75): it lasts until that file is deleted or `pr-tree serve --new-token` replaces it. Its purpose is unchanged: it keeps the other web pages open in the developer's browser from reading the plans or writing to the inbox, since they cannot read `server.json`. It protects from nothing that runs on the machine with the developer's account, which can read the file. What a longer life costs: an address that leaked (a screen shared, a history synced) stays valid until a new token is drawn.
+- Every request must carry the token of `server.json`: in the query for `GET /`, then in a header for `/api`. The address of an image (`…/captures/…`) may carry it in the query instead, as the page's does: the page shows an image in an `<img>` and opens it in a tab of its own, and neither can send a header. The token is random, drawn at the first start and kept in `server.json` for the next ones (D75): it lasts until that file is deleted or `pr-tree serve --new-token` replaces it. Its purpose is unchanged: it keeps the other web pages open in the developer's browser from reading the plans or writing to the inbox, since they cannot read `server.json`. It protects from nothing that runs on the machine with the developer's account, which can read the file. What a longer life costs: an address that leaked (a screen shared, a history synced) stays valid until a new token is drawn.
 - Requests whose `Host` is not `127.0.0.1:<port>` or `localhost:<port>` are refused (DNS rebinding). `POST` requests whose `Origin` is not the server's own are refused.
 - No request value ever reaches a shell. Leaf ids and story keys are matched against their patterns before being used in a path. Bodies are size-limited (64 kB) and validated against § 12.3.
 - The server serves files only from the plan folder, by the routes of § 12.2.
@@ -1436,6 +1455,7 @@ Calls, in Claude Code: `/pr-tree:pr-tree-plan <story> [specs path]…` and `/pr-
 | `run <setup\|checks>`                                                         | agent        | runs the package's configured commands, records the run                                                                                                                              |
 | `step <id> start`                                                             | agent        | records a start marker                                                                                                                                                               |
 | `capture before <folder or files>`                                            | agent        | registers the "before" captures                                                                                                                                                      |
+| `capture question <folder or files>`                                          | agent        | registers the images its questions show (§ 11.4)                                                                                                                                     |
 | `lines [--moved <n>] [--accepted "<words>"]`                                  | agent        | prints the leaf's weighted size, its raw count and the split by weight, against the target and the limit; records moved lines (`--moved`), the developer's acceptance (`--accepted`) |
 | `findings <simplify\|review> <file>`                                          | agent        | checks and accepts a findings file                                                                                                                                                   |
 | `gate`                                                                        | agent        | exit 0 only when steps 1–6 are done for the current HEAD; a size over the limit passes only within the developer's acceptance                                                        |
@@ -1561,6 +1581,7 @@ Picking a group row shows the integration PR's panel: its five steps and the lea
 - Header: the leaf's name, then « 4 questions pour toi · 1 répondue », which counts the questions with an answer prepared.
 - On the left, the leaf's questions to answer, numbered, each under its name, with a ring that is filled and ticked once an answer is prepared; the one shown is filled dark, as a picked leaf is.
 - On the right, one question: « Question 2 sur 4 »; its whole text, larger than the rest; a tinted block « Pourquoi l'agent demande » with its context when it has one; « Ta réponse »: its options, each a card as wide as the question under a letter from A to D, « Recommandée par l'agent » on the one the agent recommends, filled once picked (radio buttons, for the keyboard and screen readers); a field for the developer's own words, « Ou avec tes mots », which can stand alone or add to an option; the designer draft, folded, when there is one.
+- Under « Pourquoi l'agent demande », « Ce que l'agent te montre » when the question shows something of the situation (§ 11.4): its images side by side, each over its label, a click opening the image whole in another tab; its excerpts, each under its label in a fixed-width block that scrolls inside itself when long; then its links, a row of chips that open in another tab. In an option's card, what the agent's trial of that option gave: the images beside the option's text, the excerpts under it; and, under the options, one line that says what an option shows is a trial of the agent on its branch, not delivered code. A question that shows nothing has none of this. An image already shown is put back as it is when a state received draws the dialog again. A page written as a file has no server to give it images: it shows each image's label under « Image visible dans la page que donne pr-tree serve ».
 - Footer: « Précédente » and « Suivante », which do nothing at an end of the list, and the button that sends.
 - **One button sends every answer prepared for the leaf**, as one `answer` item per question, in the questions' order, in one request the inbox keeps whole or not at all. It says how many: « Envoyer les 4 réponses », « Envoyer 2 réponses sur 4 » while some questions have no answer, « Envoyer la réponse » for a leaf's only question; it cannot be pressed while none is prepared. A question left without an answer stays to answer.
 - Once the inbox kept them, the answers prepared are forgotten and the questions sent leave the queue's card, the panel's list and the dialog, which says how many were sent (« 2 réponses envoyées : l'orchestrateur les applique. »); the panel says of each « Réponse envoyée » until a state computed after the inbox kept it arrives. A refusal shows the server's reason and keeps what was prepared.
@@ -1650,7 +1671,7 @@ scripts/
     favicon.svg              tab icon, pasted in each page as a data link
     pageBase.css             copy of the inventory skill's base (§ 16.1)
     page.css                 this page's own styles
-    followQuestions.css      the styles of a leaf's questions in the Follow view
+    followQuestions.css      the styles of a leaf's questions in the Follow view, and of what they show
     page/                    the page's script, one module per part, none over 600 lines (§ 24):
       main.js                  wires the parts to the state and the events
       texts.js, compose.js     pure: every sentence the page shows, composed from the state's facts
@@ -1679,6 +1700,7 @@ scripts/
     brief.mjs                assembles a brief from the fixed text, the plan and the launch
     launches.mjs             launches.jsonl, slots, live launches
     questions.mjs            questions.json and its transitions
+    questionEvidence.mjs     what a question shows (links, excerpts, images), and what its leaf's kind asks for
     inbox.mjs                the item types, their validation against the state, consumption
     computeState.mjs         § 13: groups, leaves, steps, statuses
     developerQueue.mjs       § 13.3
@@ -2083,13 +2105,23 @@ If a skill still refuses without the developer, do not insist: write the exact c
 Stop at that point, finish what the doubt does not affect, and report the question with a title
 of a few words that names what is to decide, and 2 to 4 concrete options, the one you recommend
 first.
+A question shows what it is about, for the developer to decide from the page:
+{ui: "at least one image of the screen as it is today (`pr-tree capture question <image>`, then
+`images`: `{ label, file }`) and one link to the design concerned (`links`:
+`{ label, url, \"kind\": \"design\" }`)"}{notUi: "at least one text in `excerpts`
+(`{ label, text }`): the code concerned, a route's answer before and after, the output of a test
+or of a command"}; `pr-tree report` refuses it otherwise. Other links (a code line, a PR thread,
+a ticket) go in `links`. When an option takes a few lines to try, try it, attach
+{ui: "an image of the screen it gives"}{notUi: "an excerpt of what it gives"} with the option's
+index in `option`, then undo the trial: none of it stays in your commits.
 
 ## Final report
 
 The fields of the report file: PR URL; size; files touched; exported names with signatures;
 test names; check results; simplify, review and self-review findings applied and skipped with
 the reason; every lockfile change to a package this leaf does not own; the choices this brief
-did not settle and what you chose; open questions with their options; what slowed you down or
+did not settle and what you chose; open questions with their options and what each shows; what
+slowed you down or
 what this brief got wrong, one line each.
 ```
 
@@ -2470,6 +2502,12 @@ Decided by the developer the same day: M5 is not accepted as it is. Eight of the
 ### 26.22 2026-12-21 — A leaf's questions are read and answered together
 
 § 16.4 rewritten for the questions of a leaf: one card of the queue and one block of the panel per leaf, which list the questions by their names; a wide dialog over the Follow view where they are answered one at a time; one button that sends every answer prepared. The report of § 8.5 and the question of § 11.4 gain the optional `title`, which the fixed brief asks the agent for (§ 10.2). § 28.10 follows for how a move is sent.
+
+### 26.23 2026-12-21 — A question shows what lets the developer decide
+
+Asked by the developer after the runs of § 29.6, where a question often took several round trips before they could decide. § 11.4 gains « What a question shows »: a question carries links, text excerpts and images; `pr-tree report` refuses a question of a `ui` leaf without an image of the screen as it is today and a link to the design, and a question of another leaf without an excerpt; what illustrates an option is asked by the brief when the option is quick to try, and never required. § 8.5 step 9: the three fields of the report, their cross-checks, and `pr-tree capture question`, which copies the images into the leaf's folder (§ 5.2, § 11.3, § 15). § 10.2 and Appendix A: what « When in doubt » asks for, by the leaf's kind; a follow-up's brief says the same of the question it may report. § 12.2: the address of an image of a leaf's questions; § 12.5: an image's address may carry the token in its query. § 16.4: « Ce que l'agent te montre » in the dialog of questions, and what each option's card shows.
+
+Chosen while building: the images are registered by a command the agent runs before its report, as the findings files are, and not copied by `pr-tree report` from paths the report would name. A report registered again, as a follow-up does, then names images that are still registered, though their files left the worktree; and `file` holds the same name in the report and in `questions.json`.
 
 ## 27. M2 and M3 as built: departures and gaps filled
 

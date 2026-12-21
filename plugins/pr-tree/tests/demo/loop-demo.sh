@@ -113,7 +113,8 @@ cat > "$DEMO/report.json" <<'JSON'
   "checks": [{ "command": "test -f services/frontend/src/helpers/planning/planningTypes.ts", "result": "passed" }],
   "findings": { "simplify": { "kept": 0, "skipped": 0 }, "review": { "kept": 0, "skipped": 0 } },
   "questions": [{ "id": "q1", "text": "Does a day without a slot keep its base mode?",
-    "options": ["Yes, its base mode", "No, the mode of the day before"], "recommended": 0 }],
+    "options": ["Yes, its base mode", "No, the mode of the day before"], "recommended": 0,
+    "excerpts": [{ "label": "The type of a day, as written", "text": "export type DaySchedule = { baseMode: string }" }] }],
   "lockfileChanges": [], "sharedFilesTouched": [],
   "filesTouched": ["services/frontend/src/helpers/planning/planningTypes.ts"],
   "unsettledChoices": [], "briefProblems": [] }

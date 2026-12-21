@@ -12,6 +12,11 @@ import {
   nameQuestionInList,
 } from "./followCompose.mjs"
 import { drawHandOver } from "./followMoves.mjs"
+import {
+  drawEvidenceOfOption,
+  drawEvidenceOfSituation,
+  drawNoteOnTrials,
+} from "./followQuestionEvidence.mjs"
 import { createElement, getElement, replaceContent } from "./dom.mjs"
 
 /** @typedef {import("./followView.mjs").FollowView} FollowView */
@@ -28,8 +33,9 @@ const MARK_OF_PREPARED_ANSWER = "✓"
  *   changed: an option picked, a word typed
  * @param {boolean} isDesignerDraftUnfolded whether the developer unfolded the draft for
  *   the designer
- * @returns {(HTMLElement | null)[]} the question whole, why the agent asks, its options,
- *   a field for the developer's own words, and the draft for the designer
+ * @returns {(HTMLElement | null)[]} the question whole, why the agent asks, what it
+ *   shows, its options, a field for the developer's own words, and the draft for the
+ *   designer
  */
 function drawQuestionShown(
   view,
@@ -60,6 +66,7 @@ function drawQuestionShown(
           createElement("p", { text: question.context }),
         ])
       : null,
+    drawEvidenceOfSituation(view, question),
     createElement("fieldset", { className: "answer-choices" }, [
       createElement("legend", { text: translate("questions.yourAnswer") }),
       ...question.options.map((option, optionIndex) => {
@@ -87,8 +94,10 @@ function drawQuestionShown(
                 text: translate("questions.recommended"),
               })
             : null,
+          ...drawEvidenceOfOption(view, question, optionIndex),
         ])
       }),
+      drawNoteOnTrials(view, question),
     ]),
     createElement("label", { className: "words-field answer-words" }, [
       createElement("span", { text: translate("move.answer.words") }),

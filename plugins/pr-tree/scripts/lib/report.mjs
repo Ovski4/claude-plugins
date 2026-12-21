@@ -10,6 +10,7 @@ import { keepProblems } from "./commandFailure.mjs"
 import { countFindingsByDecision, FINDINGS_STEPS } from "./findings.mjs"
 import { keepExistingFilesChanged } from "./gitFacts.mjs"
 import { keepAcceptedFile, readAcceptedFile } from "./jsonFiles.mjs"
+import { EVIDENCE_FIELDS, listEvidenceProblems } from "./questionEvidence.mjs"
 import {
   checkJsonText,
   filledText,
@@ -22,7 +23,11 @@ import {
 } from "./shape.mjs"
 
 /**
- * @typedef {object} ReportQuestion a doubt the agent could not settle: it goes to the developer
+ * @typedef {AskedQuestion & import("./questionEvidence.mjs").QuestionEvidence} ReportQuestion
+ * A question of a report, with what its agent shows for the developer to decide.
+ */
+/**
+ * @typedef {object} AskedQuestion a doubt the agent could not settle: it goes to the developer
  * @property {string} id "q1"
  * @property {string} text one question, readable alone
  * @property {string} [title] a few words that name what is to decide: what the question
@@ -80,6 +85,7 @@ export const ASKED_QUESTION_FIELDS = {
   context: optional(filledText),
   thread: optional(filledText),
   designerDraft: optional(filledText),
+  ...EVIDENCE_FIELDS,
 }
 
 const REPORT_SHAPE = objectOf({
@@ -138,6 +144,8 @@ const REPORT_SHAPE = objectOf({
  * @property {Partial<Record<import("./findings.mjs").FindingsStep, import("./findings.mjs").FindingsFile | null>>} acceptedFindings
  *   per findings step of the leaf, the accepted file or null; a step the repo turned
  *   off is absent
+ * @property {string[]} registeredQuestionImages the names of the images registered for
+ *   the leaf's questions (pr-tree capture question)
  */
 
 /**
@@ -155,6 +163,7 @@ function listProblemsAgainstFacts(
     sizeAcceptanceWords,
     pullRequestUrl,
     acceptedFindings,
+    registeredQuestionImages,
   },
 ) {
   const changedPaths = changedFiles.map((changedFile) => changedFile.path)
@@ -236,6 +245,12 @@ function listProblemsAgainstFacts(
         (question) =>
           `the question "${question.id}" recommends the option ${question.recommended}, and its options are numbered from 0 to ${question.options.length - 1}`,
       ),
+    ...report.questions.flatMap((question) =>
+      listEvidenceProblems(question, {
+        leafKind: leaf.kind,
+        registeredImages: registeredQuestionImages,
+      }),
+    ),
     ...changedPaths
       .filter((changedPath) => !report.filesTouched.includes(changedPath))
       .map(
