@@ -53,6 +53,7 @@ test("a draft an agent opened gives its number, its base, its self-reviews and i
     isDraft: true,
     addedLines: 214,
     mergedAt: null,
+    conflictsWithBase: false,
     wasOpenedAsDraft: true,
     lastMarkedReadyAt: null,
     labels: [],
@@ -99,6 +100,16 @@ test("a pull request says whether it was opened as a draft and when it was last 
     [true, "2026-11-26T15:02:10Z"],
     [false, null],
   ])
+})
+
+test("a pull request conflicts with its base only once GitHub says so", () => {
+  assert.deepEqual(
+    /** @type {const} */ (["MERGEABLE", "CONFLICTING", "UNKNOWN"]).map(
+      (mergeable) =>
+        readFactsOf(buildPullRequestNode({ mergeable }))?.conflictsWithBase,
+    ),
+    [false, true, false],
+  )
 })
 
 test("reviews, threads and images are counted; a thread says whether the author started it", () => {

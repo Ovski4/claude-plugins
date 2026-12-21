@@ -24,6 +24,9 @@ import { execFileSync } from "node:child_process"
  * @property {boolean} isDraft
  * @property {number} addedLines the lines its diff adds, as GitHub counts them
  * @property {string | null} mergedAt
+ * @property {boolean} conflictsWithBase GitHub says its branch cannot be merged into the
+ *   one it targets until conflicts are resolved; false while GitHub has not worked it
+ *   out yet, which it does some time after each push
  * @property {boolean} wasOpenedAsDraft false for a pull request opened ready, even when
  *   it was made a draft afterwards
  * @property {string | null} lastMarkedReadyAt when it was last marked "ready for
@@ -49,7 +52,7 @@ import { execFileSync } from "node:child_process"
 // leaf, of a few hundred lines, stays far under it, and each limit raised costs more of
 // the developer's hourly allowance at every poll.
 const PULL_REQUEST_FIELDS = `
-  number url baseRefName headRefOid isDraft state mergedAt body additions
+  number url baseRefName headRefOid isDraft state mergedAt mergeable body additions
   author { login }
   reviews(first: 50) { nodes { state author { login } } }
   comments(last: 50) { nodes { author { login } body } }
@@ -175,6 +178,7 @@ function readPullRequest(pullRequest) {
     isDraft: pullRequest.isDraft,
     addedLines: pullRequest.additions,
     mergedAt: pullRequest.mergedAt,
+    conflictsWithBase: pullRequest.mergeable === "CONFLICTING",
     // A pull request opened as a draft has no such event until it is marked ready; one
     // opened ready has none either, or starts with its conversion to a draft.
     wasOpenedAsDraft: firstDraftOrReadyEvent

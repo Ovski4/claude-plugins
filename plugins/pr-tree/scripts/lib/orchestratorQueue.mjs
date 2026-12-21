@@ -12,7 +12,7 @@ import { AGENT_COMMENT_MARKER } from "./reviewComments.mjs"
 import { findStepOfChecklist } from "./stepCatalog.mjs"
 
 /**
- * @typedef {"apply-correction" | "approve-plan" | "apply-answer" | "review-comment" | "check-report" | "rerun-ci" | "launch-follow-up" | "launch" | "offer-wave" | "open-integration-pr" | "integration-ci-failed" | "cleanup" | "stalled" | "retarget"} OrchestratorItemType
+ * @typedef {"apply-correction" | "approve-plan" | "apply-answer" | "review-comment" | "check-report" | "rerun-ci" | "launch-follow-up" | "launch" | "offer-wave" | "open-integration-pr" | "integration-ci-failed" | "integration-conflicts" | "cleanup" | "stalled" | "retarget"} OrchestratorItemType
  * `apply-correction`: the developer asked to change the plan. `approve-plan`: they
  * approved it. `apply-answer`: they answered a leaf's question. `review-comment`: they
  * wrote in the review threads of a leaf's open pull request, answers to the
@@ -24,7 +24,8 @@ import { findStepOfChecklist } from "./stepCatalog.mjs"
  * free, leaves can be launched and none is picked. `open-integration-pr`: every leaf of
  * a feature branch is merged and the branch has no pull request.
  * `integration-ci-failed`: a check of the last commit of a feature branch's open pull
- * request failed. `cleanup`: a merged
+ * request failed. `integration-conflicts`: that pull request conflicts with the main
+ * branch. `cleanup`: a merged
  * leaf still has its worktree or its branch in this clone. `stalled`: an agent at work
  * left no trace for a while. `retarget`: a stacked pull request still targets the
  * branch of a leaf that is merged.
@@ -64,6 +65,7 @@ export const ORCHESTRATOR_ITEM_TYPES = /** @type {OrchestratorItemType[]} */ ([
   "offer-wave",
   "open-integration-pr",
   "integration-ci-failed",
+  "integration-conflicts",
   "cleanup",
   "stalled",
   "retarget",
@@ -202,6 +204,13 @@ export function buildOrchestratorQueue(facts) {
     }
     const integration = group.integration
     if (integration?.pr?.state !== "open") continue
+    if (integration.pr.conflictsWithBase)
+      items.push({
+        type: "integration-conflicts",
+        leaf: null,
+        reason: `the pull request #${integration.pr.number} cannot be merged: ${group.branch} conflicts with ${facts.mainBranch}`,
+        action: `tell the developer. Only on their word for this merge: merge ${facts.mainBranch} into ${group.branch} in a worktree of ${group.branch}, never in the main checkout; resolve a conflict only where both sides are kept as they are, ask the developer for any other; push`,
+      })
     const stateOfIntegrationCi = findStepOfChecklist(
       integration.steps,
       "ci",

@@ -107,6 +107,8 @@ export const buildThreadOfComments = (
  * @param {"OPEN" | "CLOSED" | "MERGED"} [changes.state]
  * @param {boolean} [changes.isDraft]
  * @param {string | null} [changes.mergedAt]
+ * @param {"MERGEABLE" | "CONFLICTING" | "UNKNOWN"} [changes.mergeable] `UNKNOWN`:
+ *   GitHub has not worked it out yet
  * @param {string} [changes.body]
  * @param {string} [changes.headCommit]
  * @param {string[]} [changes.reviewAuthors] the login of each review's author
@@ -130,6 +132,7 @@ export const buildPullRequestNode = ({
   state = "OPEN",
   isDraft = true,
   mergedAt = null,
+  mergeable = "MERGEABLE",
   body = "## What\n\nThe compact day timeline.\n",
   headCommit = "10e7f9c91a7209a0f723fccf607189070c7a786a",
   additions = 214,
@@ -157,6 +160,7 @@ export const buildPullRequestNode = ({
   isDraft,
   state,
   mergedAt,
+  mergeable,
   body,
   additions,
   author: { login: "dev-account" },
