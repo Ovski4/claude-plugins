@@ -45,10 +45,13 @@ import { TARGETS_CHOICES } from "./targetBranches.mjs"
  * @property {string} context the domain in a few lines, and the traps
  * @property {{ ref: string, leaveOut: string[], knownDefects: { defect: string, fix: string }[] }} [sourceToCopy]
  *   an unmerged branch or an old draft to start from
- * @property {string[]} decided choices made on purpose, that no review finding reopens
+ * @property {string[]} decided choices made on purpose, that no review finding reopens;
+ *   none when plan.json leaves it out
  * @property {boolean} regressionProof true when it changes a shared component: its PR
- *   carries before / after captures with their pixel diff
- * @property {string[]} uses the exclusive resources of the settings it needs
+ *   carries before / after captures with their pixel diff; false when plan.json leaves
+ *   it out
+ * @property {string[]} uses the exclusive resources of the settings it needs; none when
+ *   plan.json leaves it out
  * @property {{ file: string, components: string[], designLinks: string[] }} [specs]
  *   `ui` leaves only: the approved specs file and the sections of it this leaf implements
  * @property {"agent" | "orchestrator"} [writtenBy] who writes the leaf's code; "agent"
@@ -139,9 +142,9 @@ const CHECK_OF_LEAF_FIELD = {
       knownDefects: listOf(objectOf({ defect: filledText, fix: filledText })),
     }),
   ),
-  decided: TEXTS,
-  regressionProof: trueOrFalse,
-  uses: TEXTS,
+  decided: optional(TEXTS),
+  regressionProof: optional(trueOrFalse),
+  uses: optional(TEXTS),
   specs: optional(
     objectOf({ file: filledText, components: TEXTS, designLinks: TEXTS }),
   ),
@@ -149,6 +152,29 @@ const CHECK_OF_LEAF_FIELD = {
   smokeRun: optional(filledText),
   decidedBy: optional(oneOf(["developer"])),
 }
+
+/**
+ * What a leaf holds for the fields plan.json may leave out and the code always reads: a
+ * leaf decides nothing ahead, asks for no before / after captures and uses no exclusive
+ * resource unless its plan says so.
+ */
+const VALUE_OF_FIELD_LEFT_OUT = {
+  decided: [],
+  regressionProof: false,
+  uses: [],
+}
+
+/**
+ * @param {Plan} planAsWritten of the right shape, as plan.json holds it
+ * @returns {Plan} the same plan, each leaf with the fields it left out
+ */
+const fillFieldsLeftOut = (planAsWritten) => ({
+  ...planAsWritten,
+  leaves: planAsWritten.leaves.map((leaf) => ({
+    ...VALUE_OF_FIELD_LEFT_OUT,
+    ...leaf,
+  })),
+})
 
 /** The fields a leaf of plan.json may have, in the order the plan writes them. */
 export const LEAF_FIELD_NAMES = Object.keys(CHECK_OF_LEAF_FIELD)
@@ -239,7 +265,8 @@ export const locateLeafFolder = (planFolder, leafId) =>
 
 /**
  * @param {string} planFolder
- * @returns {Plan} the plan as written, or the command stops with every problem of its shape
+ * @returns {Plan} the plan as written, each leaf with the fields it left out, or the
+ *   command stops with every problem of its shape
  */
 export function readPlan(planFolder) {
   const planFile = locatePlanFile(planFolder)
@@ -251,12 +278,13 @@ export function readPlan(planFolder) {
       `${planFile} is missing: the story has no plan yet.`,
       EXIT_CODE_NOT_USABLE,
     )
-  return plan
+  return fillFieldsLeftOut(plan)
 }
 
 /**
  * @param {string} planFolder
- * @returns {Plan | null} the plan as written; null when plan.json is missing or of the
+ * @returns {Plan | null} the plan as written, each leaf with the fields it left out;
+ *   null when plan.json is missing or of the
  *   wrong shape, for what lists several plans and must not stop on one of them
  */
 export function readPlanIfUsable(planFolder) {
@@ -266,7 +294,9 @@ export function readPlanIfUsable(planFolder) {
     fs.readFileSync(planFile, "utf8"),
     PLAN_SHAPE,
   )
-  return problems.length ? null : /** @type {Plan} */ (content)
+  return problems.length
+    ? null
+    : fillFieldsLeftOut(/** @type {Plan} */ (content))
 }
 
 /**

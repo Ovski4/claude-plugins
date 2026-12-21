@@ -60,6 +60,27 @@ Next: show the plan to the developer and apply their corrections. Once they appr
     "# Plans of this clone\n\n- NC-1499 — FLOW regulation editor: planning mode: 2 leaf or leaves, draft\n",
   )
 
+  // A leaf that leaves out what it decided ahead, its no-regression proof and its
+  // exclusive resources has none.
+  const { decided, regressionProof, uses, ...leafAsWritten } = buildLeaf()
+  writePlan({
+    ...plan,
+    leaves: [
+      plan.leaves[0],
+      // plan.json may leave out what the code always reads of a leaf.
+      /** @type {import("../scripts/lib/plan.mjs").Leaf} */ (leafAsWritten),
+    ],
+  })
+  assert.equal(runPlan("render", "NC-1499").exitCode, 0)
+  assert.match(
+    readText("briefs/4.2.md"),
+    /\n- Nothing was decided ahead for this leaf\.\n/,
+  )
+  assert.match(
+    readText("briefs/4.1.md"),
+    /\n- The timeline keeps its 24 columns\.\n/,
+  )
+
   // A warning alone does not hold the plan back.
   writePlan({
     ...plan,

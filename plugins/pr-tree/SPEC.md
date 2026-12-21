@@ -2435,6 +2435,10 @@ Left out of this batch, to judge again after M5's acceptance: a dry run of each 
 
 Decided by the developer the same day: M5 is not accepted as it is. Eight of the troubles of § 29.6 are fixed first: `wait` ending at once, what follows the last leaf, a source that is not an approved specs file, what agents are told outside their brief, the developer's choices made in their place, the missing example of a whole leaf, the whole approval each change costs, and the pause. The acceptance is then played again on one small story, planned and run by a fresh session, the tool unchanged during the run: M5 is accepted if that session read nothing but the two skills. The other troubles of § 29.6 wait.
 
+### 26.21 2026-12-21 — The fixes after the acceptance review
+
+§ 29.7 added, a part per fix. First: a leaf of `plan.json` may leave out `decided`, `regressionProof` and `uses`.
+
 ## 27. M2 and M3 as built: departures and gaps filled
 
 Written 2026-12-02, when M3 (§ 18) was finished on the branch `pr-tree`. As § 25 does for M1, this section records where the code departs from the sections above or fills a gap they left. **This section wins over the one it names.** The steps are named by their id: the checklist has 14 steps since `smoke` was added (§ 26.3, Q7), so the numbers of § 8.1 are one short from `simplify` on.
@@ -2844,3 +2848,9 @@ What did not hold, by how many stories show it. A trouble seen on NC-1672 or `fl
 A leaf costs no more than on NC-1629, and less on the short stories. The orchestrator was measured on NC-1672 only, from its transcript: 1.45 M tokens, about a quarter of the story's.
 
 Limits of this test: the developer wrote pr-tree, so no run shows what a developer new to it needs; the four runs shared one clone and some days, and NC-1672 came out of NC-1647's leaf 7; every run read the plugin from its repository, not from the marketplace as § 29.5 meant the acceptance to be played; on NC-1647 the developer steered a lot, which is not counted against the acceptance, only the 14 messages that taught the session what the instructions or the briefs should have carried.
+
+### 29.7 The fixes after the acceptance review
+
+The eight troubles of § 29.6 the developer chose to fix first (§ 26.20), a part per fix, as each is built.
+
+**A leaf may leave out `decided`, `regressionProof` and `uses`** (§ 9). Three plan sessions had their first render refused because every leaf lacked them, and nothing told them these fields were required. A leaf that leaves one out decided nothing ahead, asks for no before / after captures, uses no exclusive resource. The plan is completed when it is read, so every command, the page and the plan's hash see the same leaf whether the field is written or not; `plan.json` itself is not rewritten.
