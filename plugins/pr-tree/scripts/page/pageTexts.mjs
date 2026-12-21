@@ -34,7 +34,7 @@ export const PAGE_TEXTS = {
     "plan.hint":
       "Cliquer sur une feuille pour lire ce qu'elle doit faire et son brief. Échap revient à la vue d'ensemble.",
     "banner.changed-since-approval":
-      "Le plan a changé depuis son approbation : aucun nouvel agent ne peut être lancé tant que tu ne l'as pas approuvé de nouveau.",
+      "Le plan a changé depuis ton approbation. Les feuilles que le changement ne touche pas peuvent encore être lancées ; les autres attendent que tu approuves le changement, listé ci-dessous.",
     "banner.outdated":
       "Le plan a changé depuis l'ouverture de cette page : elle montre l'ancien.",
     "banner.reload": "Recharger la page",
@@ -180,6 +180,17 @@ export const PAGE_TEXTS = {
     "approve.cancel": "Annuler",
     "approve.paste":
       "Colle ce texte dans la conversation : c'est ton message qui approuve, pas cette page.",
+    "approve.change.button": "Approuver le changement",
+    "approve.change.dialog.title": "Approuver le changement du plan",
+    "approve.change.sentence":
+      "J'approuve ce changement du plan. L'autorisation que j'ai donnée reste telle quelle.",
+    "approve.change.sends":
+      "Ton approbation du changement part à l'orchestrateur. Ton autorisation ne change pas.",
+    "change.added": "Feuille ajoutée : {leaf}",
+    "change.changed": "Feuille modifiée : {leaf}",
+    "change.removed": "Feuille retirée : {leaf}",
+    "change.besideLeaves": "Modifié hors des feuilles : {fields}",
+    "change.noValue": "(absent)",
     "rule.L1.short": "Nom en double ou mal formé",
     "rule.L1.sentence":
       "Les identifiants des feuilles sont uniques, faits de nombres et de points. Les slugs sont uniques, en mots minuscules joints par des tirets.",
@@ -266,7 +277,7 @@ export const PAGE_TEXTS = {
     "plan.hint":
       "Click a leaf to read what it has to do and its brief. Escape goes back to the whole plan.",
     "banner.changed-since-approval":
-      "The plan changed since its approval: no new agent can be launched until you approve it again.",
+      "The plan changed since your approval. The leaves the change does not touch can still be launched; the others wait for you to approve the change, listed below.",
     "banner.outdated":
       "The plan changed since this page was opened: it shows the earlier one.",
     "banner.reload": "Reload the page",
@@ -410,6 +421,17 @@ export const PAGE_TEXTS = {
     "approve.cancel": "Cancel",
     "approve.paste":
       "Paste this text in the conversation: your message is what approves, not this page.",
+    "approve.change.button": "Approve the change",
+    "approve.change.dialog.title": "Approve the change of the plan",
+    "approve.change.sentence":
+      "I approve this change of the plan. The authorization I gave stays as it is.",
+    "approve.change.sends":
+      "Your approval of the change goes to the orchestrator. Your authorization does not change.",
+    "change.added": "Leaf added: {leaf}",
+    "change.changed": "Leaf changed: {leaf}",
+    "change.removed": "Leaf removed: {leaf}",
+    "change.besideLeaves": "Changed beside the leaves: {fields}",
+    "change.noValue": "(none)",
     "rule.L1.short": "Name used twice or ill-formed",
     "rule.L2.short": "Purpose, package or ticket",
     "rule.L3.short": "Over the target",

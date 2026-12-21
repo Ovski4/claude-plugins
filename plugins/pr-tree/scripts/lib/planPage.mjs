@@ -5,7 +5,7 @@ import { hashPlan } from "./approval.mjs"
 import { listLeavesWithEditedBrief, readBrief } from "./briefFiles.mjs"
 import { CommandFailure, EXIT_CODE_NOT_USABLE } from "./commandFailure.mjs"
 import { buildPlanPageData } from "./planPageData.mjs"
-import { readPlanRender } from "./planRender.mjs"
+import { readApprovedPlan, readPlanRender } from "./planRender.mjs"
 import { readSpecsSources } from "./planSources.mjs"
 import { INTEGRATION_STEPS } from "./integrationSteps.mjs"
 import { listStepsForPage } from "./stepCatalog.mjs"
@@ -57,6 +57,7 @@ export function readPlanPageData({ story, planFolder, plan, settings }) {
     briefOfLeaf,
     leafIdsWithEditedBrief: listLeavesWithEditedBrief(planFolder, briefOfLeaf),
     specsSources: readSpecsSources(planFolder),
+    approvedPlan: readApprovedPlan(planFolder),
   })
 }
 

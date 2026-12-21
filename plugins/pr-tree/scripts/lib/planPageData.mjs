@@ -3,6 +3,7 @@
 // breaks leaf by leaf, each leaf's brief and what its approval stands on. Pure: the page
 // receives facts and composes its own sentences from them, in the developer's language.
 import { findApprovalState, hashJsonValue, hashPlan } from "./approval.mjs"
+import { findPlanChange } from "./planChange.mjs"
 import { PLAN_RULES } from "./planRules/ruleCatalog.mjs"
 import { findTargetBranches } from "./targetBranches.mjs"
 
@@ -38,8 +39,10 @@ const READ_HASH_LENGTH = 12
  * @property {{ key: string, title: string }} story
  * @property {string} planHash the hash of the plan the page shows: what the developer
  *   approves, and what tells their corrections belong to this version
- * @property {{ state: "never-approved" | "approved" | "changed-since-approval", at: string | null }} approval
- *   `at`: the day of the last approval
+ * @property {{ state: "never-approved" | "approved" | "changed-since-approval", at: string | null, change: import("./planChange.mjs").PlanChange | null }} approval
+ *   `at`: the day the developer gave their authorization. `change`: how a plan changed
+ *   since its approval differs from the approved one, which is what their next approval
+ *   covers; null otherwise, and when no copy of the approved plan was kept
  * @property {{ gitCommit: string | null, specs: { file: string, approvedOn: string }[] }} fingerprint
  *   what the plan is built on, beside its tool; `gitCommit` is null until the plan is
  *   approved
@@ -69,6 +72,8 @@ const READ_HASH_LENGTH = 12
  * @param {string[]} facts.leafIdsWithEditedBrief the leaves whose brief file was edited
  *   by hand since pr-tree wrote it
  * @param {import("./planSources.mjs").SpecsSource[]} facts.specsSources
+ * @param {import("./plan.mjs").Plan | null} [facts.approvedPlan] the plan as the
+ *   developer last approved it; null when no copy of it was kept
  * @returns {PlanPageData}
  */
 export function buildPlanPageData({
@@ -78,6 +83,7 @@ export function buildPlanPageData({
   briefOfLeaf,
   leafIdsWithEditedBrief,
   specsSources,
+  approvedPlan = null,
 }) {
   const brokenRuleIds = new Set(render.problems.map((problem) => problem.rule))
   const openQuestions = plan.questions.filter(
@@ -98,6 +104,10 @@ export function buildPlanPageData({
     approval: {
       state: findApprovalState(plan),
       at: plan.approval?.at ?? null,
+      change:
+        approvedPlan && findApprovalState(plan) === "changed-since-approval"
+          ? findPlanChange(approvedPlan, plan)
+          : null,
     },
     fingerprint: {
       gitCommit: plan.approval?.fingerprint.gitCommit ?? null,

@@ -17,6 +17,7 @@
       data-text="banner.changed-since-approval"
       hidden
     ></p>
+    <ul class="plan-change" id="plan-change" hidden></ul>
     <p class="page-banner" id="plan-outdated" role="status" hidden>
       <span data-text="banner.outdated"></span>
       <button type="button" id="plan-reload" data-text="banner.reload"></button>
@@ -104,7 +105,7 @@
             ></h2>
             <label class="review-check">
               <input type="checkbox" id="approval-agreed" />
-              <span data-text="approve.sentence"></span>
+              <span id="approval-sentence" data-text="approve.sentence"></span>
             </label>
             <p
               class="page-hint"

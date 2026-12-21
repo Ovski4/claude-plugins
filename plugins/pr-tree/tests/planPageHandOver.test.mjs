@@ -7,6 +7,7 @@ import { test } from "node:test"
 import { buildFollowedState } from "./support/followPageFixtures.mjs"
 import { buildPageData } from "./support/pageDataFixtures.mjs"
 import { openPage } from "./support/pageDom.mjs"
+import { buildPlan } from "./support/planFixtures.mjs"
 import { DRAFT, textOf } from "./support/planPageFixtures.mjs"
 import {
   buildServerStandIn,
@@ -208,6 +209,43 @@ My authorization, in my own words: « ${AUTHORIZATION} »`,
       "Ton approbation est envoyée : l'orchestrateur l'enregistre.",
     ],
   )
+})
+
+test("the approval of a change carries no authorization: sent as such to a server, and pasted as the approval of the change without one", async () => {
+  const approvedPlan = buildPlan()
+  const pageData = buildPageData({
+    approvedPlan,
+    plan: { ...approvedPlan, developerDecisions: ["The header comes later."] },
+    token: "the-token",
+  })
+  const server = buildServerStandIn({ inboxAnswers: ["unreachable", 201] })
+  const page = await openPage({ pageData, fetch: server.fetch })
+  assert.equal(
+    page.get("approval-hint").textContent,
+    "Ton approbation du changement part à l'orchestrateur. Ton autorisation ne change pas.",
+  )
+  assert.equal(
+    page.get("plan-change").textContent,
+    "Modifié hors des feuilles : developerDecisions",
+  )
+  const approveChange = async () => {
+    page.get("approve-button").click()
+    page.get("approval-agreed").click()
+    page.get("approval-confirm").click()
+    await letThePageRead(page)
+  }
+  // The server does not answer: the text to paste approves the change, in the
+  // developer's words, and names no authorization.
+  await approveChange()
+  assert.equal(
+    readBar(page).textToPaste,
+    `I approve the change of the plan of NC-1499 (plan ${pageData.planHash.slice(0, 8)}).
+In my own words: « J'approuve ce changement du plan. L'autorisation que j'ai donnée reste telle quelle. »`,
+  )
+  await approveChange()
+  assert.deepEqual(server.inboxRequests.at(-1)?.items, [
+    { type: "plan-approved", planHash: pageData.planHash },
+  ])
 })
 
 test("a page given by a server says when an approval waits in the inbox, and when the plan is no longer the one it shows", async () => {

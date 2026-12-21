@@ -39,6 +39,8 @@ export const PROBLEM_OF_DAY_TIMELINE = {
  *   null for a page written as a file
  * @param {string | null} [options.plansIndexHref] where that server lists its plans,
  *   when it has several
+ * @param {import("../../scripts/lib/plan.mjs").Plan | null} [options.approvedPlan] the
+ *   plan as the developer last approved it; null when no copy of it was kept
  * @returns {import("../../scripts/lib/planPage.mjs").PageData}
  */
 export const buildPageData = ({
@@ -50,6 +52,7 @@ export const buildPageData = ({
   state = null,
   token = null,
   plansIndexHref = null,
+  approvedPlan = null,
 } = {}) =>
   addFollowToPageData({
     settings: PAGE_SETTINGS,
@@ -58,6 +61,7 @@ export const buildPageData = ({
     plansIndexHref,
     planPageData: buildPlanPageData({
       plan,
+      approvedPlan,
       settings: PAGE_SETTINGS,
       render: {
         at: "2026-11-26T10:00:00.000Z",

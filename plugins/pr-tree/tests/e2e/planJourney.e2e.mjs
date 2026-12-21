@@ -11,7 +11,7 @@ import {
 } from "../support/weekPlanningStory.mjs"
 import { openBrowserOnPlan } from "./snapshotPage.mjs"
 
-test("a plan that breaks a rule is fixed, corrected by the developer from the page, approved with their words, and written as plan.md", async (testContext) => {
+test("a plan that breaks a rule is fixed, corrected by the developer from the page, approved with their words, and written as plan.md; a later change is listed and approved alone", async (testContext) => {
   const story = createRepoWithWeekPlanningStory(testContext)
   const { plan, writePlan, readPlan, run, readText } = story
   const { page, scriptErrors, takeSnapshot } = await openBrowserOnPlan(
@@ -171,6 +171,48 @@ test("a plan that breaks a rule is fixed, corrected by the developer from the pa
     (await page.locator("#approval").textContent()) ?? "",
     /^Plan approved on \d{4}-\d\d-\d\d$/,
   )
+  assert.equal(
+    await page.locator("#approval-status").textContent(),
+    "The plan is approved.",
+  )
+
+  // The plan changes after its approval: the page lists what changed, and the
+  // developer approves that alone. Their authorization stays.
+  changeLeafOfPlan("2.2", { estimateLines: 70 })
+  const renderOfChange = run("plan", "render", story.storyKey)
+  assert.equal(renderOfChange.errorOutput, "")
+  assert.match(
+    renderOfChange.output,
+    /\nSince the plan the developer approved on \d{4}-\d\d-\d\d:\n- leaves changed: 2\.2 \(estimateLines\)\n/,
+  )
+  await takeSnapshot()
+  assert.match(
+    (await page.locator("#plan-change > li").allTextContents()).join("\n"),
+    /^Leaf changed: 2\.2 · .*estimateLines: \d+ → 70$/,
+  )
+  assert.equal(
+    await page.locator("#approve-button").textContent(),
+    "Approve the change",
+  )
+  // Their tick of the leaf that changed is gone: they read it again first.
+  const tickOfChangedLeaf = page.locator(
+    'tr[data-leaf="2.2"] input[type="checkbox"]',
+  )
+  assert.equal(await tickOfChangedLeaf.isChecked(), false)
+  await tickOfChangedLeaf.check()
+  await page.locator("#approve-button").click()
+  await page.locator("#approval-agreed").check()
+  await page.locator("#approval-confirm").click()
+  const changeApprovalText = await page.locator("#feedback-text").inputValue()
+  assert.match(changeApprovalText, /^I approve the change of the plan of /)
+  const wordsApprovingChange = /« (.*) »/.exec(changeApprovalText)?.[1] ?? ""
+  assert.match(
+    run("plan", "approve", story.storyKey, "--change", wordsApprovingChange)
+      .output,
+    /^The change of the plan of \S+ is approved \(leaves changed: 2\.2 \(estimateLines\)\)\. The developer's authorization of \d{4}-\d\d-\d\d is kept: « For this plan only, I authorize the agents /,
+  )
+  await takeSnapshot()
+  assert.equal(await page.locator("#plan-change").isHidden(), true)
   assert.equal(
     await page.locator("#approval-status").textContent(),
     "The plan is approved.",

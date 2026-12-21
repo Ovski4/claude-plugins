@@ -64,7 +64,7 @@ test("snapshot writes the plan as it was last rendered in one page, with each le
     },
     {
       story: { key: "NC-1499", title: "FLOW regulation editor: planning mode" },
-      approval: { state: "never-approved", at: null },
+      approval: { state: "never-approved", at: null, change: null },
       fingerprint: {
         gitCommit: null,
         specs: [

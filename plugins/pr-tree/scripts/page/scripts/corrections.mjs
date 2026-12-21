@@ -159,3 +159,15 @@ export const buildApprovalText = (pageData, authorization) =>
     `I approve the plan of ${pageData.story.key} (plan ${pageData.planHash.slice(0, SHORT_HASH_LENGTH)}).`,
     `My authorization, in my own words: « ${authorization} »`,
   ].join("\n")
+
+/**
+ * The text of the approval of a change, for a page that has no server to send it to.
+ * @param {{ story: { key: string }, planHash: string }} pageData
+ * @param {string} sentence what the developer agreed to, in the page's language
+ * @returns {string}
+ */
+export const buildChangeApprovalText = (pageData, sentence) =>
+  [
+    `I approve the change of the plan of ${pageData.story.key} (plan ${pageData.planHash.slice(0, SHORT_HASH_LENGTH)}).`,
+    `In my own words: « ${sentence} »`,
+  ].join("\n")

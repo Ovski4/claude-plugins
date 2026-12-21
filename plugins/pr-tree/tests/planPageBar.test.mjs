@@ -6,7 +6,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { buildPageData } from "./support/pageDataFixtures.mjs"
 import { openPage } from "./support/pageDom.mjs"
-import { buildPlan } from "./support/planFixtures.mjs"
+import { buildLeaf, buildPlan } from "./support/planFixtures.mjs"
 import {
   DRAFT,
   buildBusyPageData,
@@ -311,13 +311,14 @@ test("a leaf whose brief was edited by hand cannot be ticked, and holds the appr
   )
 })
 
-test("an approved plan says so and freezes its settings; a plan changed since says what that stops", async () => {
+test("an approved plan says so and freezes its settings; a plan changed since says what that stops, lists what changed and offers to approve the change", async () => {
   const approved = await openPage({ pageData: buildPageData() })
   assert.deepEqual(
     [
       approved.get("approval-status").textContent,
       approved.get("approve-button").hidden,
       approved.get("banner").hidden,
+      approved.get("plan-change").hidden,
       /** @type {HTMLInputElement} */ (
         approved.find('[data-setting="lineTarget"]')
       ).disabled,
@@ -328,12 +329,28 @@ test("an approved plan says so and freezes its settings; a plan changed since sa
       true,
       true,
       true,
+      true,
       "Autorisationdonnée le 2026-11-26",
     ],
   )
+  // Since its approval the plan lost the leaf 4.1, gained the leaf 9.1, and its leaf 4.2
+  // changed: no lane any more, another estimate, no needed leaf.
+  const approvedPlan = buildPlan()
+  const { lane: _laneTheLeafLost, ...leafWithoutLane } = approvedPlan.leaves[1]
   const changed = await openPage({
     pageData: buildPageData({
-      plan: { ...buildPlan(), developerDecisions: ["The header comes later."] },
+      approvedPlan,
+      plan: {
+        ...approvedPlan,
+        leaves: [
+          /** @type {import("../scripts/lib/plan.mjs").Leaf} */ ({
+            ...leafWithoutLane,
+            estimateLines: 240,
+            needs: /** @type {string[]} */ ([]),
+          }),
+          buildLeaf({ id: "9.1", title: "Week header" }),
+        ],
+      },
     }),
   })
   assert.deepEqual(
@@ -347,9 +364,55 @@ test("an approved plan says so and freezes its settings; a plan changed since sa
     ],
     [
       false,
-      "Le plan a changé depuis son approbation : aucun nouvel agent ne peut être lancé tant que tu ne l'as pas approuvé de nouveau.",
+      "Le plan a changé depuis ton approbation. Les feuilles que le changement ne touche pas peuvent encore être lancées ; les autres attendent que tu approuves le changement, listé ci-dessous.",
       false,
       false,
     ],
   )
+  assert.deepEqual(
+    [
+      changed.get("plan-change").hidden,
+      changed.findAll("#plan-change > li").map((line) => line.textContent),
+      changed
+        .findAll("#plan-change ul li")
+        .map((fieldLine) => fieldLine.textContent),
+    ],
+    [
+      false,
+      [
+        "Feuille ajoutée : 9.1 · Week header",
+        `Feuille modifiée : 4.2 · Compact day timeline${[
+          'needs: ["4.1"] → []',
+          "estimateLines: 220 → 240",
+          "lane: Week view → (absent)",
+        ].join("")}`,
+        "Feuille retirée : 4.1",
+      ],
+      [
+        'needs: ["4.1"] → []',
+        "estimateLines: 220 → 240",
+        "lane: Week view → (absent)",
+      ],
+    ],
+  )
+  // The approval offered is of the change: it asks for no authorization again.
+  assert.deepEqual(
+    [
+      changed.get("approve-button").textContent,
+      changed.get("approval-title").textContent,
+      changed.get("approval-sentence").textContent,
+    ],
+    [
+      "Approuver le changement",
+      "Approuver le changement du plan",
+      "J'approuve ce changement du plan. L'autorisation que j'ai donnée reste telle quelle.",
+    ],
+  )
+  // Without the copy kept at the approval, nothing is listed.
+  const changedWithoutCopy = await openPage({
+    pageData: buildPageData({
+      plan: { ...buildPlan(), developerDecisions: ["The header comes later."] },
+    }),
+  })
+  assert.equal(changedWithoutCopy.get("plan-change").hidden, true)
 })

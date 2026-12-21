@@ -14,6 +14,7 @@ import {
 } from "./compose.mjs"
 import {
   buildApprovalText,
+  buildChangeApprovalText,
   buildCorrectionsText,
   buildInboxItemOfCorrection,
   removeCorrection,
@@ -22,8 +23,24 @@ import {
 import { openApprovalDialog, openBriefDialog, wireDialogs } from "./dialogs.mjs"
 import { getElement } from "./dom.mjs"
 import { drawLeafPanel } from "./leafPanel.mjs"
+import { drawPlanChange } from "./planChangeList.mjs"
 import { drawPlanFacts } from "./planFacts.mjs"
 import { createInboxHandOver, isKeptInState } from "./sendToInbox.mjs"
+
+// The texts of the approval, per element of the page: of a whole plan, which carries
+// the developer's authorization, and of the change of a plan approved before.
+const TEXT_KEYS_TO_APPROVE_A_PLAN = {
+  "approve-button": "approve.button",
+  "approval-title": "approve.dialog.title",
+  "approval-sentence": "approve.sentence",
+  "approval-hint-of-server": "approve.sends",
+}
+const TEXT_KEYS_TO_APPROVE_A_CHANGE = {
+  "approve-button": "approve.change.button",
+  "approval-title": "approve.change.dialog.title",
+  "approval-sentence": "approve.change.sentence",
+  "approval-hint-of-server": "approve.change.sends",
+}
 
 /**
  * @typedef {object} PlanView
@@ -257,22 +274,50 @@ export function showPlanView(pageData, translate) {
     openApproval: openApprovalDialog,
   }
 
-  getElement("banner").hidden =
-    pageData.approval.state !== "changed-since-approval"
+  // A plan approved before: the developer approves what changed, and the authorization
+  // they gave stays, so the page asks for none.
+  const approvesChangeOnly =
+    pageData.approval.state === "changed-since-approval"
+  getElement("banner").hidden = !approvesChangeOnly
+  drawPlanChange(pageData, translate)
+  const approvalTextKeys = approvesChangeOnly
+    ? TEXT_KEYS_TO_APPROVE_A_CHANGE
+    : TEXT_KEYS_TO_APPROVE_A_PLAN
+  if (approvesChangeOnly)
+    for (const elementId of [
+      "approve-button",
+      "approval-title",
+      "approval-sentence",
+    ])
+      getElement(elementId).textContent = translate(
+        approvalTextKeys[
+          /** @type {keyof typeof approvalTextKeys} */ (elementId)
+        ],
+      )
   wireBar(view)
   getElement("plan-reload").addEventListener("click", () => location.reload())
   if (inboxHandOver.isGivenByServer) {
     getElement("approval-confirm").textContent = translate("approve.send")
-    getElement("approval-hint").textContent = translate("approve.sends")
+    getElement("approval-hint").textContent = translate(
+      approvalTextKeys["approval-hint-of-server"],
+    )
   }
   wireDialogs(() => {
-    const authorization = translate("approve.sentence")
+    const sentenceAgreedTo = translate(approvalTextKeys["approval-sentence"])
     return handOver(
       "approval",
-      [{ type: "plan-approved", authorization, planHash: pageData.planHash }],
+      [
+        {
+          type: "plan-approved",
+          ...(!approvesChangeOnly && { authorization: sentenceAgreedTo }),
+          planHash: pageData.planHash,
+        },
+      ],
       {
         noteWhenKept: translate("approve.sent"),
-        textToPaste: buildApprovalText(pageData, authorization),
+        textToPaste: approvesChangeOnly
+          ? buildChangeApprovalText(pageData, sentenceAgreedTo)
+          : buildApprovalText(pageData, sentenceAgreedTo),
       },
       // What the state says of the approval is enough: nothing else to forget.
       () => {},
