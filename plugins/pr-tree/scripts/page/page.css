@@ -506,9 +506,13 @@
 .follow-tree tbody tr:has(.node-pick):hover td {
   background: var(--page-background);
 }
+/* Picked, it is filled as a picked leaf of the Plan view is. */
 .node-pick[aria-pressed="true"] {
-  background: var(--page-background);
-  box-shadow: 0 0 0 2px var(--text);
+  background: var(--text);
+  color: var(--surface);
+}
+.node-pick[aria-pressed="true"]::after {
+  color: inherit;
 }
 .integration-row td {
   background: var(--page-background);
