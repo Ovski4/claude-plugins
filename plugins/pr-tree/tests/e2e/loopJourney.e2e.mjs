@@ -250,7 +250,7 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
   assert.equal(waitEndedOnAnswer.exitCode, 0, waitEndedOnAnswer.errorOutput)
   assert.equal(
     waitEndedOnAnswer.output,
-    `What waits for the orchestrator on NC-1499, in the order to do it:\n1. apply-answer: the developer answered the question ${QUESTION_ID} « ${QUESTION_TEXT} »: « At 24:00 — ${ANSWER_WORDS} »\n   Do: act on the answer, then: pr-tree question apply NC-1499 ${QUESTION_ID} --how <commit|no-change|new-leaf|designer-asked|brief-note>\n`,
+    `What waits for the orchestrator on NC-1499, in the order to do it:\n1. apply-answer: the developer answered the question ${QUESTION_ID} « ${QUESTION_TEXT} »: « At 24:00 — ${ANSWER_WORDS} »\n   Do: act on the answer, then: pr-tree question apply NC-1499 ${QUESTION_ID} --how <commit|no-change|new-leaf|designer-asked|brief-note|asked-back>\n`,
   )
   const [applyCommand] = listCommandsOfItem(
     waitEndedOnAnswer.output,

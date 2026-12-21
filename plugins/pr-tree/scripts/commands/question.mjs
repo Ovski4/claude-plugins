@@ -78,6 +78,8 @@ const WHAT_WAS_DONE = {
     "the designer is asked, and the question is open for the answer that will come back",
   "brief-note": ({ leaf }) =>
     `the brief of the leaf ${leaf} will carry it at its launch`,
+  "asked-back": () =>
+    "it asked something back, and the question is open for the option the developer will pick",
 }
 
 /** @type {import("../cli.mjs").Command} */

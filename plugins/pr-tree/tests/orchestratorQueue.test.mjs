@@ -167,7 +167,7 @@ test("the plan's changes come first, then its approval, the answers to apply, th
       "6. approve-plan: the developer's approval in the inbox is of a plan that is approved already",
       "   Do: pr-tree inbox done NC-1499 20261127T084500000Z-00-plan-approved-a1b2c3",
       "7. apply-answer: the developer answered the question 3/1 « Keep the 24 columns on a phone? »: « No, 12 — Twelve is enough. »",
-      "   Do: act on the answer, then: pr-tree question apply NC-1499 3/1 --how <commit|no-change|new-leaf|designer-asked|brief-note>",
+      "   Do: act on the answer, then: pr-tree question apply NC-1499 3/1 --how <commit|no-change|new-leaf|designer-asked|brief-note|asked-back>",
       "8. review-comment: the developer wrote 2 review comments on the pull request #2103 of the leaf 3",
       "   In services/frontend/src/dayTimeline.tsx, line 42: https://github.com/example-org/navixis/pull/2103#discussion_r1",
       "   Before: a deleted account, 2026-11-27T08:30:00Z: « Overflows on a phone. »",

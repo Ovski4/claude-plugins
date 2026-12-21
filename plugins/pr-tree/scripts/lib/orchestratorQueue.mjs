@@ -7,6 +7,7 @@
 // `sync-jira` (the reading of Jira); `retrospective`.
 import { listItemsOfBranches } from "./orchestratorQueueOfBranches.mjs"
 import { describeAnswer } from "./describeAnswer.mjs"
+import { HOWS_APPLIED } from "./questions.mjs"
 import { AGENT_COMMENT_MARKER } from "./reviewComments.mjs"
 import { findStepOfChecklist } from "./stepCatalog.mjs"
 
@@ -166,7 +167,7 @@ export function buildOrchestratorQueue(facts) {
             // A questions.json changed by hand may mark a question answered and
             // hold no answer.
             reason: `the developer answered the question ${question.id} « ${question.text} »${question.answer ? `: « ${describeAnswer(question)} »` : ""}`,
-            action: `act on the answer, then: pr-tree question apply ${story} ${question.id} --how <commit|no-change|new-leaf|designer-asked|brief-note>`,
+            action: `act on the answer, then: pr-tree question apply ${story} ${question.id} --how <${HOWS_APPLIED.join("|")}>`,
           })
       if (
         leaf.pr &&

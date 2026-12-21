@@ -144,6 +144,8 @@ Ask one thing before the first render, in the chat: the language the plan's titl
    - then run the item's own command: `pr-tree plan render <story>` (with `--corrected <leaf>` when the item names a leaf: it is taken only while that item waits), and `pr-tree inbox done <story> <item>`.
 5. A correction that reverses an earlier decision of the developer: do not keep both lines. Propose the one merged line to the developer and write it once they agree.
 6. A correction given in the chat is recorded first, so that the page and the plan agree: `pr-tree inbox add <story> --type plan-correction [--leaf <leaf>] --words "<their words>"`; a setting with `--type plan-setting --setting <name> --value <value>`; an answer with `--type plan-answer --question <id> --option <n from 0>`. Then apply it as in step 4.
+7. **Rule K1 on a change of yours** (the render says a leaf the developer decided differs from what they decided): undo your change. When the plan needs it, tell the developer why and ask them to correct the leaf in the page. `decidedBy: "developer"` and `--corrected` are for a leaf a correction of theirs names; a plain agreement (« ok ») names no leaf and no value, so it is not one.
+8. **A question of the plan is closed only by an option the developer picked.** When the words of a correction pick one of its options, record that option (`plan-answer`, step 6) and tell them you did. When they make the question pointless without picking one, neither delete it nor pick: tell the developer which question you think no longer stands, and remove it once they say so.
 
 The review of the plan by a fresh agent is not built yet: skip it.
 

@@ -1030,7 +1030,13 @@ type Question = {
   } // the developer's choice, or their own words
   applied?: {
     at: string
-    how: "commit" | "no-change" | "new-leaf" | "designer-asked" | "brief-note"
+    how:
+      | "commit"
+      | "no-change"
+      | "new-leaf"
+      | "designer-asked"
+      | "brief-note"
+      | "asked-back"
     ref?: string
   }
 }
@@ -1045,6 +1051,8 @@ How an answer is applied: the agent that owned the leaf has finished, so the wor
 An answer that concerns **a later leaf** rather than the one that asked (NC-1434's question about the command of NC-1437) is applied with `brief-note`: `pr-tree question apply <id> --how brief-note --leaf <id>` stores the question and the developer's answer for that leaf, and its brief carries them at launch. The plan is not changed, so its approval stands.
 
 A question answered "ask the designer" is applied with `designer-asked`: the orchestrator gives the developer the draft comment to post; the leaf's `developer-review` stays in `question` state until a second answer comes. The app does not post to the design tool.
+
+An answer that picks no option and asks the orchestrator something is replied to where the developer wrote, then applied with `asked-back`: the question is open again, for the option they pick (§ 29.7).
 
 ### 11.5 Reviews and merges
 
@@ -2872,3 +2880,7 @@ The eight troubles of § 29.6 the developer chose to fix first (§ 26.20), a par
 **`run.md` keeps `wait` running** (§ 14). Its § 2 says never to end a turn without a `wait` running, what `wait` ends on, and that an item which waits for the developer is told to them once and left in the queue; the `cleanup` line says to go on waiting while the developer decides. A paragraph before the loop is for a session after a summary of its conversation or a restart: read `run.md` whole again, `status`, `next`, look at the agents at work, start `wait` again. No session of the four stories read `run.md` again after a summary, and a workaround kept in one outlived its cause. The two skills say to make sure a `wait` runs before a turn ends.
 
 **`--corrected` needs a correction of the developer on record** (§ 9.3, § 15). `plan render --corrected <leaf>` records the leaf's values as what the developer decided, and took the orchestrator's word for it: on one story the orchestrator met rule K1 on a change of its own and passed `--corrected` to get through. The flag is taken only for a leaf that a `plan-correction` item of the inbox names and that is not acted on yet: the page's correction, or the developer's words from the chat recorded with `inbox add`. So a decided leaf changes only with words of the developer that the page shows. The refusal and K1's own line say what else to do: undo the change, or ask the developer to correct the leaf in the page. A plan read from a page written as a file follows the same path: the pasted correction is recorded, the plan rendered, the item marked as acted on.
+
+**An answer that asks something back opens the question again** (§ 11.4, § 14). On one story the developer answered a leaf's question in the page with a question of their own; the orchestrator replied in the chat, then closed the question as `no-change`: nobody had picked an option. `question apply` had no way to say it, and `question answer` refuses a question answered already. `--how asked-back` records that the answer picked nothing and was replied to: the question is open again without its answer, as after `designer-asked`, and keeps its place if its report is registered again. `run.md` § 6 says when to use it, and that `--option` counts among the question's own options, never among options the orchestrator wrote in the chat (on one story the two orders differed and a follow-up's brief quoted the wrong option).
+
+**`plan.md` § 6 says what the orchestrator may not do in the developer's place** (§ 14). Two steps: on rule K1 raised by a change of its own, it undoes the change or asks the developer to correct the leaf in the page, and a plain agreement is not a correction; a question of the plan is closed only by an option the developer picked, recorded when the words of a correction pick it, and a question their correction makes pointless is removed only on their word (on one story two were deleted instead).

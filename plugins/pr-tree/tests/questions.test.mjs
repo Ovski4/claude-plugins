@@ -111,6 +111,19 @@ test("an accepted report opens its questions, numbered per leaf; registered agai
       "4.2/5 open: E?",
     ],
   )
+  // The developer asked something back about E and waits to pick an option: the same
+  // report registered again without E keeps it open.
+  rewrite((questions) =>
+    questions.map((question) =>
+      question.id === "4.2/5"
+        ? { ...question, askedBackAt: "2026-11-27T11:00:00.000Z" }
+        : question,
+    ),
+  )
+  assert.equal(
+    register(["A?"], { launchAt: "2026-11-27T10:00:00.000Z" }).at(-1),
+    "4.2/5 open: E?",
+  )
 })
 
 test("a question that waits gives its leaf the status question, holds the review back and comes first in the developer's queue", async () => {
@@ -336,7 +349,7 @@ test("the orchestrator says how it applied each answer; an answer for the design
     ],
     [
       `${nothing("4.2/9")}- no leaf asked it\n`,
-      `${nothing("4.2/1")}- --how says how the answer was applied: commit, no-change, new-leaf, designer-asked, brief-note\n`,
+      `${nothing("4.2/1")}- --how says how the answer was applied: commit, no-change, new-leaf, designer-asked, brief-note, asked-back\n`,
       `${nothing("4.2/1")}- --ref names the commit that applied it\n`,
       `${nothing("4.2/1")}- --leaf names a leaf of the plan\n`,
       `${nothing("4.2/1")}- the leaf 4.2 is launched already: its agent has its brief\n`,
@@ -409,6 +422,34 @@ test("the orchestrator says how it applied each answer; an answer for the design
     repo.runPrTree("", "inbox", "list", "NC-1499").output,
     "The inbox of NC-1499 holds nothing to act on.\n",
   )
+
+  // An answer that asks something back picks nothing: once replied to, the question
+  // is open again, and the option the developer picks next is applied as any answer.
+  repo.runPrTree(
+    "",
+    "question",
+    "answer",
+    "NC-1499",
+    "4.2/5",
+    "--words",
+    "Really? Is the designer back?",
+  )
+  assert.equal(
+    apply("4.2/5", "--how", "asked-back"),
+    "The answer to the question 4.2/5 is applied: it asked something back, and the question is open for the option the developer will pick.\n",
+  )
+  const questionAskedBack = readQuestions(planFolder)[4]
+  assert.deepEqual(
+    [questionAskedBack.status, questionAskedBack.answer],
+    ["open", undefined],
+  )
+  assert.match(questionAskedBack.askedBackAt ?? "", /^\d{4}-/)
+  repo.runPrTree("", "question", "answer", "NC-1499", "4.2/5", "--option", "0")
+  assert.equal(
+    apply("4.2/5", "--how", "no-change"),
+    "The answer to the question 4.2/5 is applied: it asks for no change.\n",
+  )
+  assert.equal(readQuestions(planFolder)[4].status, "applied")
 
   // The brief of the later leaf carries the answer that concerns it.
   const plan = buildPlan()

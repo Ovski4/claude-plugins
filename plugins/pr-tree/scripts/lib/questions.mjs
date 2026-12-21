@@ -18,11 +18,13 @@ import {
 } from "./shape.mjs"
 
 /**
- * @typedef {"commit" | "no-change" | "new-leaf" | "designer-asked" | "brief-note"} HowApplied
+ * @typedef {"commit" | "no-change" | "new-leaf" | "designer-asked" | "brief-note" | "asked-back"} HowApplied
  * `commit`: a change on the leaf's branch. `no-change`: the answer asks for nothing.
  * `new-leaf`: the work goes to a leaf added to the plan. `designer-asked`: the
  * developer asks the designer, and will answer again. `brief-note`: the answer concerns
- * a leaf not launched yet, whose brief will carry it.
+ * a leaf not launched yet, whose brief will carry it. `asked-back`: the developer's
+ * answer picks nothing and asks something back; the orchestrator replied to it, and the
+ * developer will answer again.
  */
 export const HOWS_APPLIED = /** @type {HowApplied[]} */ ([
   "commit",
@@ -30,7 +32,11 @@ export const HOWS_APPLIED = /** @type {HowApplied[]} */ ([
   "new-leaf",
   "designer-asked",
   "brief-note",
+  "asked-back",
 ])
+
+/** The ways of applying an answer that open the question again for another answer. */
+const HOWS_THAT_OPEN_AGAIN = ["designer-asked", "asked-back"]
 
 /**
  * @typedef {object} QuestionLife what happens to a question once it is asked
@@ -53,6 +59,8 @@ export const HOWS_APPLIED = /** @type {HowApplied[]} */ ([
  *   to the plan
  * @property {string} [designerAskedAt] when the developer's answer was to ask the
  *   designer: the question is open since, for the answer that will come back
+ * @property {string} [askedBackAt] when the developer's answer asked something back
+ *   and was replied to: the question is open since, for the option they will pick
  */
 /**
  * @typedef {Omit<import("./report.mjs").ReportQuestion, "id"> & QuestionLife} Question
@@ -86,6 +94,7 @@ const QUESTIONS_SHAPE = listOf(
       }),
     ),
     designerAskedAt: optional(filledText),
+    askedBackAt: optional(filledText),
   }),
 )
 
@@ -152,6 +161,7 @@ export function openQuestionsOfReport(
       isOfThisLaunch(question) &&
       question.status === "open" &&
       question.designerAskedAt === undefined &&
+      question.askedBackAt === undefined &&
       !textsOfReport.includes(question.text)
         ? { ...question, status: /** @type {const} */ ("withdrawn") }
         : question,
@@ -230,8 +240,8 @@ export function listApplyProblems({
 
 /**
  * Records how the orchestrator acted on an answer. The question is settled from then
- * on, except when the answer was to ask the designer: it is open, without its answer,
- * for the one that will come back.
+ * on, except when the answer was to ask the designer or asked something back: it is
+ * open, without its answer, for the one that will come back.
  * @param {string} planFolder
  * @param {string} questionId an answered question
  * @param {NonNullable<Question["applied"]>} applied
@@ -240,10 +250,16 @@ export const applyAnswer = (planFolder, questionId, applied) =>
   changeQuestions(planFolder, (questions) =>
     questions.map((question) => {
       if (question.id !== questionId) return question
-      if (applied.how !== "designer-asked")
+      if (!HOWS_THAT_OPEN_AGAIN.includes(applied.how))
         return { ...question, status: "applied", applied }
-      const { answer: _answerToAskTheDesigner, ...asked } = question
-      return { ...asked, status: "open", designerAskedAt: applied.at }
+      const { answer: _answerThatSettledNothing, ...asked } = question
+      return {
+        ...asked,
+        status: "open",
+        ...(applied.how === "designer-asked"
+          ? { designerAskedAt: applied.at }
+          : { askedBackAt: applied.at }),
+      }
     }),
   )
 
