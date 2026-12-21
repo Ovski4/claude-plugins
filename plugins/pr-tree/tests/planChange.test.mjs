@@ -31,6 +31,7 @@ test("the change since the approved plan names the leaves added, removed and cha
       /** @type {import("../scripts/lib/plan.mjs").Leaf} */ ({
         ...secondLeafWithoutLane,
         estimateLines: 240,
+        stackedOn: "9.1",
       }),
       buildLeaf({ id: "9.1", title: "Week header" }),
     ],
@@ -47,6 +48,7 @@ test("the change since the approved plan names the leaves added, removed and cha
             before: secondLeaf.estimateLines,
             after: 240,
           },
+          { field: "stackedOn", after: "9.1" },
           { field: "lane", before: secondLeaf.lane },
         ],
       },
@@ -61,7 +63,7 @@ test("the change since the approved plan names the leaves added, removed and cha
   ])
   assert.deepEqual(describePlanChange(change), [
     "leaves added: 9.1",
-    `leaves changed: ${secondLeaf.id} (estimateLines, lane)`,
+    `leaves changed: ${secondLeaf.id} (estimateLines, stackedOn, lane)`,
     `leaves removed: ${firstLeaf.id}`,
     "changed beside the leaves: settings, developerDecisions",
   ])

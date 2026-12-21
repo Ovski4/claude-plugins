@@ -72,7 +72,7 @@ const READ_HASH_LENGTH = 12
  * @param {string[]} facts.leafIdsWithEditedBrief the leaves whose brief file was edited
  *   by hand since pr-tree wrote it
  * @param {import("./planSources.mjs").SpecsSource[]} facts.specsSources
- * @param {import("./plan.mjs").Plan | null} [facts.approvedPlan] the plan as the
+ * @param {import("./plan.mjs").Plan | null} facts.approvedPlan the plan as the
  *   developer last approved it; null when no copy of it was kept
  * @returns {PlanPageData}
  */
@@ -83,7 +83,7 @@ export function buildPlanPageData({
   briefOfLeaf,
   leafIdsWithEditedBrief,
   specsSources,
-  approvedPlan = null,
+  approvedPlan,
 }) {
   const brokenRuleIds = new Set(render.problems.map((problem) => problem.rule))
   const openQuestions = plan.questions.filter(
