@@ -377,7 +377,7 @@ test("picked leaves are launched as far as slots are free, a pick with nothing l
   )
 })
 
-test("a feature branch whose leaves are all merged asks for its pull request, until it has one", () => {
+test("a feature branch whose leaves are all merged asks for its pull request, until it has one; a check that failed on that pull request is told with its commit", () => {
   const allMerged = {
     plan: buildStackedPlan(),
     factsOfLeaves: {
@@ -402,6 +402,23 @@ test("a feature branch whose leaves are all merged asks for its pull request, un
           },
         },
       }),
+      describeQueueOf({
+        ...allMerged,
+        factsOfFeatureBranches: {
+          [FEATURE_BRANCH]: {
+            isPushed: true,
+            pr: buildPrFacts({
+              number: 2110,
+              base: "main",
+              checks: [
+                buildCheckRun("lint", "FAILURE"),
+                buildCheckRun("unit", "SUCCESS"),
+                buildCheckRun("e2e", "FAILURE"),
+              ],
+            }),
+          },
+        },
+      }),
     ],
     [
       [
@@ -412,6 +429,12 @@ test("a feature branch whose leaves are all merged asks for its pull request, un
       ],
       [
         "1. cleanup: the leaf 4 is merged, and this clone still has its branch",
+        "   Do: pr-tree cleanup 4 --story NC-1499; it checks by itself that no process runs from the worktree, and refuses when one does: stopping them (--stop-processes) is the developer's call, ask them first",
+      ],
+      [
+        "1. integration-ci-failed: on the pull request #2110, which takes feature/NC-1499 to main, the commit 10e7f9c failed lint, e2e",
+        '   Do: gh pr checks 2110 names the failed runs, gh run view <run> --log-failed shows why; tell the developer what failed. Fix nothing on feature/NC-1499 yourself: a defect of the story is a new leaf, once the developer asks for it (pr-tree inbox add NC-1499 --type plan-correction --words "<their words>")',
+        "2. cleanup: the leaf 4 is merged, and this clone still has its branch",
         "   Do: pr-tree cleanup 4 --story NC-1499; it checks by itself that no process runs from the worktree, and refuses when one does: stopping them (--stop-processes) is the developer's call, ask them first",
       ],
     ],

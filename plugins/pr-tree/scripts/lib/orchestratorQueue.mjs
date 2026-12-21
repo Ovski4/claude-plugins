@@ -12,7 +12,7 @@ import { AGENT_COMMENT_MARKER } from "./reviewComments.mjs"
 import { findStepOfChecklist } from "./stepCatalog.mjs"
 
 /**
- * @typedef {"apply-correction" | "approve-plan" | "apply-answer" | "review-comment" | "check-report" | "rerun-ci" | "launch-follow-up" | "launch" | "offer-wave" | "open-integration-pr" | "cleanup" | "stalled" | "retarget"} OrchestratorItemType
+ * @typedef {"apply-correction" | "approve-plan" | "apply-answer" | "review-comment" | "check-report" | "rerun-ci" | "launch-follow-up" | "launch" | "offer-wave" | "open-integration-pr" | "integration-ci-failed" | "cleanup" | "stalled" | "retarget"} OrchestratorItemType
  * `apply-correction`: the developer asked to change the plan. `approve-plan`: they
  * approved it. `apply-answer`: they answered a leaf's question. `review-comment`: they
  * wrote in the review threads of a leaf's open pull request, answers to the
@@ -22,7 +22,9 @@ import { findStepOfChecklist } from "./stepCatalog.mjs"
  * pull request was cancelled, and no agent is at work on it. `launch-follow-up`: the developer asked for changes on a leaf they read.
  * `launch`: they picked a leaf to launch and a slot is free. `offer-wave`: a slot is
  * free, leaves can be launched and none is picked. `open-integration-pr`: every leaf of
- * a feature branch is merged and the branch has no pull request. `cleanup`: a merged
+ * a feature branch is merged and the branch has no pull request.
+ * `integration-ci-failed`: a check of the last commit of a feature branch's open pull
+ * request failed. `cleanup`: a merged
  * leaf still has its worktree or its branch in this clone. `stalled`: an agent at work
  * left no trace for a while. `retarget`: a stacked pull request still targets the
  * branch of a leaf that is merged.
@@ -61,10 +63,14 @@ export const ORCHESTRATOR_ITEM_TYPES = /** @type {OrchestratorItemType[]} */ ([
   "launch",
   "offer-wave",
   "open-integration-pr",
+  "integration-ci-failed",
   "cleanup",
   "stalled",
   "retarget",
 ])
+
+// Enough of a commit's id to find it in a pull request's page.
+const SHORT_COMMIT_LENGTH = 7
 
 // The inbox types that ask for a change of plan.json, which only the orchestrator writes.
 const TYPES_THAT_CHANGE_THE_PLAN = [
@@ -195,15 +201,28 @@ export function buildOrchestratorQueue(facts) {
         })
     }
     const integration = group.integration
-    if (
-      integration?.pr?.state === "open" &&
-      findStepOfChecklist(integration.steps, "ci").state === "cancelled"
-    )
+    if (integration?.pr?.state !== "open") continue
+    const stateOfIntegrationCi = findStepOfChecklist(
+      integration.steps,
+      "ci",
+    ).state
+    if (stateOfIntegrationCi === "cancelled")
       items.push({
         type: "rerun-ci",
         leaf: null,
         reason: `a check of the pull request #${integration.pr.number} of ${group.branch} was cancelled`,
         action: buildRerunAction(group.branch, integration.pr.headCommit),
+      })
+    if (stateOfIntegrationCi === "failed")
+      items.push({
+        type: "integration-ci-failed",
+        leaf: null,
+        // The commit is named so that a later commit that fails is another item.
+        reason: `on the pull request #${integration.pr.number}, which takes ${group.branch} to ${facts.mainBranch}, the commit ${integration.pr.headCommit.slice(0, SHORT_COMMIT_LENGTH)} failed ${integration.pr.checks
+          .filter((check) => check.result === "failed")
+          .map((check) => check.name)
+          .join(", ")}`,
+        action: `gh pr checks ${integration.pr.number} names the failed runs, gh run view <run> --log-failed shows why; tell the developer what failed. Fix nothing on ${group.branch} yourself: a defect of the story is a new leaf, once the developer asks for it (pr-tree inbox add ${story} --type plan-correction --words "<their words>")`,
       })
   }
   // The sort keeps the order the items were found in within a type.
