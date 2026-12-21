@@ -172,7 +172,7 @@ export function listItemsOfBranches({
             type: "stalled",
             leaf: leaf.id,
             reason: `the agent of the leaf ${leaf.id} left no commit and no recorded run for ${minutesWithoutTrace} minutes`,
-            action: `look at the agent; at work: pr-tree launch ${leaf.id} --story ${story} --agent <its reference>, which counts its silence from now on; dead: pr-tree launch ${leaf.id} --story ${story} --end "<why>"`,
+            action: `look at the agent; at work: pr-tree launch ${leaf.id} --story ${story} --agent <its reference>, which counts its silence from now on; stopped or dead, and it cannot be sent back to work: pr-tree launch ${leaf.id} --story ${story} --replace-agent "<why it stopped>", then start a fresh agent with the brief printed`,
           })
       }
       if (

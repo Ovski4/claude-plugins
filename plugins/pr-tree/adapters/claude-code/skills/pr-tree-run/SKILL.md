@@ -17,6 +17,7 @@ The story: `$ARGUMENTS`.
 - **Starting an agent.** One Agent call per leaf, `subagent_type: "general-purpose"`, `model` set as above, never a fork (a fork runs on your model and carries your whole conversation). Its prompt is exactly: `Your task is the brief in the file <path that pr-tree launch printed>. Read it whole before anything else, then follow it: it is your only instruction.` The leaves of one pick go in one message, so that their agents work together.
 - **The agent's reference** for `--agent` is the id the Agent call returns.
 - **When an agent stops**, its notification gives its tokens, its tool uses and its duration: record them as `--usage tokens=<n>,toolUses=<n>,seconds=<n>`. Its last message comes with it.
+- **Stopping an agent** is TaskStop with its id. **Sending a stopped agent back to work** is SendMessage with its id, also after a restart of this session; when SendMessage cannot reach it, replace the agent (`--replace-agent`) and start the fresh one with a new Agent call.
 - **Speaking to an agent at work** is SendMessage with its id, for what the instructions let you send it and nothing more. An agent that reported has finished, with a question or not: what comes next is a follow-up, a new Agent call, not a message.
 - **Asking the developer** goes through the AskUserQuestion tool, the option you recommend first. A leaf's question is not asked this way while the page's server runs: the page carries it.
 - **Your own review** of commits no review step saw is `/code-review medium` on those commits, run from the leaf's worktree.

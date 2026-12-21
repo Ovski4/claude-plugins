@@ -263,7 +263,7 @@ test("a follow-up to launch, a merged leaf to clean up, an agent that left no tr
       "4. cleanup: the leaf 2 is merged, and this clone still has its worktree and its branch",
       "   Do: pr-tree cleanup 2 --story NC-1499; it checks by itself that no process runs from the worktree, and refuses when one does: stopping them (--stop-processes) is the developer's call, ask them first",
       "5. stalled: the agent of the leaf 4 left no commit and no recorded run for 40 minutes",
-      '   Do: look at the agent; at work: pr-tree launch 4 --story NC-1499 --agent <its reference>, which counts its silence from now on; dead: pr-tree launch 4 --story NC-1499 --end "<why>"',
+      '   Do: look at the agent; at work: pr-tree launch 4 --story NC-1499 --agent <its reference>, which counts its silence from now on; stopped or dead, and it cannot be sent back to work: pr-tree launch 4 --story NC-1499 --replace-agent "<why it stopped>", then start a fresh agent with the brief printed',
       "6. retarget: the leaf 2, which the leaf 3 is stacked on, is merged, and the pull request #2103 still targets NC-1434-seed-serial-selection",
       "   Do: gh pr edit 2103 --base feature/NC-1499",
     ],
