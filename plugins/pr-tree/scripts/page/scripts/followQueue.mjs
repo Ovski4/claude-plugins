@@ -1,7 +1,8 @@
 // @ts-check
 // « À toi »: what waits for the developer, above everything else in the Follow view, in
 // the order to do it. One card per item: a click picks its node in the tree, or shows
-// the Plan view for what is done there; the wave to pick is picked in its card. Under
+// the Plan view for what is done there; the wave to pick is picked in its card; the
+// questions of one leaf share a card, whose button opens them to answer them. Under
 // them, greyed, the open pull requests that are not the developer's move, each with what
 // it waits for: every open pull request of the plan is told in this section.
 import {
@@ -9,10 +10,17 @@ import {
   describeEmptyQueue,
   describeLeafStatus,
   findIntegrationStatus,
+  findLeafInState,
   findNodeInState,
   listLeavesTickedOfWave,
+  listQuestionsToAnswer,
 } from "./followCompose.mjs"
-import { drawHandOver, drawHandOverNote } from "./followMoves.mjs"
+import {
+  drawAnswerAction,
+  drawHandOver,
+  drawHandOverNote,
+  drawNamesOfQuestions,
+} from "./followMoves.mjs"
 import { createElement, getElement } from "./dom.mjs"
 
 /** @typedef {import("./followView.mjs").FollowView} FollowView */
@@ -37,13 +45,8 @@ const drawTagOfItem = ({ translate }, type) =>
  * @param {string} leafId
  * @returns {import("../../lib/computeState.mjs").LeafState | undefined}
  */
-const findLeafOfView = (view, leafId) => {
-  const found = findNodeInState(/** @type {State} */ (view.state), {
-    kind: "leaf",
-    id: leafId,
-  })
-  return found && "leaf" in found ? found.leaf : undefined
-}
+const findLeafOfView = (view, leafId) =>
+  findLeafInState(/** @type {State} */ (view.state), leafId)
 
 /**
  * What the developer does in the Plan view: a question of the plan to decide, or the
@@ -80,14 +83,17 @@ function drawWaveToPick(view, wave) {
   const outcome = view.handOverOutcomes[HAND_OVER_OF_WAVE]
   const listTicked = () => listLeavesTickedOfWave(wave, view.wavePick)
   const handOver = drawHandOver(view, HAND_OVER_OF_WAVE, {
-    buttonText: translate("move.wave.send"),
-    noteWhenKept: translate("move.wave.sent"),
-    buildItem: () =>
+    describeButton: () => translate("move.wave.send"),
+    describeKept: () => translate("move.wave.sent"),
+    listItems: () =>
       listTicked().length
-        ? { type: "wave-picked", leaves: listTicked() }
-        : null,
-    buildTextToPaste: (item) =>
-      buildTextOfWaveToPaste(view.story, /** @type {string[]} */ (item.leaves)),
+        ? [{ type: "wave-picked", leaves: listTicked() }]
+        : [],
+    buildTextToPaste: ([wavePicked]) =>
+      buildTextOfWaveToPaste(
+        view.story,
+        /** @type {string[]} */ (wavePicked.leaves),
+      ),
     whenKept: () => (view.wavePick = null),
   })
   const ticked = listTicked()
@@ -115,7 +121,7 @@ function drawWaveToPick(view, wave) {
           .map((each) => /** @type {string} */ (each.dataset.waveLeaf)),
       }
       limitTicksToFreeSlots()
-      handOver.enableWhenPrepared()
+      handOver.showWhatIsPrepared()
     })
   return createElement("li", {}, [
     createElement(
@@ -243,8 +249,63 @@ function drawPullRequestWaitingOnOthers(view, pullRequest) {
 }
 
 /**
+ * The questions of one leaf, in one card: the leaf, how many questions it asks, each by
+ * its name, and what opens them to answer them.
  * @param {FollowView} view
- * @param {import("../../lib/developerQueue.mjs").QueueItem} item
+ * @param {import("../../lib/developerQueue.mjs").QueueItem} firstAnswerItem the item of
+ *   the leaf's first question in the queue
+ * @returns {HTMLLIElement[]} the card; none once the inbox keeps an answer to each
+ *   question
+ */
+function drawQuestionsOfLeafInQueue(view, firstAnswerItem) {
+  const { translate } = view
+  const node = /** @type {{ kind: "leaf", id: string }} */ (
+    firstAnswerItem.node
+  )
+  const questionsToAnswer = listQuestionsToAnswer(
+    /** @type {import("../../lib/computeState.mjs").LeafState} */ (
+      findLeafOfView(view, node.id)
+    ),
+    view.handOverOutcomes,
+  )
+  if (questionsToAnswer.length === 0) return []
+  return [
+    createElement("li", { className: "queue-questions" }, [
+      createElement(
+        "div",
+        { className: "questions-card", "data-queue": "answer" },
+        [
+          createElement("div", { className: "questions-card-heading" }, [
+            createElement("div", {}, [
+              drawNameOfNode(view, node),
+              createElement("span", { className: "leaf-detail" }, [
+                createElement("span", {
+                  className: "questions-count",
+                  text: translate("queue.questions", {
+                    count: questionsToAnswer.length,
+                  }),
+                }),
+                firstAnswerItem.unblocks.length
+                  ? createElement("span", {
+                      className: "blocks",
+                      text: ` · ${translate("queue.blocks", { count: firstAnswerItem.unblocks.length })}`,
+                    })
+                  : null,
+              ]),
+            ]),
+            drawAnswerAction(view, node.id, questionsToAnswer.length, "queue"),
+          ]),
+          drawNamesOfQuestions(questionsToAnswer),
+        ],
+      ),
+    ]),
+  ]
+}
+
+/**
+ * @param {FollowView} view
+ * @param {import("../../lib/developerQueue.mjs").QueueItem} item one that is not a
+ *   question of a leaf
  * @returns {HTMLLIElement}
  */
 function drawQueueItem(view, item) {
@@ -259,7 +320,7 @@ function drawQueueItem(view, item) {
     case "approve":
       return drawItemOfPlan(view, item)
   }
-  // Every other item is about a leaf or a feature branch.
+  // Every other item is about the pull request of a leaf or of a feature branch.
   const node = /** @type {NonNullable<typeof item.node>} */ (item.node)
   const card = createElement(
     "button",
@@ -270,10 +331,8 @@ function drawQueueItem(view, item) {
       createElement("span", {
         className: "leaf-detail",
         text: [
-          item.question
-            ? item.question.text
-            : translate("queue.context", { number: String(item.prNumber) }),
-          ...(item.lines === null || item.question
+          translate("queue.context", { number: String(item.prNumber) }),
+          ...(item.lines === null
             ? []
             : [translate("queue.lines", { count: item.lines })]),
           ...(item.isQuick ? [translate("queue.quick")] : []),
@@ -325,6 +384,24 @@ const drawWaveWaitingNote = ({ translate }, leavesOfWavePicked) =>
   ])
 
 /**
+ * @param {FollowView} view
+ * @param {import("../../lib/developerQueue.mjs").QueueItem[]} items
+ * @returns {HTMLLIElement[]} one card per item, but for the questions of a leaf, which
+ *   share one card at the place of the leaf's first question
+ */
+function drawQueueItems(view, items) {
+  /** @type {string[]} */
+  const leavesWithQuestionsDrawn = []
+  return items.flatMap((item) => {
+    if (item.type !== "answer") return [drawQueueItem(view, item)]
+    const leafId = /** @type {{ id: string }} */ (item.node).id
+    if (leavesWithQuestionsDrawn.includes(leafId)) return []
+    leavesWithQuestionsDrawn.push(leafId)
+    return drawQuestionsOfLeafInQueue(view, item)
+  })
+}
+
+/**
  * Draws the queue's heading with its count, then its cards and the wave picked that
  * waits for the orchestrator, or what it says when nothing waits, then the open pull
  * requests that are not the developer's move: the count leaves them out. Nothing while
@@ -339,7 +416,7 @@ export function drawQueue(view) {
     count: items.length,
   })
   getElement("queue").replaceChildren(
-    ...items.map((item) => drawQueueItem(view, item)),
+    ...drawQueueItems(view, items),
     ...(leavesOfWavePicked.length
       ? [drawWaveWaitingNote(view, leavesOfWavePicked)]
       : []),

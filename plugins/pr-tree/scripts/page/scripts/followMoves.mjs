@@ -1,17 +1,17 @@
 // @ts-check
-// The developer's moves the Follow view hands over: answering a question a leaf's
+// The developer's moves the Follow view hands over: answering the questions a leaf's
 // agent asked, asking for changes on a leaf's pull request, picking the leaves to
 // launch. What they prepare is kept by the view, so that a state received meanwhile
 // draws it again as they left it. Each move is handed over under a key that names it:
-// "answer:4.2/1", "changes:4.2", "wave". A control the keyboard may be on carries
+// "answers:4.2", "changes:4.2", "wave". A control the keyboard may be on carries
 // `data-focus-key`, which finds it again once the view is drawn again.
 import { describeAnswer } from "../../lib/describeAnswer.mjs"
 import {
-  buildAnswerItem,
   buildChangesItem,
-  buildTextOfAnswerToPaste,
   buildTextOfChangesToPaste,
   canChangesBeAsked,
+  listQuestionsToAnswer,
+  nameQuestionInList,
 } from "./followCompose.mjs"
 import { createElement } from "./dom.mjs"
 
@@ -59,13 +59,17 @@ function drawWordsOfMove(handOverKey, words, label, whenTyped) {
  * @param {FollowView} view
  * @param {string} handOverKey
  * @param {object} handOver
- * @param {string} handOver.buttonText what the button says in a page given by a server
- * @param {string} handOver.noteWhenKept what the view says once the inbox holds it
- * @param {() => GivenItem | null} handOver.buildItem null while nothing is prepared
- * @param {(item: GivenItem) => string} handOver.buildTextToPaste
- * @param {() => void} handOver.whenKept forgets what was prepared
- * @returns {{ elements: (HTMLElement | null)[], enableWhenPrepared: () => void }}
- *   `enableWhenPrepared`: lets the button be pressed once something is prepared
+ * @param {() => string} handOver.describeButton what the button says in a page given by
+ *   a server, for what is prepared at that moment
+ * @param {(items: GivenItem[]) => string} handOver.describeKept what the view says
+ *   once the inbox holds the items
+ * @param {() => GivenItem[]} handOver.listItems none while nothing is prepared
+ * @param {(items: GivenItem[]) => string} handOver.buildTextToPaste
+ * @param {(items: GivenItem[], outcome: import("./sendToInbox.mjs").HandOverOutcome) => void} handOver.whenKept
+ *   forgets what was prepared and is kept
+ * @returns {{ elements: (HTMLElement | null)[], showWhatIsPrepared: () => void }}
+ *   `showWhatIsPrepared`: writes the button's text again, and lets it be pressed once
+ *   something is prepared
  */
 export function drawHandOver(view, handOverKey, handOver) {
   const outcome = view.handOverOutcomes[handOverKey]
@@ -73,24 +77,24 @@ export function drawHandOver(view, handOverKey, handOver) {
     type: "button",
     "data-hand-over": handOverKey,
     "data-focus-key": `hand-over:${handOverKey}`,
-    text: view.isGivenByServer
-      ? handOver.buttonText
-      : view.translate("move.copy"),
   })
-  const enableWhenPrepared = () =>
-    button.toggleAttribute("disabled", handOver.buildItem() === null)
-  enableWhenPrepared()
+  const showWhatIsPrepared = () => {
+    button.textContent = view.isGivenByServer
+      ? handOver.describeButton()
+      : view.translate("move.copy")
+    button.toggleAttribute("disabled", handOver.listItems().length === 0)
+  }
+  showWhatIsPrepared()
   button.addEventListener("click", () => {
-    // The button cannot be pressed while nothing is prepared.
-    const item = /** @type {GivenItem} */ (handOver.buildItem())
+    const items = handOver.listItems()
     view.handOver(
       handOverKey,
-      [item],
+      items,
       {
-        noteWhenKept: handOver.noteWhenKept,
-        textToPaste: handOver.buildTextToPaste(item),
+        noteWhenKept: handOver.describeKept(items),
+        textToPaste: handOver.buildTextToPaste(items),
       },
-      handOver.whenKept,
+      (outcomeOfItems) => handOver.whenKept(items, outcomeOfItems),
     )
   })
   /** @type {HTMLTextAreaElement | null} */
@@ -104,121 +108,105 @@ export function drawHandOver(view, handOverKey, handOver) {
     textToPaste.value = outcome.textToPaste
   }
   return {
-    enableWhenPrepared,
+    showWhatIsPrepared,
     elements: [button, drawHandOverNote(outcome), textToPaste],
   }
 }
 
 /**
- * @param {FollowView} view
- * @param {import("../../lib/questions.mjs").Question} question one that waits for the
- *   developer's answer
- * @returns {HTMLElement} the question with why the agent asks, its options, a field for
- *   the developer's own words, and what sends the answer
+ * @param {import("../../lib/questions.mjs").Question[]} questions
+ * @returns {HTMLOListElement} the questions by their rank and the name each is listed
+ *   under
  */
-function drawOpenQuestion(view, question) {
-  const { translate } = view
-  const handOverKey = `answer:${question.id}`
-  const draft = (view.answerDrafts[question.id] ??= {
-    option: null,
-    words: "",
-  })
-  const handOver = drawHandOver(view, handOverKey, {
-    buttonText: translate("move.answer.send"),
-    noteWhenKept: translate("move.answer.sent"),
-    buildItem: () => buildAnswerItem(question.id, draft),
-    buildTextToPaste: (item) =>
-      buildTextOfAnswerToPaste(view.story, item, question.options),
-    whenKept: () => delete view.answerDrafts[question.id],
-  })
-  return createElement(
-    "fieldset",
-    { className: "correction-choices", "data-question": question.id },
-    [
-      createElement("legend", { text: question.text }),
-      question.context
-        ? createElement("p", { className: "page-hint", text: question.context })
-        : null,
-      ...question.options.map((option, optionIndex) => {
-        const choice = createElement("input", {
-          type: "radio",
-          name: `question-${question.id}`,
-          "data-focus-key": `option:${question.id}:${optionIndex}`,
-        })
-        choice.checked = draft.option === optionIndex
-        choice.addEventListener("change", () => {
-          draft.option = optionIndex
-          handOver.enableWhenPrepared()
-        })
-        return createElement("label", {}, [
-          choice,
-          createElement("span", {
-            text:
-              question.recommended === optionIndex
-                ? translate("move.option.recommended", { option })
-                : option,
-          }),
-        ])
-      }),
-      drawWordsOfMove(
-        handOverKey,
-        draft.words,
-        translate("move.answer.words"),
-        (words) => {
-          draft.words = words
-          handOver.enableWhenPrepared()
-        },
-      ),
-      ...(question.designerDraft
-        ? [
-            createElement("p", {
-              className: "page-hint",
-              text: translate("move.designerDraft"),
-            }),
-            createElement("blockquote", {
-              className: "designer-draft",
-              text: question.designerDraft,
-            }),
-          ]
-        : []),
-      ...handOver.elements,
-    ],
+export const drawNamesOfQuestions = (questions) =>
+  createElement(
+    "ol",
+    { className: "question-names" },
+    questions.map((question, questionIndex) =>
+      createElement("li", { "data-question": question.id }, [
+        createElement("span", {
+          className: "question-number",
+          text: String(questionIndex + 1),
+        }),
+        createElement("span", {
+          className: "question-name",
+          text: nameQuestionInList(question),
+        }),
+      ]),
+    ),
   )
+
+/**
+ * @param {FollowView} view
+ * @param {string} leafId
+ * @param {number} questionCount how many questions of the leaf are to answer
+ * @param {"queue" | "panel"} place the part of the view the button is drawn in: the
+ *   keyboard stays on the button of that part when the view is drawn again
+ * @returns {HTMLButtonElement} what opens the leaf's questions, to answer them
+ */
+export function drawAnswerAction(view, leafId, questionCount, place) {
+  const action = createElement("button", {
+    type: "button",
+    className: "answer-questions",
+    "data-answer-questions": leafId,
+    "data-focus-key": `answer-questions:${place}:${leafId}`,
+    text: view.translate("questions.answer", { count: questionCount }),
+  })
+  action.addEventListener("click", () => view.showQuestionsOfLeaf(leafId))
+  return action
 }
 
 /**
  * @param {FollowView} view
  * @param {LeafState} leaf
- * @returns {(HTMLElement | null)[]} the questions of the leaf that wait: for the
- *   developer's answer, or for the orchestrator to act on it
+ * @returns {(HTMLElement | null)[]} the questions of the leaf that wait: those to
+ *   answer by their names, with what opens them; then those that wait for the
+ *   orchestrator to act on the answer
  */
 export function drawQuestionsOfLeaf(view, leaf) {
   const { translate } = view
-  return leaf.questions.flatMap((question) => {
-    const outcome = view.handOverOutcomes[`answer:${question.id}`]
-    // Kept by the inbox: the question shows as sent until a state holds the answer.
-    if (question.status === "open" && outcome?.keptAt) {
-      const note = /** @type {HTMLParagraphElement} */ (
-        drawHandOverNote(outcome)
-      )
-      note.dataset.question = question.id
-      return [note]
-    }
-    if (question.status === "open") return [drawOpenQuestion(view, question)]
-    if (question.status !== "answered") return []
-    return [
-      createElement("p", {
-        className: "hand-over-note",
-        "data-question": question.id,
-        text: question.answer
-          ? translate("move.answered", {
-              question: question.text,
-              answer: describeAnswer(question),
-            })
-          : translate("move.answer.sent"),
-      }),
-    ]
-  })
+  const questionsToAnswer = listQuestionsToAnswer(leaf, view.handOverOutcomes)
+  return [
+    questionsToAnswer.length
+      ? createElement(
+          "div",
+          { className: "questions-to-answer", "data-questions-of": leaf.id },
+          [
+            createElement("p", {
+              className: "questions-count",
+              text: translate("questions.forYou", {
+                count: questionsToAnswer.length,
+              }),
+            }),
+            drawNamesOfQuestions(questionsToAnswer),
+            drawAnswerAction(view, leaf.id, questionsToAnswer.length, "panel"),
+          ],
+        )
+      : null,
+    ...leaf.questions.flatMap((question) => {
+      // Kept by the inbox: the question shows as sent until a state holds the answer.
+      if (question.status === "open") {
+        const note = drawHandOverNote(
+          view.handOverOutcomes[`answer:${question.id}`],
+        )
+        if (note) note.dataset.question = question.id
+        return [note]
+      }
+      if (question.status !== "answered") return []
+      return [
+        createElement("p", {
+          className: "hand-over-note",
+          "data-question": question.id,
+          text: question.answer
+            ? translate("move.answered", {
+                question: question.text,
+                answer: describeAnswer(question),
+              })
+            : translate("move.answer.sent"),
+        }),
+      ]
+    }),
+  ]
 }
 
 /**
@@ -247,11 +235,17 @@ export function drawChangesRequest(view, leaf) {
   if (!canChangesBeAsked(leaf)) return []
   const words = view.changesDrafts[leaf.id] ?? ""
   const handOver = drawHandOver(view, handOverKey, {
-    buttonText: translate("move.changes.send"),
-    noteWhenKept: translate("move.changes.sent"),
-    buildItem: () =>
-      buildChangesItem(leaf.id, view.changesDrafts[leaf.id] ?? ""),
-    buildTextToPaste: (item) => buildTextOfChangesToPaste(view.story, item),
+    describeButton: () => translate("move.changes.send"),
+    describeKept: () => translate("move.changes.sent"),
+    listItems() {
+      const changesItem = buildChangesItem(
+        leaf.id,
+        view.changesDrafts[leaf.id] ?? "",
+      )
+      return changesItem ? [changesItem] : []
+    },
+    buildTextToPaste: ([changesItem]) =>
+      buildTextOfChangesToPaste(view.story, changesItem),
     whenKept: () => delete view.changesDrafts[leaf.id],
   })
   return [
@@ -262,7 +256,7 @@ export function drawChangesRequest(view, leaf) {
         translate("move.changes.words"),
         (typed) => {
           view.changesDrafts[leaf.id] = typed
-          handOver.enableWhenPrepared()
+          handOver.showWhatIsPrepared()
         },
       ),
       ...handOver.elements,

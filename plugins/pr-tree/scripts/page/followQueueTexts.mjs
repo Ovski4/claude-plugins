@@ -17,7 +17,8 @@ export const FOLLOW_QUEUE_TEXTS = {
     "queue.title": "À toi ({count})",
     "queue.tag.merge": "Merger",
     "queue.tag.review": "Relire",
-    "queue.tag.answer": "Répondre",
+    "queue.questions.one": "{count} question",
+    "queue.questions.several": "{count} questions",
     "queue.tag.ci-failed": "CI en échec",
     "queue.ciFailed":
       "sa CI a échoué sur son dernier commit : elle ne peut pas être mergée telle quelle, demande des changements",
@@ -71,7 +72,8 @@ export const FOLLOW_QUEUE_TEXTS = {
     "queue.title": "Yours ({count})",
     "queue.tag.merge": "Merge",
     "queue.tag.review": "Review",
-    "queue.tag.answer": "Answer",
+    "queue.questions.one": "{count} question",
+    "queue.questions.several": "{count} questions",
     "queue.tag.ci-failed": "CI failed",
     "queue.ciFailed":
       "its CI failed on its last commit: it cannot be merged as it is, ask for changes",

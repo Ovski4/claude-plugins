@@ -224,16 +224,15 @@ test("a question that waits gives its leaf the status question, holds the review
     const page = await openPage({ pageData: buildFollowPageData({ state }) })
     return [
       page.find('tr[data-followed-leaf="3"] .node-status').textContent,
-      page
-        .findAll(".queue-item")
-        .map((item) =>
-          [...item.children].map((part) => part.textContent).join(" | "),
-        )[0],
+      [...page.find("#queue > li").querySelectorAll("strong, span, button")]
+        .filter((part) => part.childElementCount === 0)
+        .map((part) => part.textContent)
+        .join(" | "),
     ]
   }
   assert.deepEqual(await readPage(open), [
     "Question pour toi",
-    "Répondre | 3 · History leftovers | Keep the 24 columns on a phone? | bloque 1 feuille",
+    "3 · History leftovers | 1 question |  · bloque 1 feuille | Répondre | 1 | Keep the 24 columns on a phone?",
   ])
   assert.equal(
     (await readPage(computeWith([buildQuestion("3/1", "answered")])))[0],

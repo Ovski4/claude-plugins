@@ -25,6 +25,8 @@ import {
  * @typedef {object} ReportQuestion a doubt the agent could not settle: it goes to the developer
  * @property {string} id "q1"
  * @property {string} text one question, readable alone
+ * @property {string} [title] a few words that name what is to decide: what the question
+ *   is listed under where several are shown together
  * @property {string[]} options 2 to 4
  * @property {number} [recommended] the index of the option the agent recommends
  * @property {string} [context] why the agent could not decide
@@ -72,6 +74,7 @@ const FINDINGS_COUNTS = objectOf({ kept: wholeNumber, skipped: wholeNumber })
 /** What an agent says of a question it asks, beside the id it gives it in its report. */
 export const ASKED_QUESTION_FIELDS = {
   text: filledText,
+  title: optional(filledText),
   options: listOf(filledText, { atLeast: 2, atMost: 4 }),
   recommended: optional(wholeNumber),
   context: optional(filledText),

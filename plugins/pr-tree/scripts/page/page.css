@@ -320,6 +320,10 @@
 .dialog[hidden] {
   display: none;
 }
+/* The page behind a dialog does not scroll: the wheel moves what is in the dialog only. */
+html:has(.dialog-veil:not([hidden])) {
+  overflow: hidden;
+}
 .dialog {
   width: min(880px, calc(100vw - 48px));
   max-height: calc(100vh - 48px);

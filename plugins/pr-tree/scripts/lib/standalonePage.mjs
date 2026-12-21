@@ -43,6 +43,7 @@ const PAGE_SCRIPTS = [
   "scripts/followTree.mjs",
   "scripts/followMoves.mjs",
   "scripts/followNodePanel.mjs",
+  "scripts/followQuestionsView.mjs",
   "scripts/followQueue.mjs",
   "scripts/agentsAtATime.mjs",
   "scripts/followView.mjs",
@@ -119,9 +120,10 @@ export function buildStandalonePage({ projectLanguage, pageData }) {
     .replace(PLACEHOLDERS_IN_PAGE.projectLanguage, projectLanguage)
     .replace(PLACEHOLDERS_IN_PAGE.favicon, buildFaviconLink)
     .replace(PLACEHOLDERS_IN_PAGE.header, () => readPageFile("pageHeader.html"))
-    .replace(
-      PLACEHOLDERS_IN_PAGE.styles,
-      () => `${readPageFile("pageBase.css")}\n${readPageFile("page.css")}`,
+    .replace(PLACEHOLDERS_IN_PAGE.styles, () =>
+      ["pageBase.css", "page.css", "followQuestions.css"]
+        .map(readPageFile)
+        .join("\n"),
     )
     .replace(PLACEHOLDERS_IN_PAGE.script, buildPageScript)
     .replace(PLACEHOLDERS_IN_PAGE.data, () => pageDataAsJson)

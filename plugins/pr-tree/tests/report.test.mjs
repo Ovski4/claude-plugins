@@ -51,7 +51,9 @@ test("a report of the wrong shape gives its problems and no report", () => {
       JSON.stringify({
         ...buildReportOfNc1435(),
         prUrl: "",
-        questions: [{ id: "q1", text: "Keep it?", options: ["yes"] }],
+        questions: [
+          { id: "q1", text: "Keep it?", title: "", options: ["yes"] },
+        ],
         regression: { pairs: 34 },
         summary: "all good",
       }),
@@ -61,6 +63,7 @@ test("a report of the wrong shape gives its problems and no report", () => {
       problems: [
         '"summary" is not a known field',
         '"prUrl" must be a non-empty text',
+        '"questions[0].title" must be a non-empty text',
         '"questions[0].options" must hold 2 to 4 item(s), it holds 1',
         '"regression.differingPixels" is missing',
       ],

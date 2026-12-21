@@ -49,15 +49,18 @@ export function startPage() {
   showViewTabs(pageData.approval.state === "approved" ? "follow" : "plan")
 
   // Escape closes what is open, innermost first: a dialog, then the page's settings,
-  // then the field the caret is in, then what is picked in the view shown.
+  // then the field the caret is in, then the dialog of the questions of a leaf, then
+  // what is picked in the view shown.
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return
     const focused = /** @type {HTMLElement | null} */ (document.activeElement)
     if (isDialogOpen()) closeDialogs()
     else if (isPageSettingsOpen()) showPageSettings(false)
     else if (focused?.matches("input, textarea, select")) focused.blur()
-    else if (isFollowViewShown()) followView.pickNode(null)
-    else planView.pickLeaf(null)
+    else if (!isFollowViewShown()) planView.pickLeaf(null)
+    else if (followView.leafOfQuestionsShown !== null)
+      followView.showQuestionsOfLeaf(null)
+    else followView.pickNode(null)
   })
 
   const { token } = pageData.follow

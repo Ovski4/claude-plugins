@@ -7,6 +7,7 @@ import { describeSummary, isSameNode } from "./followCompose.mjs"
 import { drawLegend } from "./followMarks.mjs"
 import { drawNodePanel } from "./followNodePanel.mjs"
 import { formatTimeForReader } from "./followProof.mjs"
+import { drawQuestionsView } from "./followQuestionsView.mjs"
 import { drawQueue } from "./followQueue.mjs"
 import { keep, readKeptList } from "./browserMemory.mjs"
 import {
@@ -34,11 +35,13 @@ import { createInboxHandOver, isKeptInState } from "./sendToInbox.mjs"
  * @property {import("./followCompose.mjs").WavePick | null} wavePick the leaves the
  *   developer ticked to launch; null while they left the wave's proposal as it is
  * @property {Record<string, import("./sendToInbox.mjs").HandOverOutcome>} handOverOutcomes
- *   per move, by the key it is handed over under ("answer:4.2/1", "changes:4.2",
- *   "wave"), what became of its last hand-over
- * @property {(handOverKey: string, items: import("../../lib/inbox.mjs").GivenItem[], texts: { noteWhenKept: string, textToPaste: string }, whenKept: () => void) => Promise<void>} handOver
+ *   per move, by the key it is handed over under ("answers:4.2", "changes:4.2",
+ *   "wave"), what became of its last hand-over; and per question whose answer the
+ *   inbox keeps ("answer:4.2/1"), the hand-over that carried it
+ * @property {(handOverKey: string, items: import("../../lib/inbox.mjs").GivenItem[], texts: { noteWhenKept: string, textToPaste: string }, whenKept: (outcome: import("./sendToInbox.mjs").HandOverOutcome) => void) => Promise<void>} handOver
  *   sends a move to the inbox, or shows the text to paste in the conversation when no
- *   server takes it
+ *   server takes it; `whenKept` is called once the inbox holds the items, with what
+ *   became of the hand-over
  * @property {import("./followProof.mjs").ProofWords} words
  * @property {string} mainBranch
  * @property {Record<string, string>} labelOfStep per step id of a leaf, its name in the
@@ -63,6 +66,14 @@ import { createInboxHandOver, isKeptInState } from "./sendToInbox.mjs"
  *   lets go of it when it is the one picked; null lets go of whatever is picked
  * @property {(node: FollowNode) => void} showNode picks a node and brings its panel
  *   into view
+ * @property {string | null} leafOfQuestionsShown the id of the leaf whose questions the
+ *   dialog of questions shows over the Follow view; null while it is closed
+ * @property {string | null} questionShown the id of the question that view shows whole;
+ *   null, or a question that is not among those to answer, shows the leaf's first one
+ * @property {(leafId: string | null) => void} showQuestionsOfLeaf opens the dialog on
+ *   the questions of a leaf, which it picks in the tree; null closes it
+ * @property {(questionId: string) => void} showQuestion shows another question of the
+ *   leaf the dialog of questions is open on
  * @property {(leafId: string) => void} showLeafInPlan opens the Plan view on a leaf of
  *   the plan this page was drawn from
  * @property {string[]} leafIdsOfPagePlan the leaves of the plan this page was drawn
@@ -158,6 +169,7 @@ export function showFollowView(pageData, language, translate, showLeafInPlan) {
     drawQueue(view)
     drawFollowTree(view)
     drawNodePanel(view)
+    drawQuestionsView(view)
     const controlDrawnAgain = /** @type {HTMLTextAreaElement | undefined} */ (
       focusKey === null
         ? listControlsOfView()[focusedPosition]
@@ -182,7 +194,7 @@ export function showFollowView(pageData, language, translate, showLeafInPlan) {
     async handOver(handOverKey, items, texts, whenKept) {
       const outcome = await inboxHandOver.handOver(items, texts)
       if (!outcome) return
-      if (outcome.keptAt !== null) whenKept()
+      if (outcome.keptAt !== null) whenKept(outcome)
       view.handOverOutcomes[handOverKey] = outcome
       draw()
       const { textToPaste } = outcome
@@ -241,6 +253,28 @@ export function showFollowView(pageData, language, translate, showLeafInPlan) {
       draw()
       getElement("follow-panel").scrollIntoView({ block: "nearest" })
     },
+    leafOfQuestionsShown: null,
+    questionShown: null,
+    showQuestionsOfLeaf(leafId) {
+      view.leafOfQuestionsShown = leafId
+      view.questionShown = null
+      if (leafId !== null) view.pickedNode = { kind: "leaf", id: leafId }
+      draw()
+      // The keyboard follows the developer: into the view opened, then back on what
+      // opened it.
+      const reachedByKeyboard = /** @type {HTMLElement | null} */ (
+        followView.querySelector(
+          leafId === null
+            ? "#follow-panel [data-answer-questions]"
+            : "#questions-title",
+        )
+      )
+      reachedByKeyboard?.focus()
+    },
+    showQuestion(questionId) {
+      view.questionShown = questionId
+      draw()
+    },
     receiveEvent(eventName, data) {
       view.connection = "live"
       // A heartbeat changes nothing of what is drawn but the pill.
@@ -277,6 +311,11 @@ export function showFollowView(pageData, language, translate, showLeafInPlan) {
   drawLegend(translate)
   drawTreeFilters(view)
   wireTreeArrows()
+  // A click on the veil, outside the dialog of questions, closes it.
+  const questionsVeil = getElement("questions-veil")
+  questionsVeil.addEventListener("click", (event) => {
+    if (event.target === questionsVeil) view.showQuestionsOfLeaf(null)
+  })
   draw()
   return view
 }

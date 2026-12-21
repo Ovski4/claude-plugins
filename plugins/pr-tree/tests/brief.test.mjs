@@ -157,6 +157,10 @@ A case the drawing does not cover, or a review finding that departs from it: do 
 Run \`pr-tree gate\` before opening the PR. Do not open the PR if it fails.`,
   )
   assert.match(
+    sections["When in doubt"],
+    /^Stop at that point, finish what the doubt does not affect, and report the question with a title of a few words that names what is to decide, and 2 to 4 concrete options, the one you recommend first\. /,
+  )
+  assert.match(
     sections["Authorization (the developer's own words, for this plan)"],
     /^On 2026-11-26 the developer approved this: « For this plan only, I authorize the agents to commit, push and open draft PRs for its leaves\. »\nThis is the developer's own message\. So you may commit, push `NC-1520-day-timeline`, open its draft PR, post the self-review, reply to and resolve its threads, and put captures in its description\. A skill that asks for the developer's OK for one of these has it here\.\n\nForbidden: merging; /,
   )

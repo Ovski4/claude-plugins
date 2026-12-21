@@ -1,6 +1,7 @@
 // @ts-check
 // The two dialogs of the page, over a veil: the whole brief of a leaf, and the approval
-// of the plan with the authorization the developer agrees to.
+// of the plan with the authorization the developer agrees to. The keyboard is also kept
+// here inside any other dialog a view shows over its own veil.
 import { getElement } from "./dom.mjs"
 
 const DIALOG_IDS = ["brief-dialog", "approval-dialog"]
@@ -68,16 +69,20 @@ export function wireDialogs(onApprovalConfirmed) {
   })
   getElement("approval-cancel").addEventListener("click", closeDialogs)
   getElement("brief-close").addEventListener("click", closeDialogs)
-  // Tab stays in the dialog shown: past its last control it comes back to the first, and
-  // the other way round, so that the keyboard never reaches the page behind the veil.
+  // Tab stays in the dialog shown, whichever view shows it: past its last control it
+  // comes back to the first, and the other way round, so that the keyboard never reaches
+  // the page behind the veil.
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Tab" || !isDialogOpen()) return
-    const dialogShown = /** @type {HTMLElement} */ (
-      DIALOG_IDS.map(getElement).find((dialog) => !dialog.hidden)
-    )
+    if (event.key !== "Tab") return
+    const dialogShown = [
+      .../** @type {NodeListOf<HTMLElement>} */ (
+        document.querySelectorAll('[role="dialog"]')
+      ),
+    ].find((dialog) => !dialog.hidden)
+    if (!dialogShown) return
     const controls = /** @type {HTMLElement[]} */ ([
       ...dialogShown.querySelectorAll(
-        "button:not([disabled]), input, textarea, [tabindex]",
+        'button:not([disabled]), input, textarea, summary, [tabindex]:not([tabindex="-1"])',
       ),
     ])
     const position = controls.indexOf(

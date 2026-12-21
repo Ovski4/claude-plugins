@@ -40,6 +40,25 @@ export function buildFollowedState(facts = {}) {
 }
 
 /**
+ * The followed story, its leaves 3 and 4 reported with questions.
+ * @param {Record<"3" | "4", import("../../scripts/lib/questions.mjs").Question[]>} questionsOfLeaves
+ * @param {Partial<Parameters<typeof computeStateOfPlan>[0]>} [facts] what else differs
+ * @returns {import("../../scripts/lib/computeState.mjs").State}
+ */
+export const buildFollowedStateWithQuestions = (
+  questionsOfLeaves,
+  facts = {},
+) =>
+  buildFollowedState({
+    factsOfLeaves: {
+      2: buildFactsOfReportedLeaf("2", { isDraft: false }),
+      3: buildFactsOfReportedLeaf("3", {}, { questions: questionsOfLeaves[3] }),
+      4: buildFactsOfReportedLeaf("4", {}, { questions: questionsOfLeaves[4] }),
+    },
+    ...facts,
+  })
+
+/**
  * The page of the followed story.
  * @param {object} [options]
  * @param {import("../../scripts/lib/computeState.mjs").State | null} [options.state]

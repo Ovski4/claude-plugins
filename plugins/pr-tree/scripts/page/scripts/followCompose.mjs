@@ -8,6 +8,7 @@
 /** @typedef {import("../../lib/computeState.mjs").LeafState} LeafState */
 /** @typedef {import("../../lib/computeState.mjs").Group} Group */
 /** @typedef {import("../../lib/computeState.mjs").StepState} StepState */
+/** @typedef {import("../../lib/questions.mjs").Question} Question */
 /**
  * @typedef {{ kind: "leaf", id: string } | { kind: "integration", branch: string }} FollowNode
  * What the developer can pick in the tree: a leaf, or the pull request that takes a
@@ -38,6 +39,16 @@ export function findNodeInState(state, node) {
     if (leaf) return { leaf, group }
   }
   return null
+}
+
+/**
+ * @param {State} state
+ * @param {string} leafId
+ * @returns {LeafState | undefined} the leaf as the state holds it
+ */
+export function findLeafInState(state, leafId) {
+  const found = findNodeInState(state, { kind: "leaf", id: leafId })
+  return found && "leaf" in found ? found.leaf : undefined
 }
 
 /**
@@ -237,6 +248,40 @@ export function buildAnswerItem(questionId, { option, words }) {
 }
 
 /**
+ * @param {Pick<Question, "title" | "text">} question
+ * @returns {string} what the question is listed under where several are shown together:
+ *   its title, else its whole text
+ */
+export const nameQuestionInList = ({ title, text }) => title ?? text
+
+/**
+ * @param {LeafState} leaf
+ * @param {Record<string, { keptAt: string | null }>} handOverOutcomes per move, by the
+ *   key it is handed over under, what became of its last hand-over
+ * @returns {Question[]} the questions of the leaf the developer has still to answer:
+ *   those that are open, less those whose answer the inbox keeps
+ */
+export const listQuestionsToAnswer = (leaf, handOverOutcomes) =>
+  leaf.questions.filter(
+    (question) =>
+      question.status === "open" &&
+      !handOverOutcomes[`answer:${question.id}`]?.keptAt,
+  )
+
+/**
+ * @param {Question[]} questions
+ * @param {Record<string, AnswerDraft>} answerDrafts per question id
+ * @returns {import("../../lib/inbox.mjs").GivenItem[]} the answers prepared, as the
+ *   inbox takes them, in the questions' order
+ */
+export const listAnswerItemsPrepared = (questions, answerDrafts) =>
+  questions.flatMap((question) => {
+    const draft = answerDrafts[question.id]
+    const answerItem = draft ? buildAnswerItem(question.id, draft) : null
+    return answerItem ? [answerItem] : []
+  })
+
+/**
  * @param {string} leafId
  * @param {string} words as typed
  * @returns {import("../../lib/inbox.mjs").GivenItem | null} the request for changes as
@@ -281,6 +326,25 @@ export const buildTextOfAnswerToPaste = (
   ].join(
     " — ",
   )}\nKeep it with pr-tree inbox add ${story} --type answer, my words unchanged.`
+
+/**
+ * @param {string} story the story's key
+ * @param {{ question?: string, option?: number, words?: string }[]} answerItems
+ * @param {Question[]} questions those answered, among others
+ * @returns {string} one block per answer, a blank line between two
+ */
+export const buildTextOfAnswersToPaste = (story, answerItems, questions) =>
+  answerItems
+    .map((answerItem) =>
+      buildTextOfAnswerToPaste(
+        story,
+        answerItem,
+        /** @type {Question} */ (
+          questions.find((question) => question.id === answerItem.question)
+        ).options,
+      ),
+    )
+    .join("\n\n")
 
 /**
  * @param {string} story the story's key

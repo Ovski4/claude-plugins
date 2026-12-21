@@ -1,8 +1,8 @@
 // @ts-check
 // End to end, the acceptance of the loop: on a story planned and approved with the real
 // commands, the developer picks the wave in the Follow view and the orchestrator
-// launches it through `pr-tree wait`; the leaf's agent asks a question, the developer
-// answers it in the page and the orchestrator applies the answer. The orchestrator only
+// launches it through `pr-tree wait`; the leaf's agent asks two questions, the developer
+// answers both at once in the page and the orchestrator applies the answers. The orchestrator only
 // runs what `wait` tells it to: no state is rebuilt by hand. GitHub is played by the
 // stand-in for `gh`; the page is loaded once. Run with `npm run e2e`.
 import assert from "node:assert/strict"
@@ -17,7 +17,10 @@ import { openFollowViewInBrowser } from "./followPage.mjs"
 
 const LEAF_BRANCH = "NC-1520-planning-types"
 const QUESTION_ID = "4.1/1"
+const QUESTION_TITLE = "End of a slot that ends the day"
 const QUESTION_TEXT = "Does a slot that ends the day end at 24:00 or at 23:59?"
+const SECOND_QUESTION_ID = "4.1/2"
+const SECOND_QUESTION_TEXT = "Is a slot's start inclusive?"
 const ANSWER_WORDS = "Write it 24:00, as the designer draws it."
 
 /**
@@ -49,7 +52,7 @@ const replaceHowPlaceholder = (commandWords, how) =>
     commandWords[position - 1] === "--how" ? how : word,
   )
 
-test("a wave picked in the page is launched by the orchestrator through wait, and a question answered in the page is applied, the page following each change by itself", async (testContext) => {
+test("a wave picked in the page is launched by the orchestrator through wait, and two questions answered at once in the page are applied, the page following each change by itself", async (testContext) => {
   const { repo, mustPass } = createRepoWithApprovedStory(testContext)
   // The page opens on the Follow view: the plan is approved, no agent is at work.
   const { page, scriptErrors, expectPageToShow, assertLoadedOnce } =
@@ -118,7 +121,7 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
     .locator(waveWaitingNote)
     .waitFor({ state: "detached", timeout: 10_000 })
 
-  // The leaf's agent does its steps, opens its draft pull request, and asks a question
+  // The leaf's agent does its steps, opens its draft pull request, and asks two questions
   // in its report.
   /** @param {string[]} words what follows "pr-tree", run from the leaf's worktree */
   const runAsAgent = (...words) => mustPass(repo.runPrTree(worktree, ...words))
@@ -180,9 +183,15 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
     questions: [
       {
         id: "q1",
+        title: QUESTION_TITLE,
         text: QUESTION_TEXT,
         options: ["At 24:00", "At 23:59"],
         recommended: 0,
+      },
+      {
+        id: "q2",
+        text: SECOND_QUESTION_TEXT,
+        options: ["Inclusive", "Exclusive"],
       },
     ],
     lockfileChanges: [],
@@ -211,57 +220,84 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
     path.join(folderBesideRepo, "check.json"),
   )
 
-  // The question is the developer's move: they answer it in the leaf's panel.
+  // The questions are the developer's move: one card of the queue names them, the first
+  // by its title, and opens the view where they are answered one at a time.
   await expectPageToShow(`${leafRow} .node-status`, "Question for you")
   const answerCard = '#queue [data-queue="answer"]'
   assert.equal(
     await page.locator(answerCard).textContent(),
-    `Answer4.1 · Planning types${QUESTION_TEXT}holds 1 leaf`,
+    `4.1 · Planning types2 questions · holds 1 leafAnswer the 21${QUESTION_TITLE}2${SECOND_QUESTION_TEXT}`,
   )
-  const waitingForTheAnswer = startWaiting()
-  await page.locator(answerCard).click()
-  const questionFields = `#follow-panel fieldset[data-question="${QUESTION_ID}"]`
-  await expectPageToShow(`${questionFields} legend`, QUESTION_TEXT)
-  // The radio is visually hidden: its label is what takes the click.
-  await page
-    .locator(questionFields)
-    .getByText("At 24:00 (recommended by the agent)", { exact: true })
-    .click()
+  const waitingForTheAnswers = startWaiting()
+  await page.locator(`${answerCard} [data-answer-questions]`).click()
+  await expectPageToShow("#questions-view .question-text", QUESTION_TEXT)
+  assert.equal(await page.locator("#questions-veil").isVisible(), true)
+  // The radio is visually hidden: its card is what takes the click.
+  const options = page.locator("#questions-view .answer-choice")
+  await options.filter({ hasText: "At 24:00" }).click()
   assert.equal(
     await page
-      .locator(questionFields)
-      .getByRole("radio", { name: "At 24:00 (recommended by the agent)" })
+      .locator("#questions-view")
+      .getByRole("radio", { name: "At 24:00 Recommended by the agent" })
       .isChecked(),
     true,
   )
-  await page.locator(`${questionFields} textarea`).fill(ANSWER_WORDS)
   await page
-    .locator(`${questionFields} [data-hand-over="answer:${QUESTION_ID}"]`)
-    .click()
+    .locator("#questions-view .answer-words textarea")
+    .fill(ANSWER_WORDS)
+  await expectPageToShow('[data-hand-over="answers:4.1"]', "Send 1 answer of 2")
+  await page.locator('[data-move-to-question="next"]').click()
+  await expectPageToShow("#questions-view .question-text", SECOND_QUESTION_TEXT)
+  await options.filter({ hasText: "Exclusive" }).click()
+  await expectPageToShow('[data-hand-over="answers:4.1"]', "Send the 2 answers")
+  // Both answers go in one hand-over: the view closes on a leaf with nothing to answer.
+  await page.locator('[data-hand-over="answers:4.1"]').click()
   // "Answer sent" lasts only until the server's next state, which says the answer.
   await expectPageToShow(
     `#follow-panel [data-question="${QUESTION_ID}"]`,
     `${QUESTION_TEXT} Your answer: « At 24:00 — ${ANSWER_WORDS} ». The orchestrator applies it.`,
   )
-  assert.equal(await page.locator(answerCard).count(), 0)
-
-  // The wait ends on the answer; the orchestrator acts on it: it asks for no change.
-  const waitEndedOnAnswer = await waitingForTheAnswer
-  assert.equal(waitEndedOnAnswer.exitCode, 0, waitEndedOnAnswer.errorOutput)
-  assert.equal(
-    waitEndedOnAnswer.output,
-    `What waits for the orchestrator on NC-1499, in the order to do it:\n1. apply-answer: the developer answered the question ${QUESTION_ID} « ${QUESTION_TEXT} »: « At 24:00 — ${ANSWER_WORDS} »\n   Do: act on the answer, then: pr-tree question apply NC-1499 ${QUESTION_ID} --how <commit|no-change|new-leaf|designer-asked|brief-note|asked-back>\n`,
+  await expectPageToShow(
+    `#follow-panel [data-question="${SECOND_QUESTION_ID}"]`,
+    `${SECOND_QUESTION_TEXT} Your answer: « Exclusive ». The orchestrator applies it.`,
   )
-  const [applyCommand] = listCommandsOfItem(
-    waitEndedOnAnswer.output,
-    "apply-answer",
-  )
-  assert.equal(
-    runAsOrchestrator(...replaceHowPlaceholder(applyCommand, "no-change")),
-    `The answer to the question ${QUESTION_ID} is applied: it asks for no change.\n`,
+  assert.deepEqual(
+    [
+      await page.locator("#questions-view").isVisible(),
+      await page.locator(answerCard).count(),
+    ],
+    [false, 0],
   )
 
-  // Nothing of the question waits any more: the pull request is the developer's to review.
+  // The wait ends on the two answers; the orchestrator acts on each: they ask for no
+  // change.
+  const waitEndedOnAnswers = await waitingForTheAnswers
+  assert.equal(waitEndedOnAnswers.exitCode, 0, waitEndedOnAnswers.errorOutput)
+  const applyPlaceholder =
+    "--how <commit|no-change|new-leaf|designer-asked|brief-note|asked-back>"
+  assert.equal(
+    waitEndedOnAnswers.output,
+    `What waits for the orchestrator on NC-1499, in the order to do it:
+1. apply-answer: the developer answered the question ${QUESTION_ID} « ${QUESTION_TEXT} »: « At 24:00 — ${ANSWER_WORDS} »
+   Do: act on the answer, then: pr-tree question apply NC-1499 ${QUESTION_ID} ${applyPlaceholder}
+2. apply-answer: the developer answered the question ${SECOND_QUESTION_ID} « ${SECOND_QUESTION_TEXT} »: « Exclusive »
+   Do: act on the answer, then: pr-tree question apply NC-1499 ${SECOND_QUESTION_ID} ${applyPlaceholder}
+`,
+  )
+  const applyCommands = [
+    ...waitEndedOnAnswers.output.matchAll(/pr-tree (question apply .+)/g),
+  ].map(([, words]) => words.split(" "))
+  assert.deepEqual(
+    applyCommands.map((applyCommand) =>
+      runAsOrchestrator(...replaceHowPlaceholder(applyCommand, "no-change")),
+    ),
+    [QUESTION_ID, SECOND_QUESTION_ID].map(
+      (questionId) =>
+        `The answer to the question ${questionId} is applied: it asks for no change.\n`,
+    ),
+  )
+
+  // Nothing of the questions waits any more: the pull request is the developer's to review.
   await expectPageToShow(`${leafRow} .node-status`, "To review")
   assert.equal(
     await page
