@@ -110,6 +110,8 @@ Already on your base branch, the work of the leaves this one needs:
     sections["The leaf"],
     `NC-1520 « Compact day timeline »
 
+Where the repo's rules ask for a ticket (a commit's subject, the pull request's title), write \`NC-1520\`.
+
 Done when: « The week view shows each day as a compact timeline. »
 
 Draw one day of the week planning as a compact timeline.

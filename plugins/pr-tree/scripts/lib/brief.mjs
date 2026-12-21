@@ -255,6 +255,10 @@ export function buildBrief(facts) {
     leaf: [
       `${leaf.ticket} « ${leaf.title} »`,
       "",
+      // A story without a ticket has a slug in its place, which an agent would not
+      // take for what the repo's rules call a ticket.
+      `Where the repo's rules ask for a ticket (a commit's subject, the pull request's title), write \`${leaf.ticket}\`.`,
+      "",
       `Done when: « ${leaf.doneWhen} »`,
       "",
       leaf.purpose,
