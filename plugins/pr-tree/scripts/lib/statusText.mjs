@@ -9,6 +9,7 @@ import {
   describeWeightedLines,
 } from "./countLeafLines.mjs"
 import { describeDriftItem } from "./driftText.mjs"
+import { describePlanChange } from "./planChange.mjs"
 import { describeFindingsCounts } from "./findings.mjs"
 import { INTEGRATION_STEPS } from "./integrationSteps.mjs"
 import { findStepOfChecklist } from "./stepCatalog.mjs"
@@ -421,6 +422,11 @@ export const describeState = (state, stepLabels) =>
           ? `changed since its approval on ${state.plan.approvedAt}: a draft again`
           : `approved on ${state.plan.approvedAt}`
     }; tool ${state.plan.tool}`,
+    ...(state.plan.change
+      ? [
+          `Changed since that approval, and waiting for yours: ${describePlanChange(state.plan.change).join("; ")}`,
+        ]
+      : []),
     `${describeLeafCount(state.counts.leaves)}: ${state.counts.merged} merged, ${state.counts.cancelled ? `${state.counts.cancelled} cancelled, ` : ""}${state.counts.running} with an agent at work, ${state.counts.yours} waiting for you; ${state.slots.taken} of ${state.slots.total} slot(s) taken; ${state.drift.length} drift(s) from the plan`,
     ...(state.developerQueue.length
       ? [

@@ -331,14 +331,17 @@ Any change of plan.json from now on makes the plan a draft again, to render and 
     ...approvedPlan,
     developerDecisions: ["The header comes later."],
   })
-  runPlan("render", "NC-1499")
+  assert.match(
+    runPlan("render", "NC-1499").output,
+    /\nSince the plan the developer approved on \d{4}-\d\d-\d\d:\n- changed beside the leaves: developerDecisions\n/,
+  )
   assert.match(
     readText("briefs/4.1.md"),
     /\nThe plan is not approved as it is: the developer's authorization is written here when they approve it\./,
   )
   assert.match(
     repo.runPrTree("", "status", "NC-1499").output,
-    /; plan changed since its approval on \d{4}-\d\d-\d\d: a draft again; /,
+    /; plan changed since its approval on \d{4}-\d\d-\d\d: a draft again; tool claude-code\nChanged since that approval, and waiting for yours: changed beside the leaves: developerDecisions\n/,
   )
   assert.match(
     fs.readFileSync(path.join(repo.root, ".pr-tree/local/index.md"), "utf8"),

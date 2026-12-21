@@ -440,6 +440,7 @@ test("the state of a plan holds its story, its approval and its leaves, with the
         status: "approved",
         approvedAt: "2026-11-26",
         changedSinceApproval: false,
+        change: null,
         tool: "claude-code",
       },
       sources: { github: GITHUB_JUST_READ },
@@ -460,6 +461,7 @@ test("the state of a plan holds its story, its approval and its leaves, with the
       status: "draft",
       approvedAt: null,
       changedSinceApproval: false,
+      change: null,
       tool: "claude-code",
     },
   )
@@ -472,7 +474,22 @@ test("the state of a plan holds its story, its approval and its leaves, with the
       status: "draft",
       approvedAt: "2026-11-26",
       changedSinceApproval: true,
+      change: null,
       tool: "claude-code",
+    },
+  )
+  // With the copy kept at the approval, the state says how the plan differs from it.
+  assert.deepEqual(
+    computeStateOfPlan({
+      plan: { ...plan, leaves: [] },
+      approvedPlan: plan,
+      factsOfLeaves: {},
+    }).plan.change,
+    {
+      addedLeafIds: [],
+      removedLeafIds: plan.leaves.map((leaf) => leaf.id),
+      changedLeaves: [],
+      changedOutsideLeaves: [],
     },
   )
 })

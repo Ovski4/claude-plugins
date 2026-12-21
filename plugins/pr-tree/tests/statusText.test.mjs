@@ -99,12 +99,23 @@ Leaf 4.2: Compact day timeline (ui, NC-1520, lane Week view); about 220 lines ex
     describeState(
       {
         ...state,
-        plan: { ...state.plan, changedSinceApproval: true },
+        plan: {
+          ...state.plan,
+          changedSinceApproval: true,
+          change: {
+            addedLeafIds: ["9.1"],
+            removedLeafIds: [],
+            changedLeaves: [
+              { leaf: "4.2", fields: [{ field: "estimateLines" }] },
+            ],
+            changedOutsideLeaves: [],
+          },
+        },
         groups: [],
       },
       STEP_LABELS,
     ),
-    /^NC-1499: .*; plan changed since its approval on 2026-11-26: a draft again; tool claude-code\n/,
+    /^NC-1499: .*; plan changed since its approval on 2026-11-26: a draft again; tool claude-code\nChanged since that approval, and waiting for yours: leaves added: 9\.1; leaves changed: 4\.2 \(estimateLines\)\n/,
   )
 })
 

@@ -13,10 +13,16 @@ import {
   EXIT_CODE_RULE_BROKEN,
   failOnProblems,
 } from "../lib/commandFailure.mjs"
+import { findApprovalState } from "../lib/approval.mjs"
 import { readInboxItems } from "../lib/inbox.mjs"
 import { openStoryPlan } from "../lib/mainCheckout.mjs"
+import { describePlanChange, findPlanChange } from "../lib/planChange.mjs"
 import { writePlanIndex } from "../lib/planIndex.mjs"
-import { readPlanRender, renderPlan } from "../lib/planRender.mjs"
+import {
+  readApprovedPlan,
+  readPlanRender,
+  renderPlan,
+} from "../lib/planRender.mjs"
 import { describePlanProblems } from "../lib/planRules.mjs"
 
 /** @type {import("../cli.mjs").Command} */
@@ -91,10 +97,21 @@ export const planRenderCommand = {
       describePlanProblems(problems),
       EXIT_CODE_RULE_BROKEN,
     )
+    const approvedPlan = readApprovedPlan(planFolder)
+    const changeLines =
+      approvedPlan && findApprovalState(plan) === "changed-since-approval"
+        ? [
+            `Since the plan the developer approved on ${approvedPlan.approval?.at}:`,
+            ...describePlanChange(findPlanChange(approvedPlan, plan)).map(
+              (line) => `- ${line}`,
+            ),
+          ]
+        : []
     print(
       [
         `The plan of ${story} holds every rule: ${plan.leaves.length} leaf or leaves, ${briefedLeafIds.length} brief(s) written in ${locateBriefsFolder(planFolder)}.`,
         ...warningLines,
+        ...changeLines,
         `Next: show the plan to the developer and apply their corrections. Once they approve it and give their authorization in their own words: pr-tree plan approve ${story} --authorization "<their words>".`,
       ].join("\n"),
     )

@@ -14,6 +14,7 @@ import { findBranchOfLaunchedLeaf, isLaunchLive } from "./launches.mjs"
 import { findLeafPlace } from "./leafPlace.mjs"
 import { findLeafStatus } from "./leafStatus.mjs"
 import { buildOrchestratorQueue } from "./orchestratorQueue.mjs"
+import { findPlanChange } from "./planChange.mjs"
 import {
   findWhatDeveloperAskedThatWaits,
   listPullRequestsWaitingOnOthers,
@@ -151,12 +152,14 @@ function summarizeWaitingInInbox(inboxItems, planHash) {
  * @typedef {object} State
  * @property {{ key: string, title: string }} story
  * @property {string} generatedAt
- * @property {{ hash: string, status: "draft" | "approved", approvedAt: string | null, changedSinceApproval: boolean, tool: string }} plan
+ * @property {{ hash: string, status: "draft" | "approved", approvedAt: string | null, changedSinceApproval: boolean, change: import("./planChange.mjs").PlanChange | null, tool: string }} plan
  *   `hash`: what names this version of the plan, its approval left aside: a page drawn
  *   from another version is out of date. `approved`: the plan is the one the developer
  *   approved. `approvedAt`: the day of its
  *   last approval. `changedSinceApproval`: it was approved, then changed, so it is a
- *   draft again and no new agent may be started
+ *   draft again and no new agent may be started. `change`: how it then differs from
+ *   the plan the developer approved; null for a plan that is approved as it is or was
+ *   never approved, and when no copy of the approved plan was kept
  * @property {{ github: import("./githubCache.mjs").SourceHealth }} sources how far
  *   what the state says of each outside source can be trusted
  * @property {Group[]} groups feature branches first, the main branch last
@@ -553,6 +556,10 @@ export function computeState({
       status: approvalState === "approved" ? "approved" : "draft",
       approvedAt: plan.approval?.at ?? null,
       changedSinceApproval: approvalState === "changed-since-approval",
+      change:
+        approvalState === "changed-since-approval" && approvedPlan
+          ? findPlanChange(approvedPlan, plan)
+          : null,
       tool: plan.settings.tool,
     },
     sources: { github: githubHealth },
