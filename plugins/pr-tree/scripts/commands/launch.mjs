@@ -47,6 +47,7 @@ import {
 } from "../lib/neededMerges.mjs"
 import { readApprovedPlan } from "../lib/planRender.mjs"
 import { launchFollowUp } from "./launchFollowUp.mjs"
+import { replaceStoppedAgent } from "./launchReplacement.mjs"
 import { listAnswersForBriefOf, readQuestions } from "../lib/questions.mjs"
 
 /**
@@ -104,9 +105,17 @@ function noteLastLaunch({ story, leafId, planFolder, readState, noted }) {
 /** @type {import("../cli.mjs").Command} */
 export const launchCommand = {
   usage:
-    'pr-tree launch <leaf> [--story <story>] [--follow-up "<what to do>" [--question <id>]] [--end "<reason>"] [--agent <its reference>] [--usage <name>=<number>,…]',
+    'pr-tree launch <leaf> [--story <story>] [--follow-up "<what to do>" [--question <id>]] [--replace-agent "<why its agent stopped>"] [--end "<reason>"] [--agent <its reference>] [--usage <name>=<number>,…]',
   argumentCount: 1,
-  options: ["story", "follow-up", "question", "end", "agent", "usage"],
+  options: [
+    "story",
+    "follow-up",
+    "question",
+    "replace-agent",
+    "end",
+    "agent",
+    "usage",
+  ],
   run([leafId], { currentFolder, homeFolder, print, options }) {
     const { story, mainCheckout, settings, planFolder, plan, leaf } =
       openLeafOfPlan(currentFolder, leafId, options.story)
@@ -120,11 +129,22 @@ export const launchCommand = {
       })
     const { end, agent, usage } = options
     const whatFollowUpDoes = options["follow-up"]
+    const whyAgentStopped = options["replace-agent"]
     const isNoting =
       end !== undefined || agent !== undefined || usage !== undefined
     if (isNoting && whatFollowUpDoes !== undefined)
       throw new CommandFailure(
         "A follow-up is launched by a command of its own: --follow-up goes without --end, --agent and --usage.",
+        EXIT_CODE_NOT_USABLE,
+      )
+    if (
+      whyAgentStopped !== undefined &&
+      (isNoting ||
+        whatFollowUpDoes !== undefined ||
+        options.question !== undefined)
+    )
+      throw new CommandFailure(
+        "A stopped agent is replaced by a command of its own: --replace-agent goes without --follow-up, --question, --end, --agent and --usage.",
         EXIT_CODE_NOT_USABLE,
       )
     if (isNoting)
@@ -138,6 +158,18 @@ export const launchCommand = {
         }).join("\n"),
       )
     const stateAsLastPolled = readState()
+    if (whyAgentStopped !== undefined)
+      return print(
+        replaceStoppedAgent({
+          story,
+          planFolder,
+          plan,
+          leaf,
+          settings,
+          state: stateAsLastPolled,
+          whyAgentStopped,
+        }).join("\n"),
+      )
     if (whatFollowUpDoes !== undefined)
       return print(
         launchFollowUp({

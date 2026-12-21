@@ -4,9 +4,11 @@
 // worktree, on its branch, from a short brief; a pull request that was ready is made a
 // draft again, so that its review is asked again once the follow-up's work is checked.
 import fs from "node:fs"
-import path from "node:path"
 import { buildFollowUpBrief, nameStepForTool } from "../lib/brief.mjs"
-import { locateBriefFile } from "../lib/briefFiles.mjs"
+import {
+  locateBriefFile,
+  locateBriefOfLaterLaunch,
+} from "../lib/briefFiles.mjs"
 import {
   CommandFailure,
   EXIT_CODE_NOT_USABLE,
@@ -80,7 +82,12 @@ export function launchFollowUp({
   )
   const launchCount = launchesOfLeaf.length
   const leafFolder = locateLeafFolder(planFolder, leaf.id)
-  const briefFile = path.join(leafFolder, `follow-up-${launchCount}.md`)
+  const briefFile = locateBriefOfLaterLaunch(
+    planFolder,
+    leaf.id,
+    launchCount,
+    "follow-up",
+  )
   const reviewAcceptedBefore = listStepIdsOfLeaf(leaf, settings).includes(
     "review",
   )

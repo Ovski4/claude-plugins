@@ -8,6 +8,7 @@ import { buildBrief } from "./brief.mjs"
 import { listLaterDecisionsOfLeaf } from "./laterDecisions.mjs"
 import { readJsonFileIfThere, writeJsonFile } from "./jsonFiles.mjs"
 import { readLaunches } from "./launches.mjs"
+import { locateLeafFolder } from "./plan.mjs"
 import { readApprovedPlan } from "./planRender.mjs"
 
 const BRIEFS_FOLDER = "briefs"
@@ -49,6 +50,48 @@ export const locateBriefsFolder = (planFolder) =>
  */
 export const locateBriefFile = (planFolder, leafId) =>
   path.join(locateBriefsFolder(planFolder), `${leafId}.md`)
+
+/**
+ * @param {string} planFolder
+ * @param {string} leafId
+ * @param {number} launchIndex the place of the launch among the leaf's launches, from 0
+ * @param {"follow-up" | "replacement"} briefKind `follow-up`: the brief of an agent
+ *   that takes up a leaf whose agent finished. `replacement`: the brief of an agent
+ *   that goes on with the work of an agent that stopped before it finished
+ * @returns {string} the file of the brief written for that launch
+ */
+export const locateBriefOfLaterLaunch = (
+  planFolder,
+  leafId,
+  launchIndex,
+  briefKind,
+) =>
+  path.join(
+    locateLeafFolder(planFolder, leafId),
+    `${briefKind}-${launchIndex}.md`,
+  )
+
+/**
+ * @param {string} planFolder
+ * @param {string} leafId
+ * @param {import("./launches.mjs").Launch[]} launchesOfLeaf the leaf's launches,
+ *   oldest first, at least one
+ * @returns {string} the file of the brief that holds the work of the leaf's last
+ *   launch: the brief its agent received, or, when that agent replaced one that stopped
+ *   before it finished, the brief the stopped agent's work came from
+ */
+export function locateBriefOfWorkOfLastLaunch(
+  planFolder,
+  leafId,
+  launchesOfLeaf,
+) {
+  let launchIndex = launchesOfLeaf.length - 1
+  while (launchesOfLeaf[launchIndex].replacesLaunchAt !== undefined)
+    launchIndex -= 1
+  return launchIndex === 0
+    ? locateBriefFile(planFolder, leafId)
+    : locateBriefOfLaterLaunch(planFolder, leafId, launchIndex, "follow-up")
+}
 
 /**
  * @param {string} planFolder

@@ -34,6 +34,9 @@ import {
  * @property {string} base the ref the branch was created from and its PR targets:
  *   "origin/feature/NC-1520", or the branch of the leaf it is stacked on. The leaf's
  *   diff and its line count are measured against it.
+ * @property {string} [replacesLaunchAt] set on a launch whose agent goes on with the
+ *   work of an agent that stopped before it finished: the `at` of that agent's launch,
+ *   the one before it on the leaf. Its brief names the brief that agent received.
  * @property {{ at: string, reason: string }} [ended] set once the launch was ended
  *   without a report of its agent: when, and why. The orchestrator ends it with
  *   `pr-tree launch --end`, in its own words; `pr-tree check` ends a follow-up whose
@@ -55,6 +58,7 @@ const LAUNCH_SHAPE = objectOf({
   branch: filledText,
   worktree: filledText,
   base: filledText,
+  replacesLaunchAt: optional(filledText),
 })
 
 const LAUNCHES_FILE = "launches.jsonl"

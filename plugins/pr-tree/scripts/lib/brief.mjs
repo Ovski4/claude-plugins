@@ -364,6 +364,92 @@ export function buildBrief(facts) {
 }
 
 /**
+ * @param {string[]} decidedAfterFirstBrief what the developer decided for a leaf after
+ *   its first agent was started, each as a brief words it
+ * @returns {string[]} the lines of the section that gives them to a later agent of the
+ *   leaf, after a blank line; none when nothing was decided
+ */
+const describeWhatWasDecidedAfterFirstBrief = (decidedAfterFirstBrief) =>
+  decidedAfterFirstBrief.length
+    ? [
+        "",
+        "## Decided since the leaf's first brief, don't reopen",
+        "",
+        "The developer decided this for the leaf after its first agent was started: the first brief does not have it, and it holds for you.",
+        "",
+        listInMarkdown(decidedAfterFirstBrief),
+      ]
+    : []
+
+/**
+ * The brief of an agent that replaces one stopped before it finished: it goes on with
+ * that agent's work, from the brief that agent received and from what it left.
+ * @param {object} facts
+ * @param {{ key: string }} facts.story
+ * @param {import("./plan.mjs").Leaf} facts.leaf
+ * @param {import("./settings.mjs").Settings} facts.settings
+ * @param {string} facts.whyAgentStopped in the orchestrator's words
+ * @param {string} facts.briefOfWorkFile the brief that holds the work the stopped agent
+ *   was on
+ * @param {string[]} facts.stepsAsReadNow one line per step of the leaf, with its state
+ *   when the brief is written
+ * @param {string[]} facts.decidedAfterFirstBrief what the developer decided for the
+ *   leaf after its first agent was started, each as a brief words it
+ * @param {string | null} facts.pullRequestUrl the leaf's pull request; null without one
+ * @param {string} facts.worktree the leaf's worktree
+ * @param {string} facts.branch the leaf's branch
+ * @param {string} facts.base the ref the leaf's branch was created from
+ * @param {number} facts.slot the slot of the stopped agent, which the new one keeps
+ * @returns {string} in Markdown
+ */
+export const buildReplacementBrief = ({
+  story,
+  leaf,
+  settings,
+  whyAgentStopped,
+  briefOfWorkFile,
+  stepsAsReadNow,
+  decidedAfterFirstBrief,
+  pullRequestUrl,
+  worktree,
+  branch,
+  base,
+  slot,
+}) =>
+  [
+    `You go on with the leaf ${leaf.id} « ${leaf.title} » of the story ${story.key}, in place of an agent that stopped before it finished: « ${whyAgentStopped} ». Its pull request: ${pullRequestUrl ?? "none yet"}.`,
+    "",
+    "## What to do",
+    "",
+    `The work is the one of the brief that agent received: \`${briefOfWorkFile}\`. Read it whole first: its rules, its steps and what it says the developer authorized hold for you.`,
+    "",
+    "Then read what the agent left, before you write anything:",
+    "",
+    listInMarkdown([
+      "`git status`: a change that is not committed is work the agent had in hand. Read it, keep what holds and commit it as the brief asks; discard nothing you did not read.",
+      `\`git log ${base}..HEAD\`: the leaf's commits so far.`,
+    ]),
+    "",
+    "Go on from there: finish each step of that brief that is not done, and do again nothing that is.",
+    "",
+    "## The leaf's steps, as pr-tree reads them now",
+    "",
+    "The leaf's whole checklist: the steps that brief gives its agent are yours, the others are the orchestrator's and the developer's.",
+    "",
+    listInMarkdown(stepsAsReadNow),
+    ...describeWhatWasDecidedAfterFirstBrief(decidedAfterFirstBrief),
+    "",
+    "## Where",
+    "",
+    listInMarkdown([
+      `Worktree: \`${worktree}\`, branch \`${branch}\`. Work ONLY there.`,
+      ...describeSlot(slot, settings),
+      PR_TREE_COMMAND_SENTENCE,
+    ]),
+    "",
+  ].join("\n")
+
+/**
  * The brief of a follow-up: an agent takes up a leaf whose first agent finished. Its
  * steps end with the run of the leaf's checks.
  * @param {object} facts
@@ -419,16 +505,7 @@ export const buildFollowUpBrief = ({
             : []),
         ]
       : []),
-    ...(decidedAfterFirstBrief.length
-      ? [
-          "",
-          "## Decided since the leaf's first brief, don't reopen",
-          "",
-          "The developer decided this for the leaf after its first agent was started: the first brief does not have it, and it holds for you.",
-          "",
-          listInMarkdown(decidedAfterFirstBrief),
-        ]
-      : []),
+    ...describeWhatWasDecidedAfterFirstBrief(decidedAfterFirstBrief),
     "",
     "## Where",
     "",
