@@ -10,15 +10,19 @@ Wherever this file writes `pr-tree`, type the command your tool's adapter gives.
 2. The page. `pr-tree serve` runs the developer's page; keep it running in the background, as your adapter says. Give the developer the address it prints, at the start and again each time the server is started again. The page is where they pick waves, answer questions and ask for changes.
 3. `pr-tree branch <story>` creates the feature branches the first leaves target. Run it again when a later leaf's target branch is missing: `launch` says so.
 
+**After a summary of the conversation, or a restart of your session**, what you hold of this file is a summary of it. Read it whole again, then `pr-tree status <story>` and `pr-tree next <story>`, look at each agent the status says is at work (section 4), and start `wait` again.
+
 ## 2. The loop
 
 ```
 pr-tree next <story>     # what waits for you, in the order to do it, each item with its command
-#                          do the first item, entirely
-pr-tree wait <story>     # blocks until something new waits for you, then prints the queue as next does
+#                          do each item you can, entirely
+pr-tree wait <story>     # blocks until an item you were not shown waits for you, then prints the queue as next does
 ```
 
-Do the items in the order printed, one at a time, then `wait` again. When `wait` ends saying nothing is new, run it again: that is its normal end, not a reason to stop or to ask the developer anything. Run it the way your adapter says, so that it does not hold the conversation: the developer must be able to talk to you while you wait.
+Do the items in the order printed, one at a time. An item that waits for the developer stays in the queue (a wave to pick, a `cleanup` their own processes block, an answer you keep until another one comes): tell them once what it waits for, and go on.
+
+**Never end a turn without a `wait` running.** It is how you hear what the developer does in the page: they must never have to tell you in the conversation. `wait` ends only on an item you were not shown yet, so an item left in the queue does not end it. When it ends saying nothing is new, it lists the items still there: do what you now can of them, then run it again. That is its normal end, not a reason to stop or to ask the developer anything. Run it the way your adapter says, so that it does not hold the conversation: the developer must be able to talk to you while you wait.
 
 `wait` learns of what the developer does in the page and of what changes on GitHub. It does not learn that an agent you started has stopped: your tool tells you that (section 4).
 
@@ -36,7 +40,7 @@ Do the items in the order printed, one at a time, then `wait` again. When `wait`
 | `launch`              | The developer picked a leaf and a slot is free.                                         | Section 4, then the item's `inbox done` when it prints one.                                                                                                                                                                                |
 | `offer-wave`          | A slot is free and nothing is picked.                                                   | Tell the developer which leaves can start and how many slots are free, then `wait`: they pick in the page. A pick given in the chat: `pr-tree inbox add <story> --type wave-picked --leaves <leaf>,<leaf>`. Never pick for them.           |
 | `open-integration-pr` | Every leaf of a feature branch is merged.                                               | Open the pull request of that branch into the main branch, through the repo's own procedure for pull requests, as a draft. Its description says what the whole branch brings, and lists the merged pull requests by number.                |
-| `cleanup`             | A merged leaf still has its worktree or its branch here.                                | `pr-tree cleanup <leaf> --story <story>`. When it refuses because a process runs from the worktree, tell the developer which; `--stop-processes` only once they said yes.                                                                  |
+| `cleanup`             | A merged leaf still has its worktree or its branch here.                                | `pr-tree cleanup <leaf> --story <story>`. When it refuses because a process runs from the worktree, tell the developer which, and go on waiting; `--stop-processes` only once they said yes.                                               |
 | `stalled`             | An agent left no commit and no run for a while.                                         | Look at the agent through your tool. At work: `pr-tree launch <leaf> --story <story> --agent <its reference>`, which counts its silence from now on. Dead: `pr-tree launch <leaf> --story <story> --end "<why>"`, then tell the developer. |
 | `retarget`            | The leaf a stacked pull request was built on is merged.                                 | The item's `gh pr edit` command.                                                                                                                                                                                                           |
 
