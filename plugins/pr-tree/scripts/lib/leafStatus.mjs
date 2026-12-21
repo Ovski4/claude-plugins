@@ -13,9 +13,10 @@ import { findStepOfChecklist } from "./stepCatalog.mjs"
  * on it. `failed`: one of its steps failed, and nothing on the leaf is the developer's
  * move. `ready`: reviewed, and it waits for something else before its merge. `running`:
  * an agent is at work on it. `reported`: its agent reported, and neither the review nor
- * the merge is the developer's move yet. `launchable`: never launched, the plan is
- * approved and what it needs is there. `blocked`: never launched, and a leaf it needs is
- * not there yet. `planned`: never launched, in a plan that is not approved.
+ * the merge is the developer's move yet. `launchable`: never launched, the developer's
+ * approval covers it and what it needs is there. `blocked`: never launched, and a leaf it
+ * needs is not there yet. `planned`: never launched, and no approval covers it: the plan
+ * was never approved, or the leaf was added or changed since.
  */
 
 /**
@@ -25,7 +26,8 @@ import { findStepOfChecklist } from "./stepCatalog.mjs"
  * @param {{ live: boolean, since: string | null }} facts.launch
  * @param {{ met: boolean }[]} facts.needs
  * @param {boolean} facts.isCancelled whether the developer gave the leaf up
- * @param {boolean} facts.isPlanApproved
+ * @param {boolean} facts.isCoveredByApproval whether the developer approved the leaf
+ *   as it is (doesApprovalCoverLeaf)
  * @param {"developer" | "orchestrator" | null} facts.questionsWaitFor whose move the
  *   leaf's questions are; null when none waits
  * @returns {LeafStatus}
@@ -35,7 +37,7 @@ export function findLeafStatus({
   launch,
   needs,
   isCancelled,
-  isPlanApproved,
+  isCoveredByApproval,
   questionsWaitFor,
 }) {
   /** @param {string} stepId */
@@ -60,5 +62,5 @@ export function findLeafStatus({
   if (launch.live) return "running"
   if (launch.since !== null) return "reported"
   if (needs.some((need) => !need.met)) return "blocked"
-  return isPlanApproved ? "launchable" : "planned"
+  return isCoveredByApproval ? "launchable" : "planned"
 }

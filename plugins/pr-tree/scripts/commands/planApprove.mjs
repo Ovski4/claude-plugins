@@ -3,10 +3,16 @@
 // <id> for an approval they gave in the page, kept in the inbox: stamps the
 // plan as approved and writes plan.md. The orchestrator runs it only when the developer
 // said, in their own message, that they approve the plan and what they authorize the
-// agents to do.
+// agents to do. For a plan approved before and changed since, --change "<their words>"
+// (or the page's approval, which then carries no authorization) approves the change
+// alone: the authorization they gave stays.
 import fs from "node:fs"
 import path from "node:path"
-import { buildApproval, hashPlan } from "../lib/approval.mjs"
+import {
+  buildApproval,
+  buildApprovalOfChange,
+  hashPlan,
+} from "../lib/approval.mjs"
 import { writeBriefs } from "../lib/briefFiles.mjs"
 import { readBriefFixed } from "../lib/briefFixed.mjs"
 import { readStandingRules } from "../lib/settings.mjs"
@@ -21,7 +27,13 @@ import { openStoryPlan } from "../lib/mainCheckout.mjs"
 import { writePlan } from "../lib/plan.mjs"
 import { writePlanIndex } from "../lib/planIndex.mjs"
 import {
+  describePlanChange,
+  findPlanChange,
+  listLeafIdsOfPlanChange,
+} from "../lib/planChange.mjs"
+import {
   keepApprovedPlan,
+  readApprovedPlan,
   readPlanRender,
   renderPlan,
 } from "../lib/planRender.mjs"
@@ -43,9 +55,9 @@ const formatLocalDay = (date) =>
 /** @type {import("../cli.mjs").Command} */
 export const planApproveCommand = {
   usage:
-    'pr-tree plan approve <story> (--authorization "<the developer\'s own words>" | --inbox <the id of their approval in the inbox>)',
+    'pr-tree plan approve <story> (--authorization "<the developer\'s own words>" | --change "<their own words approving the change of a plan approved before>" | --inbox <the id of their approval in the inbox>)',
   argumentCount: 1,
-  options: ["authorization", "inbox"],
+  options: ["authorization", "change", "inbox"],
   run([story], { currentFolder, homeFolder, print, options }) {
     const { mainCheckout, settings, planFolder, plan } = openStoryPlan(
       currentFolder,
@@ -53,9 +65,12 @@ export const planApproveCommand = {
     )
     // An approval given in the page waits in the inbox, with the hash of the plan the
     // page showed: it stands for that plan only.
-    if (options.inbox !== undefined && options.authorization !== undefined)
+    const waysGiven = ["inbox", "authorization", "change"].filter(
+      (way) => options[way] !== undefined,
+    )
+    if (waysGiven.length > 1)
       throw new CommandFailure(
-        "An approval comes from the inbox or from the chat, not both: give --inbox or --authorization.",
+        "An approval comes one way: give --inbox, --authorization or --change, not several.",
         EXIT_CODE_NOT_USABLE,
       )
     const approvalInInbox =
@@ -72,12 +87,23 @@ export const planApproveCommand = {
         `plan.json changed since the developer approved it: their approval ${approvalInInbox.id} is of another plan. Render the plan, and ask them to read and approve it again.`,
         EXIT_CODE_NOT_USABLE,
       )
-    const authorization = (
+    const authorizationGiven = (
       approvalInInbox?.authorization ?? options.authorization
     )?.trim()
-    if (!authorization)
+    const wordsApprovingChange = options.change?.trim()
+    // Without a new authorization, the approval is of a change: the one given stays.
+    const approvalBefore = plan.approval
+    const approvesChangeOnly =
+      !authorizationGiven &&
+      (approvalInInbox !== undefined || Boolean(wordsApprovingChange))
+    if (approvesChangeOnly && !approvalBefore)
       throw new CommandFailure(
-        `The developer's authorization is missing: give their own words with --authorization. Usage: ${planApproveCommand.usage}`,
+        `The plan of ${story} was never approved, so no authorization can be kept: its first approval carries the developer's own words, with --authorization.`,
+        EXIT_CODE_NOT_USABLE,
+      )
+    if (!authorizationGiven && !approvesChangeOnly)
+      throw new CommandFailure(
+        `The developer's own words are missing: their authorization with --authorization, or, for a plan approved before, their approval of the change with --change. Usage: ${planApproveCommand.usage}`,
         EXIT_CODE_NOT_USABLE,
       )
     // A fixed text that lost a slot is refused before anything is stamped.
@@ -109,17 +135,40 @@ export const planApproveCommand = {
         "The repo has no commit yet: a plan is approved for the code of a commit.",
         EXIT_CODE_NOT_USABLE,
       )
+    const via = approvalInInbox?.via ?? "chat"
+    const today = formatLocalDay(new Date())
+    const specsSources = readSpecsSources(planFolder)
+    const planApprovedBefore = readApprovedPlan(planFolder)
+    const changeApproved = planApprovedBefore
+      ? findPlanChange(planApprovedBefore, plan)
+      : null
     const approvedPlan = {
       ...plan,
-      approval: buildApproval({
-        plan,
-        via: approvalInInbox?.via ?? "chat",
-        authorization,
-        today: formatLocalDay(new Date()),
-        gitCommit: commit,
-        specsSources: readSpecsSources(planFolder),
-      }),
+      approval:
+        approvesChangeOnly && approvalBefore
+          ? buildApprovalOfChange({
+              plan: { ...plan, approval: approvalBefore },
+              change: {
+                at: today,
+                via,
+                ...(wordsApprovingChange && { words: wordsApprovingChange }),
+                leaves: changeApproved
+                  ? listLeafIdsOfPlanChange(changeApproved)
+                  : [],
+              },
+              gitCommit: commit,
+              specsSources,
+            })
+          : buildApproval({
+              plan,
+              via,
+              authorization: /** @type {string} */ (authorizationGiven),
+              today,
+              gitCommit: commit,
+              specsSources,
+            }),
     }
+    const { authorization } = approvedPlan.approval
     writePlan(planFolder, approvedPlan)
     // Consumed as soon as the plan is stamped: whatever fails afterwards, the approval
     // is no longer something to act on.
@@ -142,7 +191,9 @@ export const planApproveCommand = {
     writePlanIndex(mainCheckout)
     print(
       [
-        `The plan of ${story} is approved, with the developer's authorization: « ${authorization} »`,
+        approvesChangeOnly
+          ? `The change of the plan of ${story} is approved${changeApproved ? ` (${describePlanChange(changeApproved).join("; ")})` : ""}. The developer's authorization of ${approvedPlan.approval.at} is kept: « ${authorization} »`
+          : `The plan of ${story} is approved, with the developer's authorization: « ${authorization} »`,
         `Written: ${path.join(planFolder, PLAN_SUMMARY_FILE)}, and the brief of each leaf with the authorization.`,
         "Any change of plan.json from now on makes the plan a draft again, to render and approve again.",
       ].join("\n"),

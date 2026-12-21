@@ -8,6 +8,7 @@ import { buildBrief } from "./brief.mjs"
 import { listLaterDecisionsOfLeaf } from "./laterDecisions.mjs"
 import { readJsonFileIfThere, writeJsonFile } from "./jsonFiles.mjs"
 import { readLaunches } from "./launches.mjs"
+import { readApprovedPlan } from "./planRender.mjs"
 
 const BRIEFS_FOLDER = "briefs"
 // Per leaf id, the hash of its brief as pr-tree wrote it: what tells a brief edited by
@@ -93,6 +94,7 @@ export function writeBriefs({
   for (const briefFile of fs.readdirSync(briefsFolder))
     if (!briefNamesToKeep.includes(path.basename(briefFile, ".md")))
       fs.rmSync(path.join(briefsFolder, briefFile))
+  const approvedPlan = readApprovedPlan(planFolder)
   const hashOfBriefedLeaf = Object.fromEntries(
     leavesToBrief.map((leaf) => {
       const brief = buildBrief({
@@ -101,6 +103,7 @@ export function writeBriefs({
         settings,
         mainCheckout,
         briefFixed,
+        approvedPlan,
         standingRules,
         laterDecisions: listLaterDecisionsOfLeaf(planFolder, leaf.id),
       })

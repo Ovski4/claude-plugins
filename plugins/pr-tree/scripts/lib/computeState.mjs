@@ -14,7 +14,7 @@ import { findBranchOfLaunchedLeaf, isLaunchLive } from "./launches.mjs"
 import { findLeafPlace } from "./leafPlace.mjs"
 import { findLeafStatus } from "./leafStatus.mjs"
 import { buildOrchestratorQueue } from "./orchestratorQueue.mjs"
-import { findPlanChange } from "./planChange.mjs"
+import { doesApprovalCoverLeaf, findPlanChange } from "./planChange.mjs"
 import {
   findWhatDeveloperAskedThatWaits,
   listPullRequestsWaitingOnOthers,
@@ -157,7 +157,7 @@ function summarizeWaitingInInbox(inboxItems, planHash) {
  *   from another version is out of date. `approved`: the plan is the one the developer
  *   approved. `approvedAt`: the day of its
  *   last approval. `changedSinceApproval`: it was approved, then changed, so it is a
- *   draft again and no new agent may be started. `change`: how it then differs from
+ *   draft again, and only a leaf the change does not touch may be started. `change`: how it then differs from
  *   the plan the developer approved; null for a plan that is approved as it is or was
  *   never approved, and when no copy of the approved plan was kept
  * @property {{ github: import("./githubCache.mjs").SourceHealth }} sources how far
@@ -461,7 +461,11 @@ export function computeState({
         launch: checklist.launch,
         needs,
         isCancelled: cancellation !== undefined,
-        isPlanApproved: approvalState === "approved",
+        isCoveredByApproval: doesApprovalCoverLeaf({
+          plan,
+          approvedPlan,
+          leafId: leaf.id,
+        }),
         questionsWaitFor: checklist.questionsWaitFor,
       }),
       pr: leafFacts.pr,

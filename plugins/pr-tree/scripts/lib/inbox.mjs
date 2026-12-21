@@ -35,7 +35,8 @@ const INBOX_FOLDER = "inbox"
  * `plan-answer`: their answer to a question of the plan: an option by its position from
  *   0, or their own words.
  * `plan-approved`: their approval of the plan the page showed, named by its hash, with
- *   the authorization they give the agents in their own words.
+ *   the authorization they give the agents in their own words; without one, it approves
+ *   the change of a plan approved before, whose authorization stays.
  * `answer`: their answer to a question a leaf's agent asked, as for `plan-answer`. It is
  *   kept in the question as soon as it is taken in: the developer's answer is a fact.
  * `wave-picked`: the leaves they want launched now.
@@ -58,7 +59,10 @@ const FIELDS_OF_TYPE = {
     option: optional(wholeNumber),
     words: optional(filledText),
   },
-  "plan-approved": { authorization: filledText, planHash: filledText },
+  "plan-approved": {
+    authorization: optional(filledText),
+    planHash: filledText,
+  },
   answer: {
     question: filledText,
     option: optional(wholeNumber),

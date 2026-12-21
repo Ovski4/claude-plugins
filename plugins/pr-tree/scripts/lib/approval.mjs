@@ -2,6 +2,7 @@
 // The approval of a plan: the stamp `plan approve` writes, and whether it still stands.
 // An approval is given for the plan as it was: any change of the plan afterwards makes
 // it a draft again, told by a hash of everything the plan holds but the stamp itself.
+// The developer then approves the change alone, and the authorization they gave stays.
 import crypto from "node:crypto"
 
 /**
@@ -81,4 +82,32 @@ export const buildApproval = ({
     jira: [],
     specs: specsSources.map(({ file, sha256 }) => ({ file, sha256 })),
   },
+})
+
+/**
+ * The stamp of a plan whose change the developer approves: the authorization and its
+ * day stay those of the approval before, the hash and what the plan is built on become
+ * those of the plan as it is.
+ * @param {object} facts
+ * @param {import("./plan.mjs").Plan & { approval: import("./plan.mjs").Approval }} facts.plan
+ *   the plan, approved before and changed since
+ * @param {import("./plan.mjs").ApprovedChange} facts.change the change they approve
+ * @param {string} facts.gitCommit the commit the plan is built on, now
+ * @param {{ file: string, sha256: string }[]} facts.specsSources
+ * @returns {import("./plan.mjs").Approval}
+ */
+export const buildApprovalOfChange = ({
+  plan,
+  change,
+  gitCommit,
+  specsSources,
+}) => ({
+  ...plan.approval,
+  hash: hashPlan(plan),
+  fingerprint: {
+    ...plan.approval.fingerprint,
+    gitCommit,
+    specs: specsSources.map(({ file, sha256 }) => ({ file, sha256 })),
+  },
+  changes: [...(plan.approval.changes ?? []), change],
 })

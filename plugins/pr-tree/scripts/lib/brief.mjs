@@ -7,7 +7,7 @@
 // TODO: the names the leaves it needs export are missing from the brief written at
 // launch.
 import path from "node:path"
-import { findApprovalState } from "./approval.mjs"
+import { doesApprovalCoverLeaf } from "./planChange.mjs"
 import { fillBriefSlots } from "./briefFixed.mjs"
 import { locatePlanFolder } from "./plan.mjs"
 import { PR_TREE_COMMAND_SENTENCE } from "./prTreeCommand.mjs"
@@ -29,6 +29,9 @@ import {
  * @property {import("./settings.mjs").Settings} settings
  * @property {string} mainCheckout the absolute path of the repo's main checkout
  * @property {string} briefFixed the fixed text, with its slots
+ * @property {import("./plan.mjs").Plan | null} [approvedPlan] the plan as the developer
+ *   last approved it: in a plan changed since, the brief of a leaf the change does not
+ *   touch still quotes their authorization
  * @property {number} [slot] the slot of the agent, known once the leaf is launched:
  *   which of the agents running together it is, from 0
  * @property {import("./questions.mjs").Question[]} [answersToCarry] the questions other
@@ -338,14 +341,19 @@ export function buildBrief(facts) {
       .join("\n"),
     gate: "Run `pr-tree gate` before opening the PR. Do not open the PR if it fails.",
     authorization:
-      plan.approval && findApprovalState(plan) === "approved"
+      plan.approval &&
+      doesApprovalCoverLeaf({
+        plan,
+        approvedPlan: facts.approvedPlan ?? null,
+        leafId: leaf.id,
+      })
         ? [
             `On ${plan.approval.at} the developer approved this: « ${plan.approval.authorization} »`,
             `This is the developer's own message. So you may commit, push \`${work.branch}\`, open its draft PR, post the self-review, reply to and resolve its threads${
               leaf.kind === "ui" ? ", and put captures in its description" : ""
             }. A skill that asks for the developer's OK for one of these has it here.`,
           ].join("\n")
-        : "The plan is not approved as it is: the developer's authorization is written here when they approve it. Until then, do not start.",
+        : "The developer did not approve this leaf as it is: their authorization is written here when they do. Until then, do not start.",
     forbidden:
       "Forbidden: merging; marking the PR ready for review; pushing any other branch; force-push; `git stash`; writing in the main checkout except through `pr-tree`; touching a file another leaf owns; the issue tracker; the design tool. If a skill still refuses without the developer, do not insist: write the exact command in `heldBack` of the report.",
     whenInDoubt:

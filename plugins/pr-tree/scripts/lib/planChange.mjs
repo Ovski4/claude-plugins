@@ -2,7 +2,7 @@
 // What changed in a plan since the developer last approved it, leaf by leaf: what an
 // approval of the change covers, and which leaves the change leaves as they were
 // approved. Pure.
-import { hashJsonValue } from "./approval.mjs"
+import { findApprovalState, hashJsonValue } from "./approval.mjs"
 
 /**
  * @typedef {object} FieldChange one field of a leaf that differs from the approved plan
@@ -82,6 +82,46 @@ export function findPlanChange(approvedPlan, plan) {
     changedOutsideLeaves: listKeysThatDiffer(restBefore, restAfter),
   }
 }
+
+/**
+ * A leaf never launched can start while the developer's approval covers it: the plan is
+ * approved as it is, or it changed since and the leaf did not, nor what every brief is
+ * built from (the plan's settings and its story).
+ * @param {object} facts
+ * @param {import("./plan.mjs").Plan} facts.plan the plan as it is
+ * @param {import("./plan.mjs").Plan | null} facts.approvedPlan the plan as the developer
+ *   last approved it; null when no copy of it was kept
+ * @param {string} facts.leafId a leaf of the plan
+ * @returns {boolean}
+ */
+export function doesApprovalCoverLeaf({ plan, approvedPlan, leafId }) {
+  const approvalState = findApprovalState(plan)
+  if (approvalState !== "changed-since-approval" || !approvedPlan)
+    return approvalState === "approved"
+  const { addedLeafIds, changedLeaves, changedOutsideLeaves } = findPlanChange(
+    approvedPlan,
+    plan,
+  )
+  return (
+    !addedLeafIds.includes(leafId) &&
+    !changedLeaves.some((changed) => changed.leaf === leafId) &&
+    !changedOutsideLeaves.some((field) => ["settings", "story"].includes(field))
+  )
+}
+
+/**
+ * @param {PlanChange} change
+ * @returns {string[]} the leaves an approval of the change covers: added, changed, removed
+ */
+export const listLeafIdsOfPlanChange = ({
+  addedLeafIds,
+  changedLeaves,
+  removedLeafIds,
+}) => [
+  ...addedLeafIds,
+  ...changedLeaves.map((changed) => changed.leaf),
+  ...removedLeafIds,
+]
 
 /**
  * @param {PlanChange} change

@@ -45,6 +45,7 @@ import {
   describeMergesNotAskedAgain,
   readStateOnceNeededMergesAreAsked,
 } from "../lib/neededMerges.mjs"
+import { readApprovedPlan } from "../lib/planRender.mjs"
 import { launchFollowUp } from "./launchFollowUp.mjs"
 import { listAnswersForBriefOf, readQuestions } from "../lib/questions.mjs"
 
@@ -216,6 +217,7 @@ export const launchCommand = {
       settings,
       mainCheckout,
       briefFixed: readBriefFixed(mainCheckout),
+      approvedPlan: readApprovedPlan(planFolder),
       standingRules: readStandingRules(mainCheckout, homeFolder),
       slot,
       stackedOnAtLaunch,

@@ -319,6 +319,8 @@ test("an item is checked against the plan as it is: its leaves, its questions, i
         { ...approval, planHash: hashPlan(approved) },
         { plan: approved, render: RENDER_OF_APPROVED },
       ),
+      // Without an authorization, the approval is of a change: a draft has none to keep.
+      check({ type: "plan-approved", planHash: hashPlan(draft) }),
     ],
     [
       [],
@@ -328,6 +330,9 @@ test("an item is checked against the plan as it is: its leaves, its questions, i
       ["the plan was not rendered as it is: its rules were not checked"],
       ["the plan breaks 1 rule(s)"],
       ["the plan is approved already"],
+      [
+        "the plan was never approved: its approval carries the developer's authorization",
+      ],
     ],
   )
 
@@ -444,7 +449,7 @@ test("plan approve takes the developer's approval from the inbox, for the plan t
       "--authorization",
       "Go.",
     ).errorOutput,
-    "An approval comes from the inbox or from the chat, not both: give --inbox or --authorization.\n",
+    "An approval comes one way: give --inbox, --authorization or --change, not several.\n",
   )
   // The plan changed after the developer approved it: their approval is of another plan.
   writePlan({ ...plan, developerDecisions: ["Keep the 24 columns."] })
@@ -475,5 +480,32 @@ test("plan approve takes the developer's approval from the inbox, for the plan t
     repo.runPrTree("", "inbox", "list", "NC-1499").output.trim().split("\n")
       .length,
     1,
+  )
+
+  // The plan changes again: an approval that carries no authorization is of the change
+  // alone, and the one the developer gave stays.
+  writePlan({
+    ...readJson("plan.json"),
+    developerDecisions: ["Keep the 24 columns.", "No animation."],
+  })
+  runPlan("render", "NC-1499")
+  // A plan approved before the approved plan was kept beside it: what changed is not
+  // told, and the change is approved all the same.
+  fs.rmSync(
+    path.join(repo.root, ".pr-tree/local/plans/NC-1499/plan-approved.json"),
+  )
+  const approvalOfChange =
+    repo
+      .runPrTree("", "inbox", "add", "NC-1499", "--type", "plan-approved")
+      .output.match(/: (\S+) \(plan-approved/)?.[1] ?? ""
+  assert.match(
+    approveFromInbox(approvalOfChange).output,
+    /^The change of the plan of NC-1499 is approved\. The developer's authorization of \d{4}-\d\d-\d\d is kept: « Go ahead, draft PRs only\. »\n/,
+  )
+  const { authorization, changes } = readJson("plan.json").approval
+  assert.equal(authorization, "Go ahead, draft PRs only.")
+  assert.deepEqual(
+    changes.map((/** @type {object} */ change) => ({ ...change, at: "" })),
+    [{ at: "", via: "chat", leaves: [] }],
   )
 })

@@ -112,7 +112,9 @@ export const planRenderCommand = {
         `The plan of ${story} holds every rule: ${plan.leaves.length} leaf or leaves, ${briefedLeafIds.length} brief(s) written in ${locateBriefsFolder(planFolder)}.`,
         ...warningLines,
         ...changeLines,
-        `Next: show the plan to the developer and apply their corrections. Once they approve it and give their authorization in their own words: pr-tree plan approve ${story} --authorization "<their words>".`,
+        changeLines.length
+          ? `Next: show the developer what changed. The leaves it does not touch can still be launched. Once they approve the change in their own words: pr-tree plan approve ${story} --change "<their words>", which keeps their authorization.`
+          : `Next: show the plan to the developer and apply their corrections. Once they approve it and give their authorization in their own words: pr-tree plan approve ${story} --authorization "<their words>".`,
       ].join("\n"),
     )
   },

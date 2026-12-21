@@ -179,7 +179,7 @@ test("a leaf without a screen, in a repo that names no tool step and weighs no f
         developerDecisions: ["The header comes later."],
       },
     })["Authorization (the developer's own words, for this plan)"],
-    /^The plan is not approved as it is: /,
+    /^The developer did not approve this leaf as it is: /,
   )
   assert.match(sections.Where, /\n- The PR targets `feature\/NC-1520`\.\n/)
   assert.equal(
@@ -206,7 +206,7 @@ Run \`pr-tree gate\` before opening the PR. Do not open the PR if it fails.`,
   )
   assert.match(
     sections["Authorization (the developer's own words, for this plan)"],
-    /^The plan is not approved as it is: the developer's authorization is written here when they approve it\. Until then, do not start\.\n\nForbidden: /,
+    /^The developer did not approve this leaf as it is: their authorization is written here when they do\. Until then, do not start\.\n\nForbidden: /,
   )
   assert.match(
     buildBriefSections({ plan, settings: buildSettings({}) })[

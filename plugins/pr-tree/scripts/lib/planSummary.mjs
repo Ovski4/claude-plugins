@@ -100,6 +100,17 @@ export function buildPlanSummary(plan, settings) {
     `Approved by the developer on ${approval.at}, in the ${approval.via}. Built on commit ${fingerprint.gitCommit}; specs: ${joinOrNone(fingerprint.specs.map((specs) => specs.file))}.`,
     "",
     `Authorization, in the developer's own words: « ${approval.authorization} »`,
+    ...(approval.changes?.length
+      ? [
+          "",
+          `Changes of the plan approved since, the authorization kept: ${approval.changes
+            .map(
+              (change) =>
+                `on ${change.at}, in the ${change.via} (${joinOrNone(change.leaves)})`,
+            )
+            .join("; ")}.`,
+        ]
+      : []),
     "",
     "## Settings of the plan",
     "",

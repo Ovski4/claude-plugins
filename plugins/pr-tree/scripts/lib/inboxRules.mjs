@@ -77,11 +77,14 @@ const RULE_OF_TYPE = {
   },
   "plan-approved": {
     readsState: false,
-    listProblems: ({ planHash }, { plan, render }) => {
+    listProblems: ({ planHash, authorization }, { plan, render }) => {
       const currentHash = hashPlan(plan)
       return [
         findApprovalState(plan) === "approved" &&
           "the plan is approved already",
+        findApprovalState(plan) === "never-approved" &&
+          authorization === undefined &&
+          "the plan was never approved: its approval carries the developer's authorization",
         planHash !== currentHash &&
           "the plan changed since the page showed it: read it again, then approve it",
         render?.planHash !== currentHash &&

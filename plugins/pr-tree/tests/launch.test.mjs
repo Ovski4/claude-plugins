@@ -136,7 +136,7 @@ test("launch gives a launchable leaf its worktree, its branch, a slot and its br
   }
   assert.equal(
     refuse("4.1"),
-    "2 The leaf 4.1 of NC-1499 cannot be launched now:\n- the plan is not approved, or changed since its approval\n",
+    "2 The leaf 4.1 of NC-1499 cannot be launched now:\n- the developer's approval does not cover it: the plan was never approved, or the leaf was added or changed since\n",
   )
   runPlan("approve", "NC-1499", "--authorization", "Go ahead.")
   assert.equal(
@@ -189,6 +189,18 @@ test("launch gives a launchable leaf its worktree, its branch, a slot and its br
     '2 Several plans have a leaf "4.1": name the story with --story (NC-1499, NC-1500).\n',
   )
   fs.rmSync(otherPlanFolder, { recursive: true })
+  // The plan changes while it runs, and the change waits for the developer's approval:
+  // the leaf 4.1, which it does not touch, is launched all the same.
+  const planFile = path.join(planFolder, "plan.json")
+  const planAsApproved = JSON.parse(fs.readFileSync(planFile, "utf8"))
+  repo.write(planFile, {
+    ...planAsApproved,
+    leaves: [
+      planAsApproved.leaves[0],
+      { ...planAsApproved.leaves[1], estimateLines: 240 },
+    ],
+  })
+  assert.equal(runPlan("render", "NC-1499").exitCode, 0)
   // An answer the developer gave to another leaf's question, which concerns this one.
   repo.write(path.join(planFolder, "questions.json"), [
     {

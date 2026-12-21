@@ -48,7 +48,7 @@ const listProblemsOfLeaf = (leafState, kind) =>
         ]
       : [
           leafState.status === "planned" &&
-            "the plan is not approved, or changed since its approval",
+            "the developer's approval does not cover it: the plan was never approved, or the leaf was added or changed since",
           leafState.status === "blocked" &&
             `it needs leaves that are not merged yet: ${leafState.needs
               .filter((need) => !need.met)

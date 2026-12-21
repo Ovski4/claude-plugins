@@ -11,6 +11,8 @@ import { createRepoWithFilledPlan } from "./support/repoWithPlan.mjs"
 
 const AUTHORIZATION =
   "For this plan only, I authorize the agents to commit, push and open draft PRs for its leaves."
+const APPROVE_USAGE =
+  'pr-tree plan approve <story> (--authorization "<the developer\'s own words>" | --change "<their own words approving the change of a plan approved before>" | --inbox <the id of their approval in the inbox>)'
 
 test("plan render lists every broken rule, then writes the briefs and the index once the plan holds them all", (testContext) => {
   const { repo, planFolder, plan, writePlan, runPlan, readJson, readText } =
@@ -52,7 +54,7 @@ Next: show the plan to the developer and apply their corrections. Once they appr
   })
   assert.match(
     readText("briefs/4.2.md"),
-    /^You write ONE leaf of the story NC-1499 .*\n## Authorization \(the developer's own words, for this plan\)\n\nThe plan is not approved as it is: /s,
+    /^You write ONE leaf of the story NC-1499 .*\n## Authorization \(the developer's own words, for this plan\)\n\nThe developer did not approve this leaf as it is: /s,
   )
   assert.match(readText("briefs/4.1.md"), /\nNC-1520 « Planning types »\n/)
   assert.equal(
@@ -232,7 +234,12 @@ test("plan approve stamps a rendered plan that holds every rule, writes plan.md 
   }
   assert.equal(
     refusalOf("--authorization", "  "),
-    "2 The developer's authorization is missing: give their own words with --authorization. Usage: pr-tree plan approve <story> (--authorization \"<the developer's own words>\" | --inbox <the id of their approval in the inbox>)\n",
+    `2 The developer's own words are missing: their authorization with --authorization, or, for a plan approved before, their approval of the change with --change. Usage: ${APPROVE_USAGE}\n`,
+  )
+  // A plan never approved has no authorization to keep.
+  assert.equal(
+    refusalOf("--change", "Ok for me."),
+    "2 The plan of NC-1499 was never approved, so no authorization can be kept: its first approval carries the developer's own words, with --authorization.\n",
   )
   assert.equal(
     refusalOf("--authorization", AUTHORIZATION),
@@ -326,26 +333,75 @@ Any change of plan.json from now on makes the plan a draft again, to render and 
   )
 
   // The plan changes after its approval: a draft again, for status and for the index.
+  // The change touches the leaf 4.1 and leaves the leaf 4.2 as it was approved.
   const approvedPlan = readJson("plan.json")
   writePlan({
     ...approvedPlan,
     developerDecisions: ["The header comes later."],
+    leaves: [
+      { ...approvedPlan.leaves[0], estimateLines: 70 },
+      approvedPlan.leaves[1],
+    ],
   })
+  const renderOfChange = runPlan("render", "NC-1499")
+  assert.equal(renderOfChange.errorOutput, "")
   assert.match(
-    runPlan("render", "NC-1499").output,
-    /\nSince the plan the developer approved on \d{4}-\d\d-\d\d:\n- changed beside the leaves: developerDecisions\n/,
+    renderOfChange.output,
+    /\nSince the plan the developer approved on \d{4}-\d\d-\d\d:\n- leaves changed: 4\.1 \(estimateLines\)\n- changed beside the leaves: developerDecisions\nNext: show the developer what changed\. The leaves it does not touch can still be launched\. Once they approve the change in their own words: pr-tree plan approve NC-1499 --change "<their words>", which keeps their authorization\.\n$/,
   )
   assert.match(
     readText("briefs/4.1.md"),
-    /\nThe plan is not approved as it is: the developer's authorization is written here when they approve it\./,
+    /\nThe developer did not approve this leaf as it is: their authorization is written here when they do\./,
+  )
+  assert.match(
+    readText("briefs/4.2.md"),
+    /\nOn \d{4}-\d\d-\d\d the developer approved this: « /,
   )
   assert.match(
     repo.runPrTree("", "status", "NC-1499").output,
-    /; plan changed since its approval on \d{4}-\d\d-\d\d: a draft again; tool claude-code\nChanged since that approval, and waiting for yours: changed beside the leaves: developerDecisions\n/,
+    /; plan changed since its approval on \d{4}-\d\d-\d\d: a draft again; tool claude-code\nChanged since that approval, and waiting for yours: leaves changed: 4\.1 \(estimateLines\); changed beside the leaves: developerDecisions\n/,
   )
   assert.match(
     fs.readFileSync(path.join(repo.root, ".pr-tree/local/index.md"), "utf8"),
     /2 leaf or leaves, changed since its approval on \d{4}-\d\d-\d\d: a draft again\n$/,
+  )
+
+  // The developer approves the change alone: the authorization they gave stays, and
+  // the stamp keeps what the change covered.
+  assert.equal(
+    refusalOf("--change", "Ok.", "--authorization", AUTHORIZATION),
+    "2 An approval comes one way: give --inbox, --authorization or --change, not several.\n",
+  )
+  assert.equal(
+    runPlan("approve", "NC-1499", "--change", " Ok for the smaller header. ")
+      .output,
+    `The change of the plan of NC-1499 is approved (leaves changed: 4.1 (estimateLines); changed beside the leaves: developerDecisions). The developer's authorization of ${approval.at} is kept: « ${AUTHORIZATION} »
+Written: ${planFolder}/plan.md, and the brief of each leaf with the authorization.
+Any change of plan.json from now on makes the plan a draft again, to render and approve again.
+`,
+  )
+  const planWithChangeApproved = readJson("plan.json")
+  assert.deepEqual(planWithChangeApproved.approval, {
+    ...approval,
+    hash: planWithChangeApproved.approval.hash,
+    changes: [
+      {
+        at: approval.at,
+        via: "chat",
+        words: "Ok for the smaller header.",
+        leaves: ["4.1"],
+      },
+    ],
+  })
+  assert.notEqual(planWithChangeApproved.approval.hash, approval.hash)
+  assert.deepEqual(readJson("plan-approved.json"), planWithChangeApproved)
+  assert.match(
+    readText("plan.md"),
+    /\nChanges of the plan approved since, the authorization kept: on \d{4}-\d\d-\d\d, in the chat \(4\.1\)\.\n/,
+  )
+  assert.match(
+    readText("briefs/4.1.md"),
+    /\nOn \d{4}-\d\d-\d\d the developer approved this: « /,
   )
 
   // An agent was started on the leaf 4.2: its brief is the one it received, and what the

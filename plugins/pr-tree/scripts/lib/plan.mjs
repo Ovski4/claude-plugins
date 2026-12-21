@@ -90,6 +90,15 @@ import { TARGETS_CHOICES } from "./targetBranches.mjs"
  *   commit, push and open draft PRs for this plan
  * @property {{ gitCommit: string, jira: { key: string, updated: string }[], specs: { file: string, sha256: string }[] }} fingerprint
  *   what the plan was built on
+ * @property {ApprovedChange[]} [changes] the changes of the plan the developer approved
+ *   since, oldest first: each kept the authorization above
+ */
+/**
+ * @typedef {object} ApprovedChange a change of an approved plan the developer approved
+ * @property {string} at the day they approved it, "2026-11-28"
+ * @property {"page" | "chat"} via
+ * @property {string} [words] their own words approving it, when given in the chat
+ * @property {string[]} leaves the leaves it added, changed or removed
  */
 
 /**
@@ -216,6 +225,16 @@ const PLAN_SHAPE = objectOf({
         jira: listOf(objectOf({ key: filledText, updated: filledText })),
         specs: listOf(objectOf({ file: filledText, sha256: filledText })),
       }),
+      changes: optional(
+        listOf(
+          objectOf({
+            at: filledText,
+            via: oneOf(["page", "chat"]),
+            words: optional(filledText),
+            leaves: listOf(filledText),
+          }),
+        ),
+      ),
     }),
   ),
 })
