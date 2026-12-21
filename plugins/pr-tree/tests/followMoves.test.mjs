@@ -615,6 +615,15 @@ test("the number of agents at a time is set in the Follow view of a page given b
   await letThePageRead(page)
   assert.equal(findField().value, "3")
 
+  // A number being typed is left as it is when a state arrives.
+  page.get("settings-button").click()
+  findField().focus()
+  page.fill(findField(), "7")
+  server.sendState(buildStateWithQuestions([], { agentsAtATime: 3 }))
+  await letThePageRead(page)
+  assert.equal(findField().value, "7")
+  findField().blur()
+
   page.fill(findField(), "5", "change")
   await letThePageRead(page)
   // Not saved: the field shows again the number that holds.

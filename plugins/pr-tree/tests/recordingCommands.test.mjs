@@ -7,7 +7,10 @@ import path from "node:path"
 import { test } from "node:test"
 import { readBeforeCaptures } from "../scripts/lib/captures.mjs"
 import { readRuns } from "../scripts/lib/runs.mjs"
-import { createRepoWithLaunchedLeaf } from "./support/launchedLeaf.mjs"
+import {
+  createRepoWithLaunchedLeaf,
+  LEAF_BASE,
+} from "./support/launchedLeaf.mjs"
 import { ISO_TIME } from "./support/temporaryRepo.mjs"
 import { buildLeaf, buildPlan } from "./support/planFixtures.mjs"
 
@@ -61,6 +64,38 @@ test("run setup runs the package's commands from the worktree's root and records
         },
       ],
     },
+  )
+})
+
+test("run checks gives {testFiles} the test file that names a changed helper by its path", (testContext) => {
+  const { repo, worktree } = createRepoWithLaunchedLeaf(testContext, {
+    settings: {
+      packages: {
+        frontend: {
+          path: "services/frontend",
+          checks: ["echo {testFiles} > testFiles.log"],
+        },
+      },
+    },
+  })
+  const source = path.join(worktree, "services/frontend/src")
+  // The leaf's target branch holds the helper and the test file that loads it.
+  repo.write(path.join(source, "weekCases.ts"), "export const days = 7\n")
+  repo.write(path.join(source, "week.test.tsx"), 'import "./weekCases"\n')
+  repo.git(
+    worktree,
+    "branch",
+    "--force",
+    LEAF_BASE,
+    repo.commitAll(worktree, "test(frontend): week cases | NC-1520"),
+  )
+
+  repo.write(path.join(source, "weekCases.ts"), "export const days = 5\n")
+  repo.commitAll(worktree, "feat(frontend): working days only | NC-1520")
+  assert.equal(repo.runPrTree(worktree, "run", "checks").exitCode, 0)
+  assert.equal(
+    fs.readFileSync(path.join(worktree, "testFiles.log"), "utf8"),
+    "services/frontend/src/week.test.tsx\n",
   )
 })
 

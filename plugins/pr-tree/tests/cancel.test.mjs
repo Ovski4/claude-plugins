@@ -8,9 +8,10 @@ import {
   createRepoWithLaunchedLeaf,
   openPullRequestOfLaunchedLeaf,
 } from "./support/launchedLeaf.mjs"
+import { buildLeaf } from "./support/planFixtures.mjs"
 import { ISO_TIME } from "./support/temporaryRepo.mjs"
 
-test("cancel records that the developer gave a leaf up, launched or not, and the plan is unchanged", (testContext) => {
+test("cancel records that the developer gave a leaf up, launched or not, and the plan is unchanged; another leaf may then write its files", (testContext) => {
   const { repo, planFolder } = createRepoWithLaunchedLeaf(testContext)
   const planFile = path.join(planFolder, "plan.json")
   const planBefore = fs.readFileSync(planFile, "utf8")
@@ -97,4 +98,26 @@ test("cancel records that the developer gave a leaf up, launched or not, and the
     ),
     [],
   )
+
+  // Another leaf may write, in the same wave, the file of a leaf the developer gave up.
+  const plan = JSON.parse(planBefore)
+  repo.write(planFile, {
+    ...plan,
+    leaves: [
+      ...plan.leaves,
+      buildLeaf({
+        id: "4.3",
+        slug: "day-timeline-again",
+        owns: [plan.leaves[1].owns[0]],
+        specs: undefined,
+      }),
+    ],
+  })
+  const sameFileInSameWave =
+    /- F2 \(4\.2, 4\.3\): services\/frontend\/src\/dayTimeline\.tsx is owned by the leaves 4\.2 and 4\.3, which are both in the wave 2/
+  const renderPlan = () =>
+    repo.runPrTree("", "plan", "render", "NC-1499").errorOutput
+  assert.doesNotMatch(renderPlan(), sameFileInSameWave)
+  fs.rmSync(path.join(planFolder, "cancelled-leaves.jsonl"))
+  assert.match(renderPlan(), sameFileInSameWave)
 })

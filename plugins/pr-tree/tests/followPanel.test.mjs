@@ -121,6 +121,31 @@ test("the panel of a leaf gives its facts, the developer's move, each step with 
   )
 })
 
+test("the panel of a leaf the developer gave up shows why, and asks them nothing", async () => {
+  const page = await openPage({
+    pageData: buildFollowPageData({
+      state: buildFollowedState({
+        leafCancellations: [
+          {
+            leaf: "3",
+            reason: "Covered by another story.",
+            at: "2026-11-27T08:00:00.000Z",
+          },
+        ],
+      }),
+    }),
+  })
+  page.find('tr[data-followed-leaf="3"] .node-pick').click()
+  const panel = page.get("follow-panel")
+  assert.deepEqual(
+    [
+      panel.querySelector(".node-status + p")?.textContent,
+      panel.querySelector(".developers-move"),
+    ],
+    ["Annulée, selon tes mots : « Covered by another story. »", null],
+  )
+})
+
 test("the panel of a feature branch gives its pull request, its steps and the leaves it waits for", async () => {
   const page = await openPage({ pageData: buildFollowPageData() })
   page.find("tr[data-integration] .node-pick").click()
