@@ -181,10 +181,18 @@ test("a follow-up takes up a reported leaf in its worktree, with a short brief t
     ...JSON.parse(fs.readFileSync(settingsFile, "utf8")),
     steps: { review: { enabled: false } },
   })
+  // What the developer decided for the leaf since its first agent was started is in
+  // no brief yet: each follow-up launched from then on carries it.
+  repo.runPrTree("", "decide", "NC-1499", "4.2", "No animation on the bars.")
   assert.match(
     takeUp("4.2").output,
     /^The leaf 4\.2 is taken up in slot 0, in its worktree .*\nIts brief: .*follow-up-2\.md\n/,
   )
+  assert.match(
+    fs.readFileSync(path.join(planFolder, "leaves/4.2/follow-up-2.md"), "utf8"),
+    /\n## What to do\n\nRename the prop\.\n\n## Decided since the leaf's first brief, don't reopen\n\nThe developer decided this for the leaf after its first agent was started: the first brief does not have it, and it holds for you\.\n\n- No animation on the bars\. \(decided by the developer on \d{4}-\d\d-\d\d\)\n\n## Where\n/,
+  )
+  assert.doesNotMatch(fs.readFileSync(briefFile, "utf8"), /## Decided since/)
   assert.match(
     fs.readFileSync(path.join(planFolder, "leaves/4.2/follow-up-2.md"), "utf8"),
     /\n## Steps\n\n1\. One commit per change, then push\.\n2\. Reply in the PR threads you settle, /,

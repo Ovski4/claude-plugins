@@ -1,7 +1,7 @@
 // @ts-check
 // pr-tree decide <story> <leaf> "<the decision>": records what the developer decided for
-// a leaf no agent was started on yet, without changing the plan: the leaf's brief
-// carries it from then on.
+// a leaf, without changing the plan. The brief of a leaf no agent was started on carries
+// it from then on; for a launched leaf, the brief of each follow-up launched after it.
 import {
   EXIT_CODE_NOT_USABLE,
   failOnProblems,
@@ -29,8 +29,6 @@ export const decideCommand = {
         !plan.leaves.some((leaf) => leaf.id === leafId) &&
           "the plan has no such leaf",
         text.trim() === "" && "the decision is empty",
-        readLaunches(planFolder).some((launch) => launch.leaf === leafId) &&
-          'the leaf is launched already, and its agent has its brief: give the decision to a follow-up (pr-tree launch <leaf> --story <story> --follow-up "<what to do>")',
       ]),
       EXIT_CODE_NOT_USABLE,
     )
@@ -50,7 +48,9 @@ export const decideCommand = {
       standingRules: readStandingRules(mainCheckout, homeFolder),
     })
     print(
-      `Recorded for the leaf ${leafId}: its brief carries the decision, and the plan is unchanged.`,
+      readLaunches(planFolder).some((launch) => launch.leaf === leafId)
+        ? `Recorded for the leaf ${leafId}, which is launched already: the brief of each follow-up launched from now on carries the decision, and the plan is unchanged. An agent at work on the leaf does not have it.`
+        : `Recorded for the leaf ${leafId}: its brief carries the decision, and the plan is unchanged.`,
     )
   },
 }

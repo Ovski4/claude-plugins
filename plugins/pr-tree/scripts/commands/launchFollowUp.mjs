@@ -16,6 +16,7 @@ import {
 import { findLeafState } from "../lib/computeState.mjs"
 import { readAcceptedFindings } from "../lib/findings.mjs"
 import { convertPullRequestToDraft } from "../lib/githubFacts.mjs"
+import { listLaterDecisionsOfLeaf } from "../lib/laterDecisions.mjs"
 import { readLaunches } from "../lib/launches.mjs"
 import {
   findFreeSlot,
@@ -74,9 +75,10 @@ export function launchFollowUp({
   const { branch, worktree, base } =
     /** @type {{ branch: string, worktree: string, base: string }} */ (launch)
   const slot = findFreeSlot(state)
-  const launchCount = readLaunches(planFolder).filter(
+  const launchesOfLeaf = readLaunches(planFolder).filter(
     (each) => each.leaf === leaf.id,
-  ).length
+  )
+  const launchCount = launchesOfLeaf.length
   const leafFolder = locateLeafFolder(planFolder, leaf.id)
   const briefFile = path.join(leafFolder, `follow-up-${launchCount}.md`)
   const reviewAcceptedBefore = listStepIdsOfLeaf(leaf, settings).includes(
@@ -90,6 +92,11 @@ export function launchFollowUp({
     settings,
     whatToDo,
     answeredQuestion,
+    decidedAfterFirstBrief: listLaterDecisionsOfLeaf(
+      planFolder,
+      leaf.id,
+      launchesOfLeaf[0].at,
+    ),
     pullRequestUrl: pullRequest?.url ?? null,
     worktree,
     branch,

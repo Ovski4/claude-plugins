@@ -365,6 +365,9 @@ export function buildBrief(facts) {
  * @param {string} facts.whatToDo what the follow-up is for, in the orchestrator's words
  * @param {import("./questions.mjs").Question | null} facts.answeredQuestion the
  *   question whose answer the follow-up applies; null when it applies none
+ * @param {string[]} facts.decidedAfterFirstBrief what the developer decided for the
+ *   leaf after its first agent was started, each as a brief words it: the first brief
+ *   does not hold it
  * @param {string | null} facts.pullRequestUrl the leaf's pull request; null without one
  * @param {string} facts.worktree the leaf's worktree
  * @param {string} facts.branch the leaf's branch
@@ -382,6 +385,7 @@ export const buildFollowUpBrief = ({
   settings,
   whatToDo,
   answeredQuestion,
+  decidedAfterFirstBrief,
   pullRequestUrl,
   worktree,
   branch,
@@ -405,6 +409,16 @@ export const buildFollowUpBrief = ({
                 `Reply with what you did in the thread left open for it, then resolve it: ${answeredQuestion.thread}`,
               ]
             : []),
+        ]
+      : []),
+    ...(decidedAfterFirstBrief.length
+      ? [
+          "",
+          "## Decided since the leaf's first brief, don't reopen",
+          "",
+          "The developer decided this for the leaf after its first agent was started: the first brief does not have it, and it holds for you.",
+          "",
+          listInMarkdown(decidedAfterFirstBrief),
         ]
       : []),
     "",

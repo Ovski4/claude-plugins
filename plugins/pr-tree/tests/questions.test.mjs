@@ -497,6 +497,7 @@ test("an answer is said as the option picked, the developer's words, or both; a 
       settings: buildSettings(),
       whatToDo: "Use 12 columns.",
       answeredQuestion: withAnswer({ option: 1 }),
+      decidedAfterFirstBrief: [],
       pullRequestUrl: null,
       worktree: "/repo/worktree",
       branch: "NC-1520-day-timeline",

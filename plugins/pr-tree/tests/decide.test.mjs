@@ -5,7 +5,7 @@ import path from "node:path"
 import { test } from "node:test"
 import { createRepoWithLaunchedLeaf } from "./support/launchedLeaf.mjs"
 
-test("decide records what the developer decided for a leaf not launched yet: its brief carries it and the plan is unchanged", (testContext) => {
+test("decide records what the developer decided for a leaf without changing the plan: its brief carries it, or its follow-ups' briefs once it is launched", (testContext) => {
   const { repo, planFolder } = createRepoWithLaunchedLeaf(testContext)
   repo.write(path.join(repo.homeFolder, ".config/pr-tree/preferences.json"), {
     standingRules: ["A name makes its line understandable on its own."],
@@ -34,13 +34,14 @@ test("decide records what the developer decided for a leaf not launched yet: its
     /\n## The developer's standing rules\n\n[^\n]+\n\n- A name makes its line understandable on its own\.\n/,
   )
 
+  // A launched leaf: the decision is kept for the agents that take the leaf up.
   assert.deepEqual(
-    repo.runPrTree("", "decide", "NC-1499", "4.2", "Too late."),
+    repo.runPrTree("", "decide", "NC-1499", "4.2", "No animation."),
     {
-      exitCode: 2,
-      output: "",
-      errorOutput:
-        'Nothing is recorded for the leaf 4.2 of NC-1499:\n- the leaf is launched already, and its agent has its brief: give the decision to a follow-up (pr-tree launch <leaf> --story <story> --follow-up "<what to do>")\n',
+      exitCode: 0,
+      output:
+        "Recorded for the leaf 4.2, which is launched already: the brief of each follow-up launched from now on carries the decision, and the plan is unchanged. An agent at work on the leaf does not have it.\n",
+      errorOutput: "",
     },
   )
   assert.deepEqual(repo.runPrTree("", "decide", "NC-1499", "9.9", " "), {
