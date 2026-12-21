@@ -1,0 +1,345 @@
+/* The questions of a leaf in the Follow view. Pasted after page.css, whose colours it
+   takes. */
+/* The questions of one leaf, in one card of the queue or in the leaf's panel: how many,
+   each by its name, and the button that opens them to answer them. */
+.queue-questions {
+  flex: 1 1 520px;
+  min-width: 0;
+}
+.questions-card {
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--page-background);
+}
+.questions-card-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 8px;
+}
+.questions-card-heading strong {
+  font-size: 15px;
+}
+.questions-card .leaf-detail {
+  font-size: 13px;
+  font-weight: 600;
+}
+.questions-card .blocks {
+  color: var(--state-cancelled);
+}
+.questions-count {
+  margin: 0;
+  color: var(--state-to-decide);
+  font-weight: 600;
+}
+.answer-questions {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--state-to-decide);
+  color: var(--surface);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.questions-to-answer {
+  margin: 8px 0 12px;
+}
+.question-names {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.question-names li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.questions-to-answer .question-names {
+  margin: 6px 0 8px;
+  border-bottom: 1px solid var(--border);
+}
+.question-number {
+  color: var(--state-to-decide);
+  font-weight: 700;
+}
+/* Where questions are listed, a name longer than two lines is cut: the question reads
+   whole once shown to be answered. */
+.question-name {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* The questions of one leaf, answered one at a time, in a dialog over the Follow view:
+   their list on the left, the one shown on the right. A long question scrolls inside
+   the dialog. */
+.questions-view {
+  width: min(1080px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+.questions-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border);
+}
+.questions-header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+/* What leaves the view or moves in it: outlined, beside the filled button that sends. */
+.quiet-move {
+  min-height: 36px;
+  padding: 4px 14px;
+  border: 1px solid var(--text-muted);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.quiet-move[aria-disabled="true"] {
+  border-color: var(--border);
+  color: var(--text-muted);
+  cursor: default;
+}
+.questions-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.question-steps {
+  box-sizing: border-box;
+  flex: 1 1 250px;
+  max-width: 300px;
+  padding: 16px 12px;
+}
+.question-steps ol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.question-step {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 2px 8px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.question-step:hover {
+  background: var(--page-background);
+}
+/* The question shown is filled, as a picked leaf is. */
+.question-step[aria-current="step"] {
+  background: var(--text);
+  color: var(--surface);
+}
+.question-step .question-name {
+  grid-column: 2;
+  font-size: 12px;
+}
+/* A ring per question, filled and ticked once its answer is prepared. */
+.question-mark {
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--state-waiting);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--surface);
+  font:
+    700 11px/17px system-ui,
+    sans-serif;
+  text-align: center;
+}
+.question-step.prepared .question-mark {
+  border-color: var(--state-done);
+  background: var(--state-done);
+}
+.question-shown {
+  box-sizing: border-box;
+  flex: 999 1 520px;
+  min-width: 0;
+  padding: 20px 24px 24px;
+  border-left: 1px solid var(--border);
+}
+.question-rank {
+  margin: 0 0 8px;
+  color: var(--state-to-decide);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+/* The question itself is what is read first: larger than what surrounds it. */
+.question-text {
+  margin: 0 0 16px;
+  font-size: 16px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.question-context {
+  margin: 0 0 18px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--page-background);
+}
+.question-context h3,
+.answer-choices legend {
+  margin: 0 0 6px;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.question-context p {
+  margin: 0;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.answer-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* A fieldset is at least as wide as its content by default: a long option would
+     stretch the view instead of wrapping. */
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+/* An option is a card as wide as the question, under its letter: filled once picked. */
+.answer-choice {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 4px 10px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--state-waiting);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.answer-choice:has(input:checked) {
+  border-color: var(--state-to-decide);
+  background: var(--state-to-decide);
+  color: var(--surface);
+}
+/* The radio button of an option is out of sight, not removed: removed, the keyboard
+   could not reach it. Its card is outlined while it holds the focus. */
+.answer-choice input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.answer-choice:has(input:focus-visible) {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.answer-letter {
+  font-weight: 700;
+}
+.answer-option {
+  overflow-wrap: anywhere;
+}
+.answer-recommended {
+  grid-column: 2;
+  font-size: 12px;
+  font-weight: 600;
+}
+.answer-words {
+  gap: 4px;
+  color: var(--text);
+  font-weight: 600;
+}
+.answer-words textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-weight: 400;
+  resize: vertical;
+}
+.designer-draft-fold {
+  margin-top: 14px;
+  font-size: 13px;
+}
+.designer-draft-fold summary {
+  padding: 8px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.designer-draft-fold .designer-draft {
+  padding: 10px 14px;
+  background: var(--page-background);
+}
+.questions-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.questions-moves {
+  display: flex;
+  gap: 8px;
+}
+/* What sends the answers prepared. */
+.questions-footer > button {
+  min-height: 36px;
+  padding: 4px 16px;
+  border: 1px solid var(--text);
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--surface);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.questions-footer > button:disabled {
+  border-color: var(--border);
+  background: var(--border);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+/* The text to paste holds one block per answer: tall enough to show a whole block. */
+.questions-footer > textarea {
+  box-sizing: border-box;
+  flex-basis: 100%;
+  min-height: 9em;
+  font: inherit;
+  font-size: 12px;
+}
