@@ -2437,7 +2437,7 @@ Decided by the developer the same day: M5 is not accepted as it is. Eight of the
 
 ### 26.21 2026-12-21 — The fixes after the acceptance review
 
-§ 29.7 added, a part per fix. First: a leaf of `plan.json` may leave out `decided`, `regressionProof` and `uses`. Then: `plan.md` shows a whole leaf.
+§ 29.7 added, a part per fix. First: a leaf of `plan.json` may leave out `decided`, `regressionProof` and `uses`. Then: `plan.md` shows a whole leaf. `plan.md` § 1 takes a story whose source is not an approved specs file yet, and a story without a ticket.
 
 ## 27. M2 and M3 as built: departures and gaps filled
 
@@ -2856,3 +2856,5 @@ The eight troubles of § 29.6 the developer chose to fix first (§ 26.20), a par
 **A leaf may leave out `decided`, `regressionProof` and `uses`** (§ 9). Three plan sessions had their first render refused because every leaf lacked them, and nothing told them these fields were required. A leaf that leaves one out decided nothing ahead, asks for no before / after captures, uses no exclusive resource. The plan is completed when it is read, so every command, the page and the plan's hash see the same leaf whether the field is written or not; `plan.json` itself is not rewritten.
 
 **`plan.md` shows a whole leaf** (§ 14). Its § 3 named each field of a leaf and showed no leaf: the three later plan sessions each copied one from another story's plan. It holds one whole leaf as an example, of a story of no real repo, with the fields most leaves have; says of each field whether a leaf may leave it out; and gives the type of `developerDecisions`. A test reads the example out of `plan.md` and checks it as `plan.json` checks a leaf, so that it cannot drift from the code.
+
+**A source that is not an approved specs file yet, a story without a ticket** (§ 9.1, § 14). On the four stories the developer gave a hand-off note, tickets or a branch, and on three the session wrote the specs file and its approval line at the developer's ask, which `plan.md` forbade. `plan.md` § 1 says what the developer chose each time: the orchestrator offers to write the specs file from what it was given, shows it, and adds the approval line only once the developer said, in their own message, that they approve it. `plan init` still takes approved specs files only. The same step shows a short specs file, says that a story without a ticket is named by a slug that stands for the ticket in every leaf, and that the settings are changed by the orchestrator only at the developer's ask for that exact change.

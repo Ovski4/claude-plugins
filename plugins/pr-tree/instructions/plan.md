@@ -6,8 +6,29 @@ Wherever this file writes `pr-tree`, type the command your tool's adapter gives.
 
 ## 1. Start
 
-1. `pr-tree settings check`. In a repo without settings, run `pr-tree init`, tell the developer which files it wrote and that the packages are theirs to declare, and stop there. Fix nothing yourself in the settings: a problem the check lists is the developer's to settle.
-2. Ask the developer for the story's key and its sources. A source is an **approved specs file**: a Markdown file with a line `Approved by the developer on <YYYY-MM-DD>` and one `## <Component> — <verdict>` section per part. A draft is refused. If the story has no such file, say so and stop: you do not approve a specs file yourself.
+1. `pr-tree settings check`. In a repo without settings, run `pr-tree init`, tell the developer which files it wrote and that the packages are theirs to declare, and stop there. A problem the check lists is the developer's to settle: you change the settings only when they ask for that exact change.
+2. Ask the developer for the story's key and its sources. The key is the story's ticket, or a slug of a few words (`orders-export`) for a story without one: the slug then stands for the ticket in every leaf. The plan is built on an **approved specs file**: a Markdown file with a line `Approved by the developer on <YYYY-MM-DD>` and one `## <Part> — <verdict>` section per part of the work, the verdict saying what the code has of it (`To create`, `To adapt`):
+
+   ```markdown
+   # Orders export
+
+   Approved by the developer on 2026-03-02
+
+   ## CSV contract — To create
+
+   The columns of the file, in order: date, order number, amount, status. Decided: amounts in units, two decimals.
+
+   ## Export route — To create
+
+   `GET /orders/export?from=&to=`, the customer's own orders. Open: the longest period allowed.
+
+   ## Orders page — To adapt
+
+   A button « Export » beside the period filter, which downloads the file of the period shown.
+   ```
+
+   When the developer gives something else (a hand-off note, tickets, their own words), offer to write the specs file from it, and write it once they say yes: one section per part, with what their source decides and what you read in the code. What stays open is written as open, and becomes a question of the plan (section 5). Show them the file. You add the approval line only when the developer says, in their own message, that they approve it: `plan init` refuses a draft, and you never approve a specs file on your own reading.
+
 3. `pr-tree plan init <story> --title "<title>" --specs <file>` (`--specs` once per file). It writes the plan folder `.pr-tree/local/plans/<story>/` with `plan-brief.md` and a `plan.json` without leaves. On a plan that has leaves it keeps them; `--reset` empties it, which you run only when the developer asks.
 4. Read `plan-brief.md` whole: the approved sections, the repo's packages and exclusive resources, the plan's settings, the rules as the checker words them, and the other plans of the clone.
 5. Read the code each leaf will touch **before** you name a file or estimate a size: open the files, their tests and their direct callers.
