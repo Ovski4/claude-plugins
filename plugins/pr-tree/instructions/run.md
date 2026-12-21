@@ -49,14 +49,22 @@ Do the items in the order printed, one at a time. An item that waits for the dev
 For each leaf to launch (an item `launch`, never your own idea):
 
 1. `pr-tree launch <leaf> --story <story>`. It creates the worktree and the branch, takes a slot, writes the brief and prints its path. It refuses a leaf that cannot start yet, with the reasons: do not work around them.
-2. Start one agent, in the background, as your adapter says. **It is given its brief, the way your adapter says, and nothing else**: no summary of yours, no extra rule. A rule that is missing from the brief is a fact to tell the developer, who adds it where briefs are built from.
+2. Start one agent, in the background, as your adapter says. **It is given its brief, the way your adapter says, and nothing else**: no summary of yours, no extra rule. A rule for every agent is the developer's to give, and lives where briefs are built from: `standingRules` of `~/.config/pr-tree/preferences.json` for any repo, `.pr-tree/brief-fixed.md` for this one. When they give you one, tell them so and write it there at their ask: every brief written afterwards carries it, where `decide` would leave out the leaves added later.
 3. `pr-tree launch <leaf> --story <story> --agent <your tool's reference to the agent>`.
 4. Launch every leaf of the pick before you wait, so that they work together.
 
 When your tool tells you an agent stopped:
 
 - record what it cost, when your tool gives it: `pr-tree launch <leaf> --story <story> --usage tokens=<n>,seconds=<n>`;
-- read its last message. It should be the lines `pr-tree report` printed. If it reported, `next` now holds `check-report`. If it stopped without a report, find out why (a refused gate, a crash) and either send it back to finish, or end the launch with `--end "<why>"` and tell the developer. A leaf whose first agent never reported cannot be checked: the follow-up that takes it up must be told, in its words, to register the leaf's report (`pr-tree report <file>`) once its work is done.
+- read its last message. It should be the lines `pr-tree report` printed. If it reported, `next` now holds `check-report`, and its launch is over, **with or without a pull request**: a question it stopped on is in the page, and its answer is applied by a follow-up launched with `--question` (section 8), told to finish the leaf. If it stopped without a report, find out why (a refused gate, a crash, a question it only wrote in its message) and either send it back to finish or to register its report, or end the launch with `--end "<why>"` and tell the developer. A leaf whose first agent never reported cannot be checked: the follow-up that takes it up must be told, in its words, to register the leaf's report (`pr-tree report <file>`) once its work is done.
+
+**An agent at work is sent three things only**, each in a few lines:
+
+- what the developer decided for its leaf mid-way: record it first (`pr-tree decide <story> <leaf> "<their words>"`), then send those words;
+- a fact of the story's state that `pr-tree status` or GitHub shows (a pull request merged, a branch that moved), without telling it what to make of it;
+- to go back to work, when it stopped before its report: what is missing, never how to write it.
+
+No rule of yours, no reading of yours of the code. A size over the limit is accepted by the developer alone: you record their words from the leaf's worktree, `pr-tree lines --accepted "<their words>"`. Each time you send an agent back to work, note it: `pr-tree launch <leaf> --story <story> --agent <its reference>`.
 
 A leaf of the plan with `writtenBy: "orchestrator"` has no agent: after `pr-tree launch`, you follow its brief yourself from its worktree, step by step, with the commands it names (`pr-tree run checks`, `pr-tree findings`, `pr-tree gate`, then `pr-tree report <file>`), and check it afterwards as section 5 says.
 
@@ -130,7 +138,7 @@ Then, as `plan.md` says: change `plan.json` (a launched leaf is locked, so new w
 - Merge a pull request, or mark one ready for review. Approve anything in the developer's place.
 - Write to the issue tracker or the design tool, unless the developer asked for that exact action in their current message. No command of `pr-tree` moves tickets: when asked, use your own tool.
 - Launch a leaf the developer did not pick, more agents than the free slots, or one agent per review comment.
-- Add rules to an agent's prompt, or answer its question for the developer.
+- Add rules to an agent's prompt or to a message you send it, or answer its question for the developer.
 - Force-push, stash, or edit a leaf's worktree while its agent works.
 - Stop a process you did not start without asking.
 
