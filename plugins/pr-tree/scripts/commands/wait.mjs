@@ -76,10 +76,14 @@ export const waitCommand = {
       print(whatIsPrinted)
       recordItemsShown(planFolder, queue)
     }
-    const endsAtMs = Date.now() + timeoutMs
+    /** @type {number | null} */
+    let endsAtMs = null
     let namesOfItemsShown = readNamesOfItemsShown(planFolder)
     for (;;) {
       const queue = readQueue()
+      // The time to wait is counted from the end of the first reading, which can take
+      // longer than a short timeout: a wait always looks, then waits its whole time.
+      endsAtMs ??= Date.now() + timeoutMs
       // An item that left the queue is forgotten: if it comes back, it is new.
       const namesInQueue = queue.map(nameOrchestratorItem)
       namesOfItemsShown = namesOfItemsShown.filter((name) =>
