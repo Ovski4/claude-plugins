@@ -31,7 +31,7 @@ export function listLockProblems({ facts, leafById }) {
         rule: "K1",
         leafIds: [decidedLeaf.id],
         subject: decidedLeaf.id,
-        text: `the leaf ${decidedLeaf.id} was decided by the developer and differs from what they decided: only a new correction of theirs changes it`,
+        text: `the leaf ${decidedLeaf.id} was decided by the developer and differs from what they decided: undo your change, or ask them to correct the leaf in the page`,
       })),
     ...facts.launchedLeaves.flatMap((launchedLeaf) => {
       const leaf = leafById.get(launchedLeaf.id)

@@ -250,7 +250,7 @@ test("K1 and K2: what the developer decided and what a launched leaf promised do
       leavesDecidedByDeveloper: [decidedLeaf],
     }),
     [
-      "K1 4.2: the leaf 4.2 was decided by the developer and differs from what they decided: only a new correction of theirs changes it",
+      "K1 4.2: the leaf 4.2 was decided by the developer and differs from what they decided: undo your change, or ask them to correct the leaf in the page",
     ],
   )
 

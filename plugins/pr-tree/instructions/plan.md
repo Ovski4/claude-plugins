@@ -141,7 +141,7 @@ Ask one thing before the first render, in the chat: the language the plan's titl
    - their words go **unchanged** to `developerDecisions`;
    - a leaf they corrected gets `decidedBy: "developer"`, and no later change of yours touches what they decided;
    - an answer sets the question's `answer` to the option they chose (from 0), and you change the leaves it concerns;
-   - then run the item's own command: `pr-tree plan render <story>` (with `--corrected <leaf>` when the item names a leaf), and `pr-tree inbox done <story> <item>`.
+   - then run the item's own command: `pr-tree plan render <story>` (with `--corrected <leaf>` when the item names a leaf: it is taken only while that item waits), and `pr-tree inbox done <story> <item>`.
 5. A correction that reverses an earlier decision of the developer: do not keep both lines. Propose the one merged line to the developer and write it once they agree.
 6. A correction given in the chat is recorded first, so that the page and the plan agree: `pr-tree inbox add <story> --type plan-correction [--leaf <leaf>] --words "<their words>"`; a setting with `--type plan-setting --setting <name> --value <value>`; an answer with `--type plan-answer --question <id> --option <n from 0>`. Then apply it as in step 4.
 

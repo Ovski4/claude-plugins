@@ -1,7 +1,9 @@
 // @ts-check
 // pr-tree plan render <story> [--corrected <leaf>]…: checks the story's plan against the
 // rules, lists every broken one, and writes the brief of each leaf and the index of the
-// plans. The orchestrator runs it after each change of plan.json.
+// plans. The orchestrator runs it after each change of plan.json. --corrected names a
+// leaf the developer corrected again: it is taken only while that correction waits in
+// the inbox, so that no leaf they decided changes without words of theirs on record.
 import { locateBriefsFolder, writeBriefs } from "../lib/briefFiles.mjs"
 import { readBriefFixed } from "../lib/briefFixed.mjs"
 import { readStandingRules } from "../lib/settings.mjs"
@@ -11,6 +13,7 @@ import {
   EXIT_CODE_RULE_BROKEN,
   failOnProblems,
 } from "../lib/commandFailure.mjs"
+import { readInboxItems } from "../lib/inbox.mjs"
 import { openStoryPlan } from "../lib/mainCheckout.mjs"
 import { writePlanIndex } from "../lib/planIndex.mjs"
 import { readPlanRender, renderPlan } from "../lib/planRender.mjs"
@@ -41,6 +44,21 @@ export const planRenderCommand = {
         `--corrected names the leaf "${unknownLeafId}", which the plan of ${story} neither has nor had among those the developer decided.`,
         EXIT_CODE_NOT_USABLE,
       )
+    const correctionsToApply = readInboxItems(planFolder).filter(
+      (item) =>
+        item.type === "plan-correction" && item.consumedAt === undefined,
+    )
+    const idsOfLeavesNotCorrected = correctedLeafIds.filter(
+      (leafId) => !correctionsToApply.some((item) => item.leaf === leafId),
+    )
+    failOnProblems(
+      `--corrected is refused: a leaf the developer decided changes only on a new correction of theirs, and none waits in the inbox of ${story}`,
+      idsOfLeavesNotCorrected.map(
+        (leafId) =>
+          `for the leaf ${leafId}: when they corrected it in the chat, record their words first with pr-tree inbox add ${story} --type plan-correction --leaf ${leafId} --words "<their words, unchanged>"; when they did not, undo your change of it, or ask them to correct the leaf in the page`,
+      ),
+      EXIT_CODE_NOT_USABLE,
+    )
     const { problems, warnings } = renderPlan({
       mainCheckout,
       planFolder,

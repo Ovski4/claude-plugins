@@ -58,6 +58,7 @@ say "They ask for a change in the page and paste its text in the conversation; t
 edit_plan "leaf('5.2').estimateLines = 240
     leaf('5.2').decidedBy = 'developer'
     plan.developerDecisions.push('Leaf 5.2: the stories of the rows go to a later leaf.')"
+run inbox add NC-1499 --type plan-correction --leaf 5.2 --words "The stories of the rows go to a later leaf."
 run plan render NC-1499 --corrected 5.2
 
 say "A model that changes what the developer decided is stopped"

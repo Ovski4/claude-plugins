@@ -155,7 +155,7 @@ test("plan render reads the repo's prompts, its fixed brief and the other plans,
 })
 
 test("what the developer decided stays as decided from one render to the next, until they correct it again", (testContext) => {
-  const { plan, writePlan, runPlan, readJson } =
+  const { repo, plan, writePlan, runPlan, readJson } =
     createRepoWithFilledPlan(testContext)
   /** @param {Partial<import("../scripts/lib/plan.mjs").Leaf>} changes */
   const writePlanWithDecidedLeaf = (changes) =>
@@ -181,7 +181,30 @@ test("what the developer decided stays as decided from one render to the next, u
     150,
   )
 
+  // Without a correction of the developer on record, the orchestrator cannot say the
+  // leaf was corrected again.
+  assert.deepEqual(runPlan("render", "NC-1499", "--corrected", "4.2"), {
+    exitCode: 2,
+    output: "",
+    errorOutput:
+      '--corrected is refused: a leaf the developer decided changes only on a new correction of theirs, and none waits in the inbox of NC-1499:\n- for the leaf 4.2: when they corrected it in the chat, record their words first with pr-tree inbox add NC-1499 --type plan-correction --leaf 4.2 --words "<their words, unchanged>"; when they did not, undo your change of it, or ask them to correct the leaf in the page\n',
+  })
   // The developer corrects the leaf again: the new value is what they decided.
+  assert.equal(
+    repo.runPrTree(
+      "",
+      "inbox",
+      "add",
+      "NC-1499",
+      "--type",
+      "plan-correction",
+      "--leaf",
+      "4.2",
+      "--words",
+      "200 lines, with its tests.",
+    ).exitCode,
+    0,
+  )
   assert.equal(runPlan("render", "NC-1499", "--corrected", "4.2").exitCode, 0)
   assert.equal(
     readJson("render.json").leavesDecidedByDeveloper[0].estimateLines,

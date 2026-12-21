@@ -21,7 +21,7 @@ test("the snapshot of a draft opens without a server and without a script error,
 })
 
 test("a developer reads a leaf, asks for a change and gets the text to paste; the plan corrected and rendered again shows the page without it", async (testContext) => {
-  const { page, scriptErrors, plan, writePlan, runPlan, takeSnapshot } =
+  const { repo, page, scriptErrors, plan, writePlan, runPlan, takeSnapshot } =
     await openSnapshotInBrowser(testContext)
   assert.deepEqual(
     await page.locator("#breakdown tr[data-leaf] .leaf-pick").allTextContents(),
@@ -53,7 +53,29 @@ test("a developer reads a leaf, asks for a change and gets the text to paste; th
       { ...plan.leaves[1], estimateLines: 150, decidedBy: "developer" },
     ],
   })
+  // The correction pasted in the conversation is recorded before the render names it,
+  // and marked as acted on after: the approval waits for nothing else.
+  const correctionRecorded = repo.runPrTree(
+    "",
+    "inbox",
+    "add",
+    "NC-1499",
+    "--type",
+    "plan-correction",
+    "--leaf",
+    "4.2",
+    "--words",
+    "Estimate it at 150 lines.",
+  )
+  assert.equal(correctionRecorded.exitCode, 0)
   assert.equal(runPlan("render", "NC-1499", "--corrected", "4.2").exitCode, 0)
+  const idOfCorrectionRecorded =
+    /: (\S+) \(plan-correction/.exec(correctionRecorded.output)?.[1] ?? ""
+  assert.equal(
+    repo.runPrTree("", "inbox", "done", "NC-1499", idOfCorrectionRecorded)
+      .exitCode,
+    0,
+  )
   await takeSnapshot()
   assert.equal(await page.locator("#feedback-lines li").count(), 0)
   assert.equal(

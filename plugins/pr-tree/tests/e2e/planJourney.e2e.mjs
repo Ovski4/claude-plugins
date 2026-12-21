@@ -106,8 +106,28 @@ test("a plan that breaks a rule is fixed, corrected by the developer from the pa
     developerDecisions: [...plan.developerDecisions, words],
     questions: plan.questions.map((question) => ({ ...question, answer })),
   })
+  // A correction given in the conversation is recorded first: the render takes
+  // --corrected only for a leaf whose correction waits in the inbox.
+  const correctionRecorded = run(
+    "inbox",
+    "add",
+    story.storyKey,
+    "--type",
+    "plan-correction",
+    "--leaf",
+    "5.2",
+    "--words",
+    words,
+  )
+  assert.equal(correctionRecorded.exitCode, 0)
   assert.equal(
     run("plan", "render", story.storyKey, "--corrected", "5.2").exitCode,
+    0,
+  )
+  const idOfCorrectionRecorded =
+    /: (\S+) \(plan-correction/.exec(correctionRecorded.output)?.[1] ?? ""
+  assert.equal(
+    run("inbox", "done", story.storyKey, idOfCorrectionRecorded).exitCode,
     0,
   )
   await takeSnapshot()
