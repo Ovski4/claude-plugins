@@ -21,6 +21,20 @@ export const describeLeafPlanState = (leafPlanState, translate) =>
     : translate(`leafState.${leafPlanState.state}`)
 
 /**
+ * @param {PageLeaf} leaf
+ * @param {PageLeaf | undefined} pickedLeaf the leaf the panel shows, if any
+ * @returns {"needed-by-picked" | "waits-for-picked" | null} what links the leaf to the
+ *   picked one: the picked leaf needs it, or it needs the picked leaf; null for no
+ *   direct link, and for the picked leaf itself
+ */
+export function findDependencyOnPickedLeaf(leaf, pickedLeaf) {
+  if (!pickedLeaf) return null
+  if (pickedLeaf.needs.includes(leaf.id)) return "needed-by-picked"
+  if (leaf.needs.includes(pickedLeaf.id)) return "waits-for-picked"
+  return null
+}
+
+/**
  * @typedef {object} LeafCheck the box the developer ticks once they read a leaf
  * @property {string} leafId
  * @property {string} hash what is kept when the box is ticked: the leaf's `readHash`

@@ -1500,6 +1500,7 @@ The same three zones as the mock-up: the breakdown, the panel of the picked leaf
 
 **Breakdown** (a card, scrolls sideways when narrow). Columns: Leaf and its lane; File it owns (first path, "+2" when more); Needs; Lines (estimate); Wave; State; Checked.
 
+- Once a leaf is picked, the rows it is linked to are tinted and say the link in words: one colour for the leaves it needs ("2.4 needs it"), another for the leaves that need it ("needs 2.4"). Only direct needs count. Each leaf named in the Needs column, and in the panel's "Needs" and "Needed by" fields, is a button that picks it, so that a chain of needs is followed click by click.
 - Rows are grouped by target branch (§ 9.4). The group row shows the branch in monospace and **why this target**: "Branch of sub-task NC-1520, which has several leaves", "Story branch: every sub-task has a single leaf", "To main".
 - State of a leaf in the plan: "Prête" (no problem), "À décider" (a plan question about it has no answer), or the first problem's short name in red ("Specs en brouillon", "Au-dessus du plafond").
 - "Checked" is a box the developer ticks once they have read the leaf, kept by the browser, disabled while the leaf has a problem. As in the two skills, ticked boxes are the developer's own progress: they are not a condition of approval.

@@ -3,7 +3,11 @@
 // what it does, its brief, and a field for their correction.
 import { drawQuestion, drawWordsField } from "./choices.mjs"
 import { createElement, getElement, replaceContent } from "./dom.mjs"
-import { drawLeafPlanState, drawProblems } from "./planParts.mjs"
+import {
+  drawLeafPickers,
+  drawLeafPlanState,
+  drawProblems,
+} from "./planParts.mjs"
 
 /** @typedef {import("./planView.mjs").PlanView} PlanView */
 
@@ -50,14 +54,33 @@ export function drawLeafPanel(view) {
     )
     return
   }
-  /** @type {[name: string, value: string | string[]][]} */
+  const noLeafText = translate("panel.none")
+  /**
+   * @param {string[]} leafIds
+   * @returns {HTMLElement} the leaves, each named by a button that picks it
+   */
+  const drawLinkedLeaves = (leafIds) =>
+    createElement(
+      "dd",
+      { className: "linked-leaves" },
+      drawLeafPickers(view, leafIds, noLeafText),
+    )
+  /** @type {[name: string, value: string | string[] | HTMLElement][]} */
   const fields = [
     ["ticket", leaf.ticket],
     ["kind", translate(`kind.${leaf.kind}`)],
     ["package", leaf.package],
     ["lane", leaf.lane],
     ["branch", leaf.targetBranch],
-    ["needs", leaf.needs.join(", ") || translate("panel.none")],
+    ["needs", drawLinkedLeaves(leaf.needs)],
+    [
+      "neededBy",
+      drawLinkedLeaves(
+        pageData.leaves
+          .filter((each) => each.needs.includes(leaf.id))
+          .map((each) => each.id),
+      ),
+    ],
     ["tests", leaf.tests],
     ["doneWhen", splitIntoLines(leaf.doneWhen)],
     [
@@ -100,7 +123,9 @@ export function drawLeafPanel(view) {
       { className: "leaf-fields" },
       fields.flatMap(([name, value]) => [
         createElement("dt", { text: translate(`panel.field.${name}`) }),
-        drawFieldValue(value, translate("panel.none")),
+        typeof value === "object" && !Array.isArray(value)
+          ? value
+          : drawFieldValue(value, noLeafText),
       ]),
     ),
     createElement("h3", { text: translate("panel.brief") }),

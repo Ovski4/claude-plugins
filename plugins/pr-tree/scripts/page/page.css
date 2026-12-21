@@ -5,6 +5,10 @@
      decision of the developer, red for what is broken. */
   --state-ready: var(--approval-given);
   --state-to-decide: #7c3aed;
+  --needed-by-picked-tint: #e0f2fe;
+  --needed-by-picked-text: #075985;
+  --waits-for-picked-tint: #fef3c7;
+  --waits-for-picked-text: #854d0e;
   --state-problem: #b91c1c;
 }
 /* A plan that changed since its approval: what it stops is said under the header. */
@@ -139,6 +143,51 @@
 .leaf-pick[aria-current="true"] {
   background: var(--text);
   color: var(--surface);
+}
+/* Once a leaf is picked, the rows it is linked to are tinted: one colour for the leaves
+   it needs, another for those that need it. Each also says it in words. */
+#breakdown tr.needed-by-picked {
+  background: var(--needed-by-picked-tint);
+}
+#breakdown tr.waits-for-picked {
+  background: var(--waits-for-picked-tint);
+}
+.dependency-on-picked {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+}
+.needed-by-picked .dependency-on-picked {
+  color: var(--needed-by-picked-text);
+}
+.waits-for-picked .dependency-on-picked {
+  color: var(--waits-for-picked-text);
+}
+/* Leaves named beside another one: each name picks its leaf. */
+.linked-leaves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#breakdown td.linked-leaves {
+  display: table-cell;
+}
+#breakdown td.linked-leaves .linked-leaf-pick {
+  margin: 0 4px 2px 0;
+}
+.linked-leaf-pick {
+  padding: 0 7px;
+  border: 1px solid var(--text-muted);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.linked-leaf-pick:hover {
+  background: var(--border);
 }
 .leaf-state {
   font-weight: 600;

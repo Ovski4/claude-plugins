@@ -50,6 +50,8 @@ export const PAGE_TEXTS = {
     "breakdown.stackedOn": "empilée sur {leaf}",
     "breakdown.writtenByOrchestrator": "écrite par l'orchestrateur",
     "breakdown.noNeed": "—",
+    "dependency.needed-by-picked": "{picked} en dépend",
+    "dependency.waits-for-picked": "dépend de {picked}",
     "target.story": "Branche de la story : le plan y envoie chaque feuille",
     "target.sub-task-with-several-leaves":
       "Branche de la sous-tâche {ticket}, qui a plusieurs feuilles",
@@ -82,6 +84,7 @@ export const PAGE_TEXTS = {
     "panel.field.lane": "Couloir",
     "panel.field.branch": "Branche cible",
     "panel.field.needs": "Dépend de",
+    "panel.field.neededBy": "Attendue par",
     "panel.field.tests": "Tests attendus",
     "panel.field.doneWhen": "Terminée quand",
     "panel.field.owns": "Fichiers",
@@ -293,6 +296,8 @@ export const PAGE_TEXTS = {
     "breakdown.stackedOn": "stacked on {leaf}",
     "breakdown.writtenByOrchestrator": "written by the orchestrator",
     "breakdown.noNeed": "—",
+    "dependency.needed-by-picked": "{picked} needs it",
+    "dependency.waits-for-picked": "needs {picked}",
     "target.story": "Story branch: the plan sends every leaf to it",
     "target.sub-task-with-several-leaves":
       "Branch of the sub-task {ticket}, which has several leaves",
@@ -323,6 +328,7 @@ export const PAGE_TEXTS = {
     "panel.field.lane": "Lane",
     "panel.field.branch": "Target branch",
     "panel.field.needs": "Needs",
+    "panel.field.neededBy": "Needed by",
     "panel.field.tests": "Tests expected",
     "panel.field.doneWhen": "Done when",
     "panel.field.owns": "Files",

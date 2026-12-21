@@ -109,6 +109,7 @@ test("picking a leaf shows what it does and what waits about it; Escape goes bac
       "main",
       "aucun",
       "aucun",
+      "aucun",
       "The week view shows each day as a compact timeline.",
       "aucun",
     ],
@@ -129,6 +130,7 @@ test("picking a leaf shows what it does and what waits about it; Escape goes bac
     [
       "feature/NC-1520",
       "4.1",
+      "aucun",
       "draws one block per planning slot",
       "The week view shows each day as a compact timeline.",
       "services/frontend/src/dayTimeline.tsx (à modifier)services/frontend/src/dayTimeline.test.tsx (à créer)",
@@ -157,6 +159,47 @@ test("picking a leaf shows what it does and what waits about it; Escape goes bac
   assert.match(
     page.get("leaf-panel").textContent ?? "",
     /^Aucune feuille choisie/,
+  )
+})
+
+test("a picked leaf tints the leaves it needs and those that need it, and each leaf named beside another picks it", async () => {
+  const page = await openPage({ pageData: buildBusyPageData() })
+  const listTintedRows = () =>
+    page
+      .findAll("#breakdown tr[data-leaf][class]")
+      .map((row) => [
+        row.getAttribute("data-leaf"),
+        row.className,
+        row.querySelector(".dependency-on-picked")?.textContent,
+      ])
+  assert.deepEqual(listTintedRows(), [])
+
+  page.find('tr[data-leaf="4.1"] .leaf-pick').click()
+  assert.deepEqual(listTintedRows(), [
+    ["4.2", "waits-for-picked", "dépend de 4.1"],
+  ])
+  assert.deepEqual(page.findAll("#leaf-panel .linked-leaves").map(textOf), [
+    "aucun",
+    "4.2",
+  ])
+
+  // The leaf named in the panel is picked from there.
+  page.find("#leaf-panel .linked-leaf-pick").click()
+  assert.equal(
+    page.find('tr[data-leaf="4.2"] .leaf-pick').getAttribute("aria-current"),
+    "true",
+  )
+  assert.deepEqual(listTintedRows(), [
+    ["4.1", "needed-by-picked", "4.2 en dépend"],
+  ])
+
+  // And from the "needs" cell of a row of the breakdown.
+  page.find('tr[data-leaf="5"] .leaf-pick').click()
+  assert.deepEqual(listTintedRows(), [])
+  page.find('tr[data-leaf="4.2"] .linked-leaf-pick').click()
+  assert.equal(
+    page.find('tr[data-leaf="4.1"] .leaf-pick').getAttribute("aria-current"),
+    "true",
   )
 })
 

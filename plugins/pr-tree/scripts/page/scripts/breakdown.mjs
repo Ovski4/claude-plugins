@@ -1,7 +1,8 @@
 // @ts-check
 // The breakdown of the plan: one row per leaf, grouped by the branch its PR targets.
+import { findDependencyOnPickedLeaf } from "./compose.mjs"
 import { createElement, getElement } from "./dom.mjs"
-import { drawLeafPlanState } from "./planParts.mjs"
+import { drawLeafPickers, drawLeafPlanState } from "./planParts.mjs"
 
 /** @typedef {import("./planView.mjs").PlanView} PlanView */
 
@@ -18,6 +19,10 @@ function drawLeafRow(view, leaf) {
     view.leafChecks.find((each) => each.leafId === leaf.id)
   )
   const isPicked = view.pickedLeafId === leaf.id
+  const dependencyOnPickedLeaf = findDependencyOnPickedLeaf(
+    leaf,
+    view.pageData.leaves.find((each) => each.id === view.pickedLeafId),
+  )
   const pickButton = createElement("button", {
     type: "button",
     className: "leaf-pick",
@@ -39,50 +44,64 @@ function drawLeafRow(view, leaf) {
     view.tickLeaf(check.hash, checkBox.checked),
   )
   const [firstOwned, ...otherOwned] = leaf.owns
-  return createElement("tr", { "data-leaf": leaf.id }, [
-    createElement("td", {}, [
-      pickButton,
-      createElement("span", { className: "leaf-detail", text: leaf.lane }),
-      leaf.stackedOn === undefined
-        ? null
-        : createElement("span", {
-            className: "leaf-detail",
-            text: translate("breakdown.stackedOn", { leaf: leaf.stackedOn }),
-          }),
-      leaf.writtenBy === "orchestrator"
-        ? createElement("span", {
-            className: "leaf-detail",
-            text: translate("breakdown.writtenByOrchestrator"),
-          })
-        : null,
-    ]),
-    createElement("td", {}, [
-      createElement("code", { text: firstOwned?.path }),
-      otherOwned.length
-        ? createElement("span", {
-            className: "leaf-detail",
-            text: translate("breakdown.moreFiles", {
-              count: otherOwned.length,
+  return createElement(
+    "tr",
+    { "data-leaf": leaf.id, className: dependencyOnPickedLeaf ?? undefined },
+    [
+      createElement("td", {}, [
+        pickButton,
+        dependencyOnPickedLeaf
+          ? createElement("span", {
+              className: "dependency-on-picked",
+              text: translate(`dependency.${dependencyOnPickedLeaf}`, {
+                picked: String(view.pickedLeafId),
+              }),
+            })
+          : null,
+        createElement("span", { className: "leaf-detail", text: leaf.lane }),
+        leaf.stackedOn === undefined
+          ? null
+          : createElement("span", {
+              className: "leaf-detail",
+              text: translate("breakdown.stackedOn", { leaf: leaf.stackedOn }),
             }),
-          })
-        : null,
-    ]),
-    createElement("td", {
-      text: leaf.needs.join(", ") || translate("breakdown.noNeed"),
-    }),
-    createElement("td", { text: String(leaf.estimateLines) }),
-    createElement("td", { text: String(leaf.wave) }),
-    drawLeafPlanState("td", leaf.planState, translate),
-    createElement("td", {}, [
+        leaf.writtenBy === "orchestrator"
+          ? createElement("span", {
+              className: "leaf-detail",
+              text: translate("breakdown.writtenByOrchestrator"),
+            })
+          : null,
+      ]),
+      createElement("td", {}, [
+        createElement("code", { text: firstOwned?.path }),
+        otherOwned.length
+          ? createElement("span", {
+              className: "leaf-detail",
+              text: translate("breakdown.moreFiles", {
+                count: otherOwned.length,
+              }),
+            })
+          : null,
+      ]),
       createElement(
-        "label",
-        {
-          className: `review-check${view.pointedLeafId === leaf.id ? " pointed" : ""}`,
-        },
-        [checkBox],
+        "td",
+        { className: "linked-leaves" },
+        drawLeafPickers(view, leaf.needs, translate("breakdown.noNeed")),
       ),
-    ]),
-  ])
+      createElement("td", { text: String(leaf.estimateLines) }),
+      createElement("td", { text: String(leaf.wave) }),
+      drawLeafPlanState("td", leaf.planState, translate),
+      createElement("td", {}, [
+        createElement(
+          "label",
+          {
+            className: `review-check${view.pointedLeafId === leaf.id ? " pointed" : ""}`,
+          },
+          [checkBox],
+        ),
+      ]),
+    ],
+  )
 }
 
 /** @param {PlanView} view */
