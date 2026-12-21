@@ -262,7 +262,7 @@ test("a follow-up to launch, a merged leaf to clean up, an agent that left no tr
       "4. cleanup: the leaf 2 is merged, and this clone still has its worktree and its branch",
       "   Do: pr-tree cleanup 2 --story NC-1499; it checks by itself that no process runs from the worktree, and refuses when one does: stopping them (--stop-processes) is the developer's call, ask them first",
       "5. stalled: the agent of the leaf 4 left no commit and no recorded run for 40 minutes",
-      '   Do: look at the agent; if it died: pr-tree launch 4 --story NC-1499 --end "<why>"',
+      '   Do: look at the agent; at work: pr-tree launch 4 --story NC-1499 --agent <its reference>, which counts its silence from now on; dead: pr-tree launch 4 --story NC-1499 --end "<why>"',
       "6. retarget: the leaf 2, which the leaf 3 is stacked on, is merged, and the pull request #2103 still targets NC-1434-seed-serial-selection",
       "   Do: gh pr edit 2103 --base feature/NC-1499",
     ],
@@ -506,7 +506,7 @@ test("an approval is acted on only when it is of the plan as it is; a merged pul
   )
 })
 
-test("an agent whose dates cannot be read, or lie in the future, is not said to have left no trace; a closed integration pull request is to open again", () => {
+test("an agent whose dates cannot be read, or lie in the future, or that the orchestrator saw at work, is not said to have left no trace; a closed integration pull request is to open again", () => {
   const plan = buildStackedPlan()
   const leaf2AtWork = buildFactsOfReportedLeaf("2", {}, { report: null })
   const atWorkWith = (/** @type {string} */ headCommittedAt) =>
@@ -526,6 +526,21 @@ test("an agent whose dates cannot be read, or lie in the future, is not said to 
     [
       atWorkWith("not a date"),
       atWorkWith("2026-11-28T00:00:00.000Z"),
+      // Its reference noted again a quarter of an hour ago: the orchestrator saw it.
+      describeQueueOf({
+        plan,
+        factsOfLeaves: {
+          2: {
+            ...leaf2AtWork,
+            launches: leaf2AtWork.launches.map((launch) => ({
+              ...launch,
+              agentNotedAt: "2026-11-27T08:45:00.000Z",
+            })),
+          },
+          3: FACTS_OF_LEAF_NEVER_LAUNCHED,
+          4: FACTS_OF_LEAF_NEVER_LAUNCHED,
+        },
+      }).filter((line) => line.includes("stalled")),
       describeQueueOf({
         plan,
         factsOfLeaves: {
@@ -545,6 +560,7 @@ test("an agent whose dates cannot be read, or lie in the future, is not said to 
       [
         "2. stalled: the agent of the leaf 2 left no commit and no recorded run for 40 minutes",
       ],
+      [],
       [],
       "1. open-integration-pr: every leaf of feature/NC-1499 is merged, and the branch has no open pull request into main",
     ],

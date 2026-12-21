@@ -22,8 +22,13 @@ const STALLED_AFTER_MINUTES = 20
  *   is left out, and one in the future counts as now.
  */
 function countMinutesWithoutTrace({ launches, git, runs }, nowMs) {
+  const lastLaunch = /** @type {import("./launches.mjs").Launch} */ (
+    launches.at(-1)
+  )
   const traceTimes = [
-    /** @type {import("./launches.mjs").Launch} */ (launches.at(-1)).at,
+    lastLaunch.at,
+    // The orchestrator noting the agent again says it saw it at work.
+    ...(lastLaunch.agentNotedAt ? [lastLaunch.agentNotedAt] : []),
     ...(git ? [git.headCommittedAt] : []),
     ...runs.map((run) => (run.kind === "command" ? run.endedAt : run.at)),
   ]
@@ -166,7 +171,7 @@ export function listItemsOfBranches({
             type: "stalled",
             leaf: leaf.id,
             reason: `the agent of the leaf ${leaf.id} left no commit and no recorded run for ${minutesWithoutTrace} minutes`,
-            action: `look at the agent; if it died: pr-tree launch ${leaf.id} --story ${story} --end "<why>"`,
+            action: `look at the agent; at work: pr-tree launch ${leaf.id} --story ${story} --agent <its reference>, which counts its silence from now on; dead: pr-tree launch ${leaf.id} --story ${story} --end "<why>"`,
           })
       }
       if (

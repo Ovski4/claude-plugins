@@ -40,6 +40,8 @@ import {
  *   work it accepts ("follow-up checked at 10e7f9c")
  * @property {string} [agent] the reference the plan's tool gives to the agent, which a
  *   follow-up resumes
+ * @property {string} [agentNotedAt] when that reference was last noted, ISO 8601 in
+ *   UTC: when the orchestrator started the agent, sent it back to work or saw it at work
  * @property {Record<string, number>} [usage] what the agent cost, as the tool reports
  *   it: { tokens: 120302, seconds: 346 }
  */
@@ -179,7 +181,7 @@ export function readLaunches(planFolder) {
             ...(endReason !== undefined && {
               ended: { at, reason: endReason },
             }),
-            ...(agent !== undefined && { agent }),
+            ...(agent !== undefined && { agent, agentNotedAt: at }),
             ...(usage !== undefined && { usage: { ...noted.usage, ...usage } }),
           }),
           launch,
