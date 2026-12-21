@@ -530,6 +530,7 @@ export function computeState({
     reviewCommentsToHandle,
     slots,
     mainBranch: settings.mainBranch,
+    openPrProcedure: settings.tools[plan.settings.tool]?.openPr ?? null,
     now,
   })
   const developerQueue = buildDeveloperQueue({

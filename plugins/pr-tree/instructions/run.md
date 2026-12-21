@@ -39,9 +39,9 @@ Do the items in the order printed, one at a time. An item that waits for the dev
 | `launch-follow-up`      | The developer asked for changes on a leaf, in the page.                                 | Section 8, then the item's `inbox done`. When the item says the pull request is no longer open, or the plan no longer has the leaf, no follow-up can start: tell the developer, then the item's `inbox done`.                              |
 | `launch`                | The developer picked a leaf and a slot is free.                                         | Section 4, then the item's `inbox done` when it prints one.                                                                                                                                                                                |
 | `offer-wave`            | A slot is free and nothing is picked.                                                   | Tell the developer which leaves can start and how many slots are free, then `wait`: they pick in the page. A pick given in the chat: `pr-tree inbox add <story> --type wave-picked --leaves <leaf>,<leaf>`. Never pick for them.           |
-| `open-integration-pr`   | Every leaf of a feature branch is merged.                                               | Open the pull request of that branch into the main branch, through the repo's own procedure for pull requests, as a draft. Its description says what the whole branch brings, and lists the merged pull requests by number.                |
-| `integration-ci-failed` | A check failed on the pull request of a feature branch.                                 | The item's `gh` commands, then tell the developer what failed. You fix nothing on the feature branch: a defect is a new leaf (section 9).                                                                                                  |
-| `integration-conflicts` | The pull request of a feature branch conflicts with the main branch.                    | Tell the developer. You merge the main branch into the feature branch only on their word for that merge.                                                                                                                                   |
+| `open-integration-pr`   | Every leaf of a feature branch is merged.                                               | Section 10.                                                                                                                                                                                                                                |
+| `integration-ci-failed` | A check failed on the pull request of a feature branch.                                 | Section 10.                                                                                                                                                                                                                                |
+| `integration-conflicts` | The pull request of a feature branch conflicts with the main branch.                    | Section 10.                                                                                                                                                                                                                                |
 | `cleanup`               | A merged leaf still has its worktree or its branch here.                                | `pr-tree cleanup <leaf> --story <story>`. When it refuses because a process runs from the worktree, tell the developer which, and go on waiting; `--stop-processes` only once they said yes.                                               |
 | `stalled`               | An agent left no commit and no run for a while.                                         | Look at the agent through your tool. At work: `pr-tree launch <leaf> --story <story> --agent <its reference>`, which counts its silence from now on. Dead: `pr-tree launch <leaf> --story <story> --end "<why>"`, then tell the developer. |
 | `retarget`              | The leaf a stacked pull request was built on is merged.                                 | The item's `gh pr edit` command.                                                                                                                                                                                                           |
@@ -129,13 +129,23 @@ Whatever the developer asks about the plan goes to the inbox first, then to `pla
 
 Then, as `plan.md` says: change `plan.json` (a launched leaf is locked, so new work is a new leaf), `pr-tree plan render <story>`, `pr-tree inbox done <story> <item>`. The plan is a draft again: no leaf can be launched for the first time, and no feature branch created, until the developer approves it again, with their authorization again (`pr-tree plan approve`, on their item or their own words). Agents at work go on, and a follow-up can still be launched.
 
-## 10. Pull requests stay true
+## 10. The pull request of a feature branch
+
+Once every leaf of a feature branch is merged, its pull request into the main branch is yours to open and to follow until the developer merges it:
+
+- `open-integration-pr`: open it as a draft, through what the item names (the procedure the agents open theirs with). Its description says what the whole branch brings, and lists the merged pull requests by number.
+- **You write nothing on the feature branch yourself.** A defect the developer finds, or a check that fails, once the leaves are merged is a new leaf (section 9): their correction, the plan rendered, their approval, an agent, a pull request into the feature branch.
+- `integration-ci-failed`: read the failed run with the item's `gh` commands and tell the developer what failed, and whether it comes from the story or from the main branch having moved.
+- `integration-conflicts`, or a check that fails because the main branch moved: **the main branch is merged into the feature branch only on the developer's word for that merge.** Then, in a worktree of the feature branch that you add for it, never in the main checkout: merge, resolve a conflict only where both sides are kept as they are, ask the developer for any other, push, remove the worktree. What the pull request's checks then show broken is a new leaf, so that its pull request holds the fix alone.
+- A leaf's pull request that conflicts with its target is a follow-up's work (section 8).
+
+## 11. Pull requests stay true
 
 - A commit that changes what a pull request does (a follow-up, your own fix) makes its description stale: update the description in the same go, through the repo's procedure. It says what the change does and why, readable alone years later: no leaf id, no wave, no word of this plan.
 - Commits that no review step saw (yours, after a report) get the tool's review before the developer merges: run it on those commits, apply what is right, and say in the pull request what was reviewed.
 - When the developer merges, the state follows by itself: do not ask them to confirm a merge, and do not verify it by hand.
 
-## 11. What you never do
+## 12. What you never do
 
 - Merge a pull request, or mark one ready for review. Approve anything in the developer's place.
 - Write to the issue tracker or the design tool, unless the developer asked for that exact action in their current message. No command of `pr-tree` moves tickets: when asked, use your own tool.
@@ -144,7 +154,7 @@ Then, as `plan.md` says: change `plan.json` (a launched leaf is locked, so new w
 - Force-push, stash, or edit a leaf's worktree while its agent works.
 - Stop a process you did not start without asking.
 
-## 12. Along the way, and at the end
+## 13. Along the way, and at the end
 
 - Keep the ideas for improving the workflow (what slowed an agent, what a brief got wrong, what you did by hand) in a list, with the leaf and the evidence. Do not raise them mid-work: give them once, when the story's last leaf is merged.
 - When the developer is back after a while, one short status: what is theirs to do (from `pr-tree status <story>`), what agents are doing, nothing else.

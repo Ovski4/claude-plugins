@@ -12,6 +12,7 @@ import {
 import { buildCheckRun, buildPrFacts } from "./support/githubFixtures.mjs"
 import { buildInboxItem } from "./support/inboxFixtures.mjs"
 import {
+  buildSettings,
   computeStateOfPlan,
   FACTS_OF_LEAF_NEVER_LAUNCHED,
 } from "./support/leafFactsFixtures.mjs"
@@ -377,7 +378,7 @@ test("picked leaves are launched as far as slots are free, a pick with nothing l
   )
 })
 
-test("a feature branch whose leaves are all merged asks for its pull request, until it has one; a check that failed on that pull request is told with its commit, and so is a conflict with the main branch", () => {
+test("a feature branch whose leaves are all merged asks for its pull request, until it has one; a check that failed on that pull request is told with its commit, and so is a conflict with the main branch; the item to open it names the procedure of the settings", () => {
   const allMerged = {
     plan: buildStackedPlan(),
     factsOfLeaves: {
@@ -436,7 +437,7 @@ test("a feature branch whose leaves are all merged asks for its pull request, un
     [
       [
         "1. open-integration-pr: every leaf of feature/NC-1499 is merged, and the branch has no pull request into main",
-        "   Do: open the pull request of feature/NC-1499 into main, through the repo's own procedure for pull requests",
+        "   Do: open the pull request of feature/NC-1499 into main as a draft, through the repo's own procedure for pull requests",
         "2. cleanup: the leaf 4 is merged, and this clone still has its branch",
         "   Do: pr-tree cleanup 4 --story NC-1499; it checks by itself that no process runs from the worktree, and refuses when one does: stopping them (--stop-processes) is the developer's call, ask them first",
       ],
@@ -455,6 +456,18 @@ test("a feature branch whose leaves are all merged asks for its pull request, un
         "   Do: tell the developer. Only on their word for this merge: merge main into feature/NC-1499 in a worktree of feature/NC-1499, never in the main checkout; resolve a conflict only where both sides are kept as they are, ask the developer for any other; push",
       ],
     ],
+  )
+  // The settings name what the agents open their pull requests with: so does the item.
+  assert.equal(
+    describeQueueOf({
+      ...allMerged,
+      settings: buildSettings({
+        tools: {
+          "claude-code": { steps: {}, openPr: "the skill open-pull-request" },
+        },
+      }),
+    })[1],
+    "   Do: open the pull request of feature/NC-1499 into main as a draft, through the skill open-pull-request (never a bare gh pr create)",
   )
 })
 

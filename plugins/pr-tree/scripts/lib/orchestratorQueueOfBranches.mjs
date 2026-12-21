@@ -51,6 +51,7 @@ export function listItemsOfBranches({
   leftInCloneOfLeaves,
   slots,
   mainBranch,
+  openPrProcedure,
   now,
 }) {
   /** @type {import("./orchestratorQueue.mjs").OrchestratorItem[]} */
@@ -150,7 +151,7 @@ export function listItemsOfBranches({
         type: "open-integration-pr",
         leaf: null,
         reason: `every leaf of ${group.branch} is merged, and the branch has no ${integrationPr ? "open " : ""}pull request into ${mainBranch}`,
-        action: `open the pull request of ${group.branch} into ${mainBranch}, through the repo's own procedure for pull requests`,
+        action: `open the pull request of ${group.branch} into ${mainBranch} as a draft, through ${openPrProcedure ? `${openPrProcedure} (never a bare gh pr create)` : "the repo's own procedure for pull requests"}`,
       })
     for (const leaf of group.leaves) {
       const { hasWorktree, hasLocalBranch } = leftInCloneOfLeaves[leaf.id]

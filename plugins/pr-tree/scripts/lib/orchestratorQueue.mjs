@@ -116,6 +116,8 @@ function describeChangeOfPlan(item) {
  * @property {{ taken: number, total: number }} slots the agents at work, and how many
  *   the plan lets work together
  * @property {string} mainBranch the branch the feature branches go to
+ * @property {string | null} openPrProcedure the plan's tool's procedure to open a pull
+ *   request, as the settings name it; null when they name none
  * @property {string} now ISO 8601 in UTC
  */
 
