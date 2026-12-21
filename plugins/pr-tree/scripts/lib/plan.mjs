@@ -176,6 +176,9 @@ const fillFieldsLeftOut = (planAsWritten) => ({
   })),
 })
 
+/** What one entry of `leaves` must be, as plan.json writes it. */
+export const LEAF_SHAPE = objectOf(CHECK_OF_LEAF_FIELD)
+
 /** The fields a leaf of plan.json may have, in the order the plan writes them. */
 export const LEAF_FIELD_NAMES = Object.keys(CHECK_OF_LEAF_FIELD)
 
@@ -191,7 +194,7 @@ const PLAN_SHAPE = objectOf({
     orchestratorLeafUnder: wholeNumber,
     targets: optional(oneOf(TARGETS_CHOICES)),
   }),
-  leaves: listOf(objectOf(CHECK_OF_LEAF_FIELD)),
+  leaves: listOf(LEAF_SHAPE),
   questions: listOf(
     objectOf({
       id: filledText,

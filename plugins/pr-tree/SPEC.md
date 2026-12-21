@@ -2437,7 +2437,7 @@ Decided by the developer the same day: M5 is not accepted as it is. Eight of the
 
 ### 26.21 2026-12-21 — The fixes after the acceptance review
 
-§ 29.7 added, a part per fix. First: a leaf of `plan.json` may leave out `decided`, `regressionProof` and `uses`.
+§ 29.7 added, a part per fix. First: a leaf of `plan.json` may leave out `decided`, `regressionProof` and `uses`. Then: `plan.md` shows a whole leaf.
 
 ## 27. M2 and M3 as built: departures and gaps filled
 
@@ -2854,3 +2854,5 @@ Limits of this test: the developer wrote pr-tree, so no run shows what a develop
 The eight troubles of § 29.6 the developer chose to fix first (§ 26.20), a part per fix, as each is built.
 
 **A leaf may leave out `decided`, `regressionProof` and `uses`** (§ 9). Three plan sessions had their first render refused because every leaf lacked them, and nothing told them these fields were required. A leaf that leaves one out decided nothing ahead, asks for no before / after captures, uses no exclusive resource. The plan is completed when it is read, so every command, the page and the plan's hash see the same leaf whether the field is written or not; `plan.json` itself is not rewritten.
+
+**`plan.md` shows a whole leaf** (§ 14). Its § 3 named each field of a leaf and showed no leaf: the three later plan sessions each copied one from another story's plan. It holds one whole leaf as an example, of a story of no real repo, with the fields most leaves have; says of each field whether a leaf may leave it out; and gives the type of `developerDecisions`. A test reads the example out of `plan.md` and checks it as `plan.json` checks a leaf, so that it cannot drift from the code.

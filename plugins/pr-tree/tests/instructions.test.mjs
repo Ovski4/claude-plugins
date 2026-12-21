@@ -4,8 +4,9 @@ import fs from "node:fs"
 import path from "node:path"
 import { test } from "node:test"
 import { ORCHESTRATOR_ITEM_TYPES } from "../scripts/lib/orchestratorQueue.mjs"
-import { LEAF_FIELD_NAMES } from "../scripts/lib/plan.mjs"
+import { LEAF_FIELD_NAMES, LEAF_SHAPE } from "../scripts/lib/plan.mjs"
 import { PLAN_RULES } from "../scripts/lib/planRules/ruleCatalog.mjs"
+import { checkJsonText } from "../scripts/lib/shape.mjs"
 import {
   listCommandsNamed,
   listUnknownCommands,
@@ -43,4 +44,10 @@ test("plan.md names each field of a leaf and each rule of the plan, and only com
     [],
   )
   assert.deepEqual(listUnknownCommands(instructions), [])
+})
+
+test("the whole leaf plan.md gives as an example is one plan.json takes", () => {
+  const [, leafOfExample] =
+    readInstructions("plan.md").match(/\n```json\n(\{.*?\n\})\n```\n/s) ?? []
+  assert.deepEqual(checkJsonText(leafOfExample, LEAF_SHAPE).problems, [])
 })

@@ -28,35 +28,68 @@ Wherever this file writes `pr-tree`, type the command your tool's adapter gives.
 
 `story` and `settings` are written by `plan init`: the settings come from the developer's preferences, and only the developer changes them.
 
-Each entry of `leaves`:
+Each entry of `leaves`, every field required unless its line says optional:
 
-| Field             | What to write                                                                                                                                                             |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`              | Numbers and dots, unique and stable: `4.2`. It names folders and is never reused.                                                                                         |
-| `slug`            | Lowercase words joined by hyphens, unique: it ends the branch's and the worktree's names.                                                                                 |
-| `title`           | A few words, as the developer will read them in the page.                                                                                                                 |
-| `ticket`          | The story's key, or the key of one of its sub-tasks. The target branches are computed from the tickets: you never write a branch.                                         |
-| `kind`            | `contract` (shared types and shapes), `logic` or `ui`. A `ui` leaf follows a drawing and gets captures.                                                                   |
-| `package`         | A key of the settings' packages: the one whose setup and checks the leaf runs.                                                                                            |
-| `lane`            | The name of its lane: "Week view".                                                                                                                                        |
-| `purpose`         | One sentence.                                                                                                                                                             |
-| `owns`            | Each file it writes: `{ "path", "change" }`, `change` being `create`, `modify` or `delete`.                                                                               |
-| `needs`           | The ids of the leaves whose code it builds on.                                                                                                                            |
-| `stackedOn`       | Optional. The id of **one** leaf it needs, when it must start before that leaf's pull request is merged. Use it rarely: by default a leaf waits for the merge.            |
-| `estimateLines`   | Added or modified lines, weighted as `plan-brief.md` says.                                                                                                                |
-| `wave`            | The wave you propose it in, from 1. The developer picks the real waves.                                                                                                   |
-| `doneWhen`        | One point per line.                                                                                                                                                       |
-| `tests`           | The tests expected, by name or by behaviour. May be empty for a `contract` leaf only.                                                                                     |
-| `context`         | The domain, the traps, what is already there.                                                                                                                             |
-| `sourceToCopy`    | Optional: `{ "ref", "leaveOut", "knownDefects" }`, an unmerged branch or an old draft to start from, what to leave out of it, and each defect it has with its fix.        |
-| `decided`         | Choices made on purpose, that no review finding reopens. One sentence each.                                                                                               |
-| `regressionProof` | `true` when it changes a component other screens use: its pull request then carries before / after captures.                                                              |
-| `uses`            | The exclusive resources of the settings it needs (a local database, a test stack).                                                                                        |
-| `specs`           | `ui` leaves only: `{ "file", "components", "designLinks" }`, the approved specs file as `plan-brief.md` names it, the sections the leaf implements, and the design links. |
-| `writtenBy`       | Optional. `"orchestrator"` for a leaf you will write yourself, allowed only under the plan's `orchestratorLeafUnder` estimated lines.                                     |
-| `smokeRun`        | Optional: the command that shows the code runs for real, when tests alone would not.                                                                                      |
+| Field             | What to write                                                                                                                                                                                             |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`              | Numbers and dots, unique and stable: `4.2`. It names folders and is never reused.                                                                                                                         |
+| `slug`            | Lowercase words joined by hyphens, unique: it ends the branch's and the worktree's names.                                                                                                                 |
+| `title`           | A few words, as the developer will read them in the page.                                                                                                                                                 |
+| `ticket`          | The story's key, or the key of one of its sub-tasks. The target branches are computed from the tickets: you never write a branch.                                                                         |
+| `kind`            | `contract` (shared types and shapes), `logic` or `ui`. A `ui` leaf follows a drawing and gets captures.                                                                                                   |
+| `package`         | A key of the settings' packages: the one whose setup and checks the leaf runs.                                                                                                                            |
+| `lane`            | The name of its lane: "Week view".                                                                                                                                                                        |
+| `purpose`         | One sentence.                                                                                                                                                                                             |
+| `owns`            | Each file it writes: `{ "path", "change" }`, `change` being `create`, `modify` or `delete`.                                                                                                               |
+| `needs`           | The ids of the leaves whose code it builds on.                                                                                                                                                            |
+| `stackedOn`       | Optional. The id of **one** leaf it needs, when it must start before that leaf's pull request is merged. Use it rarely: by default a leaf waits for the merge.                                            |
+| `estimateLines`   | Added or modified lines, weighted as `plan-brief.md` says.                                                                                                                                                |
+| `wave`            | The wave you propose it in, from 1. The developer picks the real waves.                                                                                                                                   |
+| `doneWhen`        | One point per line.                                                                                                                                                                                       |
+| `tests`           | The tests expected, by name or by behaviour. May be empty for a `contract` leaf only.                                                                                                                     |
+| `context`         | The domain, the traps, what is already there.                                                                                                                                                             |
+| `sourceToCopy`    | Optional: `{ "ref", "leaveOut", "knownDefects" }`, an unmerged branch or an old draft to start from, what to leave out of it, and each defect it has with its fix.                                        |
+| `decided`         | Optional. Choices made on purpose, that no review finding reopens. One sentence each.                                                                                                                     |
+| `regressionProof` | Optional. `true` when it changes a component other screens use: its pull request then carries before / after captures.                                                                                    |
+| `uses`            | Optional. The exclusive resources of the settings it needs (a local database, a test stack).                                                                                                              |
+| `specs`           | Required for a `ui` leaf, left out of the others: `{ "file", "components", "designLinks" }`, the approved specs file as `plan-brief.md` names it, the sections the leaf implements, and the design links. |
+| `writtenBy`       | Optional. `"orchestrator"` for a leaf you will write yourself, allowed only under the plan's `orchestratorLeafUnder` estimated lines.                                                                     |
+| `smokeRun`        | Optional: the command that shows the code runs for real, when tests alone would not.                                                                                                                      |
 
-`questions` is section 5. `developerDecisions` and `approval` are not yours.
+A whole leaf, with the fields most leaves have:
+
+```json
+{
+  "id": "2.1",
+  "slug": "orders-csv-route",
+  "title": "Route that exports orders as CSV",
+  "ticket": "SHOP-42",
+  "kind": "logic",
+  "package": "api",
+  "lane": "Export",
+  "purpose": "Add the route that returns a customer's orders of a period as a CSV file.",
+  "owns": [
+    { "path": "api/src/orders/exportOrdersCsv.ts", "change": "create" },
+    { "path": "api/src/orders/exportOrdersCsv.test.ts", "change": "create" },
+    { "path": "api/src/orders/routes.ts", "change": "modify" }
+  ],
+  "needs": ["1.1"],
+  "estimateLines": 180,
+  "wave": 2,
+  "doneWhen": "GET /orders/export returns one line per order of the period, with the columns of `OrderCsvRow`.\nA period over one year is refused with 400.\nA customer gets their own orders only.",
+  "tests": [
+    "one line per order, oldest first",
+    "a period over one year is refused",
+    "another customer's orders are left out"
+  ],
+  "context": "Orders are read through `listOrdersOfCustomer` (api/src/orders/repository.ts), which filters by customer: call it, do not query the table. Amounts are stored in cents; the file shows them in units, with two decimals. Trap: the tests of the folder compare the whole list of routes of `routes.ts`, so add the route at its end and update that list. The leaf 1.1 exports `OrderCsvRow` and `ORDER_CSV_COLUMNS` from api/src/orders/csvContract.ts.",
+  "decided": [
+    "The file is built in memory: a period is one year at most, so nothing is streamed."
+  ]
+}
+```
+
+`questions` is section 5. `developerDecisions`, a list of sentences in the developer's words, and `approval` are not yours.
 
 **What you never write**: `decidedBy`, `developerDecisions` on your own initiative, a question's `answer`, `approval`. They hold the developer's words and choices.
 
