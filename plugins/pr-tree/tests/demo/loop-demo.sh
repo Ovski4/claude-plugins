@@ -71,6 +71,10 @@ run_do_line_of() {
   done < <(grep -oE 'pr-tree [^;]+' <<< "$do_line")
 }
 
+pause "the orchestrator reads its queue, then waits"
+say "The orchestrator reads what waits for it: a wave to offer, which is the developer's to pick"
+run next NC-1499
+
 pause "the developer picks the wave in the page"
 say "The developer picks the wave: the page's \"Launch these leaves\" button sends this"
 start_waiting

@@ -289,27 +289,27 @@ export const describeOrchestratorQueue = (story, queue) =>
         ),
       ].join("\n")
 
-// The types the orchestrator cannot end by itself: a wave to offer waits for the
-// developer's pick, an agent that left no trace may only be slow.
-const TYPES_LEFT_WAITING = ["offer-wave", "stalled"]
+/**
+ * @param {OrchestratorItem} item
+ * @returns {string} what tells the item from every other one, the same from one
+ *   reading of the queue to the next for as long as the item waits
+ */
+export const nameOrchestratorItem = ({ type, leaf, reason, action }) =>
+  // The reason of an agent that left no trace counts the minutes: it changes while
+  // nothing new waits.
+  [type, leaf, type === "stalled" ? "" : reason, action].join("\n")
 
 /**
- * What ends a `pr-tree wait`: every item the orchestrator can act on, and, of the types
- * it cannot end by itself, those the queue did not hold when the wait started. An item
- * that reached the queue just before the wait started is so never missed.
- * @param {OrchestratorItem[]} queueAtStart the queue when the wait started
+ * What ends a `pr-tree wait`: the items the orchestrator was not shown yet. An item it
+ * was shown and left there waits for somebody else (a wave for the developer's pick, a
+ * worktree the developer's own processes run from) or is kept for later on purpose: it
+ * is not told again each time the orchestrator waits.
+ * @param {string[]} namesOfItemsShown the names of the items of the last queue printed
+ *   that are still in the queue
  * @param {OrchestratorItem[]} queue the queue as it is
  * @returns {OrchestratorItem[]}
  */
-export function listItemsThatEndWait(queueAtStart, queue) {
-  // Told by its type, its leaf and what to run: a reason may hold a count that changes
-  // while nothing new waits, such as the minutes without a trace.
-  /** @param {OrchestratorItem} item */
-  const nameItem = ({ type, leaf, action }) => [type, leaf, action].join("\n")
-  const namesAtStart = queueAtStart.map(nameItem)
-  return queue.filter(
-    (item) =>
-      !TYPES_LEFT_WAITING.includes(item.type) ||
-      !namesAtStart.includes(nameItem(item)),
+export const listItemsNotShownYet = (namesOfItemsShown, queue) =>
+  queue.filter(
+    (item) => !namesOfItemsShown.includes(nameOrchestratorItem(item)),
   )
-}

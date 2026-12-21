@@ -12,7 +12,7 @@ import {
 } from "./support/githubFixtures.mjs"
 import { createRepoWithLeafReadyForItsPullRequest } from "./support/reportedLeaf.mjs"
 
-test("wait ends on a timeout while nothing new waits, and as soon as the queue gains an item", async (testContext) => {
+test("wait ends as soon as the queue holds an item the orchestrator was not shown, and on a timeout while it holds none", async (testContext) => {
   const { repo } = createRepoWithLeafReadyForItsPullRequest(testContext)
   /** @param {string[]} words what follows "pr-tree wait NC-1499" */
   const wait = (...words) => {
@@ -24,6 +24,7 @@ test("wait ends on a timeout while nothing new waits, and as soon as the queue g
     )
     return `${exitCode} ${output}${errorOutput}`
   }
+  const waitForAnInstant = () => wait("--timeout", "0.3", "--poll", "0.1")
   assert.deepEqual(
     [wait("--timeout", "soon"), wait("--poll", "0"), wait("--poll", " ")],
     [
@@ -32,14 +33,24 @@ test("wait ends on a timeout while nothing new waits, and as soon as the queue g
       '2 --poll takes a number of seconds from 0.1 to 86400: " " is none.\n',
     ],
   )
-  // A wave to offer waits for the developer: it does not end the wait.
-  assert.match(
-    repo.runPrTree("", "next", "NC-1499").output,
-    /\n1\. offer-wave: /,
-  )
+  // No queue was printed yet: the wave to offer is new, and ends the wait at once.
+  const waveToOffer =
+    "offer-wave: free slots: 1 of 2, and nothing is picked; leaves that can be launched: 4.1\n   Do: ask the developer which to launch, 1 at most, or wait for their pick in the page; for a pick given in the chat: pr-tree inbox add NC-1499 --type wave-picked --leaves <leaf>,<leaf>\n"
+  const queueHeading =
+    "What waits for the orchestrator on NC-1499, in the order to do it:\n"
   assert.equal(
-    wait("--timeout", "0.3", "--poll", "0.1"),
-    "0 Nothing new waits for the orchestrator on NC-1499 after 0.3 seconds. Run pr-tree wait NC-1499 again.\n",
+    wait("--timeout", "30", "--poll", "0.1"),
+    `0 ${queueHeading}1. ${waveToOffer}`,
+  )
+  // Shown once, it waits for the developer's pick: it ends no other wait, and the
+  // timeout reminds of it.
+  const nothingNew =
+    "0 Nothing new waits for the orchestrator on NC-1499 after 0.3 seconds."
+  const shownAlready =
+    "You were shown these already. Do what you can of them now, leave what waits for the developer, then run pr-tree wait NC-1499 again.\n"
+  assert.equal(
+    waitForAnInstant(),
+    `${nothingNew}\n${queueHeading}1. ${waveToOffer}${shownAlready}`,
   )
 
   const waiting = repo.startPrTree(
@@ -51,22 +62,63 @@ test("wait ends on a timeout while nothing new waits, and as soon as the queue g
     "--poll",
     "0.1",
   )
-  const added = repo.runPrTree(
-    "",
-    "inbox",
-    "add",
-    "NC-1499",
-    "--type",
-    "plan-correction",
-    "--words",
-    "Split the leaf 4.1.",
-  )
-  assert.equal(added.exitCode, 0, added.errorOutput)
+  /** @param {string} words the developer's */
+  const correctPlan = (words) => {
+    const added = repo.runPrTree(
+      "",
+      "inbox",
+      "add",
+      "NC-1499",
+      "--type",
+      "plan-correction",
+      "--words",
+      words,
+    )
+    assert.equal(added.exitCode, 0, added.errorOutput)
+  }
+  correctPlan("Split the leaf 4.1.")
   const { exitCode, output } = await waiting
   assert.equal(exitCode, 0)
+  const correction =
+    /^What waits for the orchestrator on NC-1499, in the order to do it:\n1\. apply-correction: the developer corrects the plan: « Split the leaf 4\.1\. »\n.*\n2\. offer-wave: /
+  assert.match(output, correction)
+  // A correction the orchestrator keeps for later ends no other wait either.
   assert.match(
-    output,
-    /^What waits for the orchestrator on NC-1499, in the order to do it:\n1\. apply-correction: the developer corrects the plan: « Split the leaf 4\.1\. »\n.*\n2\. offer-wave: /,
+    waitForAnInstant(),
+    /^0 Nothing new waits .*\n.*\n1\. apply-correction: /,
+  )
+
+  // What `next` printed is shown too, and an item that left the queue is forgotten.
+  correctPlan("Rename the leaf 4.2.")
+  const [, itemOfFirstCorrection] =
+    repo
+      .runPrTree("", "next", "NC-1499")
+      .output.match(/pr-tree inbox done NC-1499 (\S+)\n2\. apply-correction/) ??
+    []
+  assert.equal(
+    repo.runPrTree("", "inbox", "done", "NC-1499", itemOfFirstCorrection)
+      .exitCode,
+    0,
+  )
+  assert.match(
+    waitForAnInstant(),
+    /^0 Nothing new waits .*\n.*\n1\. apply-correction: the developer corrects the plan: « Rename the leaf 4\.2\. »\n/,
+  )
+
+  // With nothing in the queue, the timeout says so in one line.
+  assert.equal(repo.runPrTree("", "agents", "1").exitCode, 0)
+  const [, itemOfSecondCorrection] =
+    repo
+      .runPrTree("", "next", "NC-1499")
+      .output.match(/pr-tree inbox done NC-1499 (\S+)\n$/) ?? []
+  assert.equal(
+    repo.runPrTree("", "inbox", "done", "NC-1499", itemOfSecondCorrection)
+      .exitCode,
+    0,
+  )
+  assert.equal(
+    waitForAnInstant(),
+    `${nothingNew} Run pr-tree wait NC-1499 again.\n`,
   )
 })
 

@@ -71,6 +71,8 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
     "Pick the wave2 free slots4.1 · Planning typesLaunch these leaves",
   ])
 
+  // The orchestrator reads its queue, a wave to offer, then waits for what comes next.
+  assert.match(runAsOrchestrator("next", "NC-1499"), /\n1\. offer-wave: /)
   // The developer launches the proposed pick, the leaf 4.1: the leaf 4.2 needs it.
   const waitingForThePick = startWaiting()
   const waveCard = '#queue [data-queue="pick-wave"]'

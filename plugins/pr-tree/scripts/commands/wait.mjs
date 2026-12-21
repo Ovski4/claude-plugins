@@ -1,17 +1,20 @@
 // @ts-check
 // pr-tree wait <story> [--timeout <seconds>] [--poll <seconds>]: blocks until the
-// orchestrator's queue holds an item the orchestrator can act on, or gains one that
-// waits for somebody else, then prints the queue as `pr-tree next` does. This is how what the developer does in the
-// page, or on GitHub, reaches an orchestrator that cannot be written to. On timeout it
-// prints that nothing is new, and still ends with code 0: the orchestrator runs it again.
+// orchestrator's queue holds an item the orchestrator was not shown yet, by `pr-tree next`
+// or by an earlier wait, then prints the queue as `pr-tree next` does. This is how what
+// the developer does in the page, or on GitHub, reaches an orchestrator that cannot be
+// written to. On timeout it prints that nothing is new, with the items shown already
+// that still wait, and ends with code 0: the orchestrator runs it again.
 import { setTimeout as sleep } from "node:timers/promises"
 import { CommandFailure, EXIT_CODE_NOT_USABLE } from "../lib/commandFailure.mjs"
 import { readStateOfPlan } from "../lib/factsOfPlan.mjs"
 import { openStoryPlan } from "../lib/mainCheckout.mjs"
 import {
   describeOrchestratorQueue,
-  listItemsThatEndWait,
+  listItemsNotShownYet,
+  nameOrchestratorItem,
 } from "../lib/orchestratorQueue.mjs"
+import { readNamesOfItemsShown, recordItemsShown } from "../lib/queueShown.mjs"
 
 // Under the longest a shell command may run in the AI tools that call it: 600 seconds
 // in Claude Code.
@@ -63,21 +66,42 @@ export const waitCommand = {
       defaultSeconds: DEFAULT_POLL_SECONDS,
       atLeast: SHORTEST_POLL_SECONDS,
     })
+    const { planFolder } = openStoryPlan(currentFolder, story)
     // The plan is opened again at each reading: the orchestrator may change it meanwhile.
     const readQueue = () =>
       readStateOfPlan({ ...openStoryPlan(currentFolder, story), homeFolder })
         .orchestratorQueue
-    const queueAtStart = readQueue()
+    /** @param {string} whatIsPrinted @param {import("../lib/orchestratorQueue.mjs").OrchestratorItem[]} queue */
+    const printAndRecord = (whatIsPrinted, queue) => {
+      print(whatIsPrinted)
+      recordItemsShown(planFolder, queue)
+    }
     const endsAtMs = Date.now() + timeoutMs
-    for (let queue = queueAtStart; ; queue = readQueue()) {
-      if (listItemsThatEndWait(queueAtStart, queue).length > 0)
-        return print(describeOrchestratorQueue(story, queue))
+    let namesOfItemsShown = readNamesOfItemsShown(planFolder)
+    for (;;) {
+      const queue = readQueue()
+      // An item that left the queue is forgotten: if it comes back, it is new.
+      const namesInQueue = queue.map(nameOrchestratorItem)
+      namesOfItemsShown = namesOfItemsShown.filter((name) =>
+        namesInQueue.includes(name),
+      )
+      if (listItemsNotShownYet(namesOfItemsShown, queue).length > 0)
+        return printAndRecord(describeOrchestratorQueue(story, queue), queue)
       const msLeft = endsAtMs - Date.now()
-      if (msLeft <= 0) break
+      if (msLeft <= 0) {
+        const nothingNew = `Nothing new waits for the orchestrator on ${story} after ${timeoutMs / 1000} seconds.`
+        return printAndRecord(
+          queue.length === 0
+            ? `${nothingNew} Run pr-tree wait ${story} again.`
+            : [
+                nothingNew,
+                describeOrchestratorQueue(story, queue),
+                `You were shown these already. Do what you can of them now, leave what waits for the developer, then run pr-tree wait ${story} again.`,
+              ].join("\n"),
+          queue,
+        )
+      }
       await sleep(Math.min(pollMs, msLeft))
     }
-    print(
-      `Nothing new waits for the orchestrator on ${story} after ${timeoutMs / 1000} seconds. Run pr-tree wait ${story} again.`,
-    )
   },
 }
