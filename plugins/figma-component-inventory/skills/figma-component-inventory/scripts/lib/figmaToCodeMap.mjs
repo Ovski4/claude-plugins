@@ -108,12 +108,23 @@ export function buildLookUpInFigmaToCodeMap(mapText) {
  */
 export function readFigmaToCodeMap(repoRoot, figmaToCodeMap) {
   if (figmaToCodeMap === null) return buildLookUpInFigmaToCodeMap("")
+  return buildLookUpInFigmaToCodeMap(
+    readFigmaToCodeMapText(repoRoot, figmaToCodeMap),
+  )
+}
+
+/**
+ * @param {string} repoRoot
+ * @param {string} figmaToCodeMap the map's path from the repo's root
+ * @returns {string} the map's Markdown; throws, naming the path, when the file is missing
+ */
+export function readFigmaToCodeMapText(repoRoot, figmaToCodeMap) {
   const mapFile = path.join(repoRoot, figmaToCodeMap)
   if (!fs.existsSync(mapFile))
     throw new Error(
       `The Figma-to-code map ${figmaToCodeMap} does not exist in ${repoRoot}`,
     )
-  return buildLookUpInFigmaToCodeMap(fs.readFileSync(mapFile, "utf8"))
+  return fs.readFileSync(mapFile, "utf8")
 }
 
 /**
@@ -125,7 +136,7 @@ export function readFigmaToCodeMap(repoRoot, figmaToCodeMap) {
  * or to create gets no line: its name, file or props may still change while it is built, and
  * the change that builds it writes its line. A Figma name the map already has keeps its
  * lines: the map is maintained by hand and wins. Frames are left out: their names are not
- * stable components.
+ * stable components. A Figma name drawn by several candidates gets one line, the first's.
  * A line fills the table's first two columns ("Name", "`path` · `Component`"), puts the
  * approval in its last one when the table has a third, and "—" in between; its cells are
  * not padded to the others'.
@@ -142,6 +153,7 @@ export function listMapLinesToAdd(mapText, judgedCandidates, approvalDate) {
   if (!tableLines.length) return []
   const columnCount = tableLines[0].split("|").length - 2
   const lookUp = buildLookUpInFigmaToCodeMap(mapText)
+  const listedFigmaNames = new Set()
   return judgedCandidates.flatMap((candidate) => {
     const judgements = groupByJudgement(candidate.instances)
     if (candidate.kind !== "instance" || !candidate.outlined) return []
@@ -149,6 +161,8 @@ export function listMapLinesToAdd(mapText, judgedCandidates, approvalDate) {
     const [{ verdict, codeComponent, codePath }] = judgements[0]
     if (verdict !== "reused") return []
     if (!codePath || lookUp(candidate.figmaName).mapLines.length) return []
+    if (listedFigmaNames.has(candidate.figmaName)) return []
+    listedFigmaNames.add(candidate.figmaName)
     const cells = [
       candidate.figmaName,
       `\`${codePath}\` · \`${codeComponent}\``,

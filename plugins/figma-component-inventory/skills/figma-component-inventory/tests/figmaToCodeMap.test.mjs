@@ -111,12 +111,19 @@ test("at approval, the map lines listed are those of the components existing cod
       buildJudged("Select", "instance", "to-adapt", "src/ui/select.tsx"),
       buildJudged("Editor", "instance", "to-create", null),
       buildJudged("Group", "frame", "reused", "src/ui/monthDayPicker.tsx"),
+      buildJudged(
+        "Field — date",
+        "instance",
+        "reused",
+        "src/ui/monthDayPicker.tsx",
+      ),
     ],
     "2026-11-23",
   )
 
   // "Button" is already in the map, which wins; frames, and components to adapt or to create
-  // (whose line comes with the change that builds them), are left out.
+  // (whose line comes with the change that builds them), are left out; "Field — date", drawn
+  // by two candidates, is listed once.
   assert.deepEqual(mapLinesToAdd, [
     {
       figmaName: "Field — date",
