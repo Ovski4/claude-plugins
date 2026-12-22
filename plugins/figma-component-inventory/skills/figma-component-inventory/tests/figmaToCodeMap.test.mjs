@@ -2,8 +2,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
-  addApprovedComponentsToMap,
   buildLookUpInFigmaToCodeMap,
+  listMapLinesToAdd,
 } from "../scripts/lib/figmaToCodeMap.mjs"
 
 const MAP_TEXT = `# Figma to React
@@ -12,17 +12,17 @@ const MAP_TEXT = `# Figma to React
 
 | Figma | Code | Props |
 | ----- | ---- | ----- |
-| Button · 251:958 · Design Tokens | \`services/frontend/src/components/ui/button.tsx\` · \`Button\` | Style → props |
-| Button · 9:41 · UI | \`services/frontend/src/components/ui/button.tsx\` · \`Button\` | — |
-| Divider · 8:56 · UI | \`services/frontend/src/components/ui/separator.tsx\` | — |
-| Form field · 271:568 · Design Tokens | \`services/frontend/src/components/ui/input.tsx\` · \`Input\` (with « Input — field », Icon None); \`services/frontend/src/components/ui/select.tsx\` · \`Select\` (with « Input — field », Icon Caret) | — |
-| Input — field · 251:1004 · Design Tokens | \`services/frontend/src/components/ui/input.tsx\` · \`Input\` | — |
+| Button · 251:958 · Design Tokens | \`src/components/ui/button.tsx\` · \`Button\` | Style → props |
+| Button · 9:41 · UI | \`src/components/ui/button.tsx\` · \`Button\` | — |
+| Divider · 8:56 · UI | \`src/components/ui/separator.tsx\` | — |
+| Form field · 271:568 · Design Tokens | \`src/components/ui/input.tsx\` · \`Input\` (with « Input — field », Icon None); \`src/components/ui/select.tsx\` · \`Select\` (with « Input — field », Icon Caret) | — |
+| Input — field · 251:1004 · Design Tokens | \`src/components/ui/input.tsx\` · \`Input\` | — |
 
 ## Tokens
 
 | Figma | Code |
 | ----- | ---- |
-| Tag · 1:2 · UI | \`services/frontend/src/tokens.css\` |
+| Tag · 1:2 · UI | \`src/tokens.css\` |
 `
 
 test("a name is pre-filled only when its lines agree on one file and no other line mentions it", () => {
@@ -30,12 +30,12 @@ test("a name is pre-filled only when its lines agree on one file and no other li
 
   assert.deepEqual(lookUp("Button"), {
     mapLines: [
-      "Button · 251:958 · Design Tokens → `services/frontend/src/components/ui/button.tsx` · `Button`",
-      "Button · 9:41 · UI → `services/frontend/src/components/ui/button.tsx` · `Button`",
+      "Button · 251:958 · Design Tokens → `src/components/ui/button.tsx` · `Button`",
+      "Button · 9:41 · UI → `src/components/ui/button.tsx` · `Button`",
     ],
     mapNotes: ["Style → props"],
     codeComponent: "Button",
-    codePath: "services/frontend/src/components/ui/button.tsx",
+    codePath: "src/components/ui/button.tsx",
   })
   // The component's name is the file's name when the line does not write it.
   assert.equal(lookUp("Divider").codeComponent, "separator")
@@ -59,7 +59,7 @@ test("a name is pre-filled only when its lines agree on one file and no other li
   })
 })
 
-test("at approval, the map gets the Figma components that existing code draws and that it does not name", () => {
+test("at approval, the map lines listed are those of the components existing code draws as it is and that the map does not name", () => {
   /**
    * @param {string} figmaName
    * @param {"instance" | "frame"} kind
@@ -98,31 +98,29 @@ test("at approval, the map gets the Figma components that existing code draws an
     ],
   })
 
-  const { mapText, addedFigmaNames } = addApprovedComponentsToMap(
+  const mapLinesToAdd = listMapLinesToAdd(
     MAP_TEXT,
     [
       buildJudged(
         "Field — date",
         "instance",
-        "to-adapt",
+        "reused",
         "src/ui/monthDayPicker.tsx",
       ),
       buildJudged("Button", "instance", "reused", "src/ui/other.tsx"),
+      buildJudged("Select", "instance", "to-adapt", "src/ui/select.tsx"),
       buildJudged("Editor", "instance", "to-create", null),
       buildJudged("Group", "frame", "reused", "src/ui/monthDayPicker.tsx"),
     ],
     "2026-11-23",
   )
 
-  // "Button" is already in the map, which wins; frames and components to create are left out.
-  assert.deepEqual(addedFigmaNames, ["Field — date"])
-  assert.equal(
-    buildLookUpInFigmaToCodeMap(mapText)("Field — date").codePath,
-    "src/ui/monthDayPicker.tsx",
-  )
-  assert.ok(
-    mapText.includes(
-      "| Field — date | `src/ui/monthDayPicker.tsx` · `MonthDayPicker` | approved by the developer, 2026-11-23 (figma-component-inventory) |\n\n## Tokens",
-    ),
-  )
+  // "Button" is already in the map, which wins; frames, and components to adapt or to create
+  // (whose line comes with the change that builds them), are left out.
+  assert.deepEqual(mapLinesToAdd, [
+    {
+      figmaName: "Field — date",
+      line: "| Field — date | `src/ui/monthDayPicker.tsx` · `MonthDayPicker` | approved by the developer, 2026-11-23 (figma-component-inventory) |",
+    },
+  ])
 })

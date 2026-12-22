@@ -289,6 +289,9 @@ his note saying what draws it. His answer is a decision, not an opinion to weigh
    `to-decide` remains, and when `verdicts.json` changed since the page he read was
    drawn: run `render.mjs` again, hand the page over and wait. It stamps `verdicts.json`,
    turns the page from « Brouillon » to « Validé », and writes `<out-dir>/inventory.md`,
-   the file the next steps read. When the repo has a Figma-to-code map, it also adds the
-   approved Figma components that existing code draws and the map does not name yet: once
-   it has run, tell him which lines it added, to review and commit.
+   the file the next steps read. It never writes a file of the repo. When the repo has a
+   Figma-to-code map, `inventory.md` ends with the lines that map lacks for the reused
+   components (verdict `reused`): once it has run, tell him which ones, and that each line
+   goes in the change that first uses its component, never in a change of its own. A
+   component to adapt or to create gets its line in the change that builds it, once its
+   name and file are final. Don't edit the map yourself at this step.

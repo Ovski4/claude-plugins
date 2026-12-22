@@ -29,6 +29,9 @@ import { groupByJudgement, VERDICT_KEYS } from "./verdicts.mjs"
  * @param {Fingerprint} inventory.fingerprint
  * @param {string} inventory.approvalDate "2026-11-23"
  * @param {JudgedCandidate[]} inventory.judgedCandidates
+ * @param {{ figmaToCodeMap: string, lines: { figmaName: string, line: string }[] }} [inventory.mapLinesToAdd]
+ *   the lines the repo's Figma-to-code map lacks for reused components, and the map's path;
+ *   left out when the repo has no map
  * @returns {string} the content of inventory.md
  */
 export function buildInventorySummary({
@@ -36,6 +39,7 @@ export function buildInventorySummary({
   fingerprint,
   approvalDate,
   judgedCandidates,
+  mapLinesToAdd,
 }) {
   const { fileKey, lastModified, version } = fingerprint.figma
   const hasSeveralScreens = screens.length > 1
@@ -101,6 +105,18 @@ export function buildInventorySummary({
   )
   if (items.length) {
     lines.push("", "## Not a component of its own", "", ...items)
+  }
+  if (mapLinesToAdd?.lines.length) {
+    lines.push(
+      "",
+      `## Lines to add to ${mapLinesToAdd.figmaToCodeMap}`,
+      "",
+      "Reused components the map does not name yet. Add each line to its Components table in the change that first uses the component, never in a change of its own. A component to adapt or to create gets its line in the change that builds it, once its name and file are final.",
+      "",
+      "```md",
+      ...mapLinesToAdd.lines.map(({ line }) => line),
+      "```",
+    )
   }
   return `${lines.join("\n")}\n`
 }

@@ -14,7 +14,7 @@ import {
 /** @typedef {import("../scripts/lib/mergeScreens.mjs").MergedCandidate} Candidate */
 /** @typedef {import("../scripts/lib/verdicts.mjs").VerdictEntry} VerdictEntry */
 
-const BUTTON_PATH = "services/frontend/src/components/ui/button.tsx"
+const BUTTON_PATH = "src/components/ui/button.tsx"
 const FIGMA_VERSION = "2423993102449653660"
 
 /**
@@ -98,7 +98,7 @@ test("valid verdicts have no problem; every broken rule is listed", () => {
       number: 1,
       figmaName: "Button — icon",
       codeComponent: "Button",
-      codePath: "services/frontend/src/missing.tsx",
+      codePath: "src/missing.tsx",
       verdict: "to-adapt",
       note: `Point à vérifier. ${"x".repeat(320)}`,
       except: [
@@ -134,7 +134,7 @@ test("valid verdicts have no problem; every broken rule is listed", () => {
   assert.deepEqual(listProblemsOf(brokenEntries, "older-version"), [
     "verdicts.json was filled for Figma version older-version, candidates.json is at 2423993102449653660",
     "2 Tag — status: 2 entries in verdicts.json",
-    '1 Button — icon: codePath "services/frontend/src/missing.tsx" does not exist in the repo',
+    '1 Button — icon: codePath "src/missing.tsx" does not exist in the repo',
     '1 Button — icon: "note" is 338 characters, the limit is 330 (2 or 3 lines)',
     '1 Button — icon: "note" leaves a point to verify; check it in the code, or use "to-decide"',
     '1 Button — icon: instance(s) a are named by several "except"',
@@ -336,7 +336,7 @@ The decisions marked "Developer" are final: do not judge them again.
 
 ## Reused
 
-- **1c Button** — \`services/frontend/src/components/ui/button.tsx\` — Figma "Button — icon" ×1 ([node](https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/?node-id=87-1c))
+- **1c Button** — \`src/components/ui/button.tsx\` — Figma "Button — icon" ×1 ([node](https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/?node-id=87-1c))
   - 28 px = largeur et hauteur de .btnIcon.discreet (button.module.css).
 
 ## To create
@@ -346,7 +346,7 @@ The decisions marked "Developer" are final: do not judge them again.
 
 ## Out of scope
 
-- **1a 1b Button** — \`services/frontend/src/components/ui/button.tsx\` — Figma "Button — icon" ×2 ([node](https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/?node-id=87-1a))
+- **1a 1b Button** — \`src/components/ui/button.tsx\` — Figma "Button — icon" ×2 ([node](https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/?node-id=87-1a))
   - Traités à part.
 
 ## Not a component of its own
@@ -382,4 +382,32 @@ The decisions marked "Developer" are final: do not judge them again.
     }),
     /Figma "Tag — status" ×1 \(\[inside this node\]\(https:\/\/www\.figma\.com\/design\/AbCdEfGhIjKlMnOpQrStUv\/\?node-id=87-500\)\)/,
   )
+
+  // The lines the repo's map lacks are listed for the change that first uses each component.
+  const mapLine =
+    "| Button — icon | `src/components/ui/button.tsx` · `Button` | approved by the developer, 2026-11-23 (figma-component-inventory) |"
+  const summaryWithMapLines = buildInventorySummary({
+    screens: [{ number: 1, name: "Editor — order", nodeId: "87:91461" }],
+    fingerprint: {
+      createdAt: "2026-11-23",
+      figma: {
+        fileKey: "AbCdEfGhIjKlMnOpQrStUv",
+        version: FIGMA_VERSION,
+        lastModified: "2026-11-20T10:18:35Z",
+      },
+      gitCommit: "34ee98aa6",
+    },
+    approvalDate: approval.date,
+    judgedCandidates: applyVerdictsToCandidates(candidates, validEntries),
+    mapLinesToAdd: {
+      figmaToCodeMap: "docs/figma-map.md",
+      lines: [{ figmaName: "Button — icon", line: mapLine }],
+    },
+  })
+  assert.ok(
+    summaryWithMapLines.includes(
+      "## Lines to add to docs/figma-map.md\n\nReused components the map does not name yet.",
+    ),
+  )
+  assert.ok(summaryWithMapLines.endsWith(`\`\`\`md\n${mapLine}\n\`\`\`\n`))
 })
