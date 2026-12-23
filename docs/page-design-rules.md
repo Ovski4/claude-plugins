@@ -155,8 +155,9 @@ Use the variables of `pageBase.css`, never a raw colour for these roles:
 - A capture is drawn at the mock-up's size: one pixel of the mock-up is one pixel of the
   page.
 - A capture sits on a card (`--surface`, 1 px `--border`, 8 px radius), under a title that
-  links to the screen in Figma. A card that holds one capture is as wide as the capture:
-  its texts wrap to that width.
+  links to the screen in Figma. A card that holds one capture is as wide as the capture,
+  and at least 320 px wide (less only when the window is narrower): its texts wrap to
+  that width, and a capture smaller than the card is centred in it.
 - A hint names the place it points at (« dans le panneau « Zones » »), never a side of the
   window: the panel goes under the capture on a narrow window.
 - An outline is a 2 px dotted line in its category's colour, with a light halo so that it
