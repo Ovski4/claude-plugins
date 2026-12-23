@@ -10,6 +10,11 @@
   --waits-for-picked-tint: #fef3c7;
   --waits-for-picked-text: #854d0e;
   --state-problem: #b91c1c;
+  /* The row of the leaf open in the panel of the Follow view. */
+  --picked-row-tint: #eff6ff;
+  /* A filled button under the pointer: its fill one step darker. */
+  --text-hover: #1e293b;
+  --approval-given-hover: #166534;
 }
 /* A plan that changed since its approval: what it stops is said under the header. */
 .page-banner {
@@ -494,10 +499,9 @@ html:has(.dialog-veil:not([hidden])) {
 .follow-tree tr.faded td {
   opacity: var(--unpicked-opacity);
 }
-/* A row of the Follow tree opens its panel: the name reads as a link, with an arrow
-   towards the panel, and the whole row lights up under the pointer. */
+/* A row of the Follow tree opens its panel: the whole row lights up under the pointer,
+   and its name is underlined as a link, with an arrow towards the panel. */
 .node-pick {
-  text-decoration: underline dotted;
   text-underline-offset: 3px;
 }
 .node-pick::after {
@@ -510,13 +514,19 @@ html:has(.dialog-veil:not([hidden])) {
 .follow-tree tbody tr:has(.node-pick):hover td {
   background: var(--page-background);
 }
-/* Picked, it is filled as a picked leaf of the Plan view is. */
-.node-pick[aria-pressed="true"] {
-  background: var(--text);
-  color: var(--surface);
+.follow-tree tbody tr:has(.node-pick):hover .node-pick {
+  text-decoration: underline;
 }
-.node-pick[aria-pressed="true"]::after {
-  color: inherit;
+/* The row lights up, not the name: .leaf-pick fills it under the pointer. */
+.node-pick:hover {
+  background: none;
+}
+/* Picked, the row is tinted blue with a bar on its left edge. */
+.follow-tree tbody tr:has(.node-pick[aria-pressed="true"]) td {
+  background: var(--picked-row-tint);
+}
+.follow-tree tbody tr:has(.node-pick[aria-pressed="true"]) td:first-child {
+  box-shadow: inset 3px 0 0 var(--state-running);
 }
 .integration-row td {
   background: var(--page-background);
@@ -657,4 +667,162 @@ html:has(.dialog-veil:not([hidden])) {
   margin: 2px 0 0 22px;
   color: var(--text-muted);
   font-size: 12px;
+}
+/* Buttons. Every button of the page is the same height; under the pointer its fill
+   darkens a step, and the keyboard's focus draws a ring around it. The picked tab keeps
+   its dark fill under the pointer: its text is white. */
+:where(
+    .tabs,
+    .feedback-summary,
+    .correction,
+    .dialog,
+    .page-banner,
+    .side-panel
+  )
+  button {
+  min-height: 32px;
+  padding: 4px 14px;
+}
+:where(
+    .tabs,
+    .feedback-summary,
+    .correction,
+    .dialog,
+    .page-banner,
+    .side-panel
+  )
+  button:hover:not(:disabled, [aria-selected="true"]) {
+  background: var(--page-background);
+}
+button:focus-visible {
+  outline: 2px solid var(--state-running);
+  outline-offset: 2px;
+}
+/* The button that moves the review forward: filled. One per zone. */
+#approve-button,
+#feedback-hand-over {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--surface);
+  font-weight: 600;
+}
+#approve-button:hover,
+#feedback-hand-over:hover {
+  background: var(--text-hover);
+}
+/* What throws work away or closes a dialog: underlined text, wherever it sits. */
+button.quiet-action {
+  min-height: 0;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+button.quiet-action:hover:not(:disabled) {
+  background: none;
+  color: var(--text);
+}
+/* The dialog that approves a change of the plan: a title, what approving does under it,
+   the sentence to tick in a frame, and the buttons on the right of a footer. */
+#approval-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, calc(100vw - 48px));
+  padding: 0;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgb(15 23 42 / 0.18);
+}
+#approval-dialog[hidden] {
+  display: none;
+}
+#approval-dialog .section-heading {
+  margin: 0;
+  padding: 20px 24px 0;
+  color: var(--text);
+  font-size: 17px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+#approval-hint {
+  margin: 4px 0 0;
+  padding: 0 24px;
+  font-size: 13px;
+}
+#approval-dialog .review-check {
+  align-items: flex-start;
+  gap: 10px;
+  width: auto;
+  margin: 16px 24px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--page-background);
+  color: var(--text);
+  font-size: 14px;
+}
+#approval-dialog .review-check:has(input:checked) {
+  border-color: var(--approval-given);
+}
+#approval-dialog .review-check input {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  flex: none;
+  accent-color: var(--approval-given);
+}
+#approval-dialog .dialog-actions {
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+  align-items: center;
+  padding: 12px 24px;
+  border-top: 1px solid var(--border);
+  background: var(--page-background);
+}
+#approval-confirm {
+  margin-top: 0;
+  border-color: var(--approval-given);
+  background: var(--approval-given);
+  color: var(--surface);
+  font-weight: 600;
+}
+#approval-confirm:hover:not(:disabled) {
+  background: var(--approval-given-hover);
+}
+.dialog #approval-confirm:disabled {
+  border-color: var(--border);
+  background: var(--border);
+  color: var(--text-muted);
+}
+/* The corrections bar: one line centred on its middle, lifted off the page that scrolls
+   under it, the count of checked items in a pill and the plan's state on the right. */
+.feedback {
+  border-top-color: var(--border);
+  box-shadow: 0 -6px 16px rgb(15 23 42 / 0.06);
+}
+.feedback-summary {
+  gap: 8px 16px;
+}
+.review-count {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--border);
+  font-size: 13px;
+}
+.review-count:empty {
+  display: none;
+}
+.approval-invitation {
+  flex-basis: auto;
+  margin-left: auto;
+}
+.follow-tree a,
+.side-panel a:not(.developers-move) {
+  color: var(--state-running);
+}
+.developers-move:hover {
+  background: var(--text-hover);
 }

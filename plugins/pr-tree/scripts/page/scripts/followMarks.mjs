@@ -47,6 +47,7 @@ export const drawPullRequestLink = (pullRequest, text, className) =>
     ? createElement("a", {
         className,
         href: pullRequest.url,
+        target: "_blank",
         rel: "noopener noreferrer",
         text,
       })
