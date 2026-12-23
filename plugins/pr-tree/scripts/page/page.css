@@ -12,8 +12,6 @@
   --state-problem: #b91c1c;
   /* The row of the leaf open in the panel of the Follow view. */
   --picked-row-tint: #eff6ff;
-  /* A filled button under the pointer: its fill one step darker. */
-  --text-hover: #1e293b;
   --approval-given-hover: #166534;
 }
 /* A plan that changed since its approval: what it stops is said under the header. */
@@ -668,63 +666,13 @@ html:has(.dialog-veil:not([hidden])) {
   color: var(--text-muted);
   font-size: 12px;
 }
-/* Buttons. Every button of the page is the same height; under the pointer its fill
-   darkens a step, and the keyboard's focus draws a ring around it. The picked tab keeps
-   its dark fill under the pointer: its text is white. */
-:where(
-    .tabs,
-    .feedback-summary,
-    .correction,
-    .dialog,
-    .page-banner,
-    .side-panel
-  )
-  button {
+/* The buttons of what only this page draws take the shared look of pageBase.css. */
+:where(.dialog, .page-banner, .side-panel) button {
   min-height: 32px;
   padding: 4px 14px;
 }
-:where(
-    .tabs,
-    .feedback-summary,
-    .correction,
-    .dialog,
-    .page-banner,
-    .side-panel
-  )
-  button:hover:not(:disabled, [aria-selected="true"]) {
+:where(.dialog, .page-banner, .side-panel) button:hover:not(:disabled) {
   background: var(--page-background);
-}
-button:focus-visible {
-  outline: 2px solid var(--state-running);
-  outline-offset: 2px;
-}
-/* The button that moves the review forward: filled. One per zone. */
-#approve-button,
-#feedback-hand-over {
-  border-color: var(--text);
-  background: var(--text);
-  color: var(--surface);
-  font-weight: 600;
-}
-#approve-button:hover,
-#feedback-hand-over:hover {
-  background: var(--text-hover);
-}
-/* What throws work away or closes a dialog: underlined text, wherever it sits. */
-button.quiet-action {
-  min-height: 0;
-  padding: 4px 0;
-  border: none;
-  background: none;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 13px;
-  text-decoration: underline;
-  cursor: pointer;
-}
-button.quiet-action:hover:not(:disabled) {
-  background: none;
-  color: var(--text);
 }
 /* The dialog that approves a change of the plan: a title, what approving does under it,
    the sentence to tick in a frame, and the buttons on the right of a footer. */

@@ -1,4 +1,4 @@
-/* A copy of pageBase.css of the plugin figma-component-inventory, version 0.4.1 (skill
+/* A copy of pageBase.css of the plugin figma-component-inventory, version 0.4.3 (skill
    figma-component-inventory, scripts/page/pageBase.css): the look the pages of this repo
    share. A plugin is installed alone, so it cannot import that file. A change here is a
    change of the shared look: make it there too, and in docs/page-design-rules.md. */
@@ -14,6 +14,10 @@
   --halo: #ffffff;
   --approval-given: #15803d;
   --approval-missing: #dc2626;
+  /* The ring the keyboard's focus draws around a button. */
+  --focus-ring: #0369a1;
+  /* A button filled with --text, under the pointer: one step lighter. */
+  --text-hover: #1e293b;
   /* How much of what is not picked stays visible: the outlines, and the image under the veil. */
   --faded-opacity: 0.12;
   --veil-opacity: 0.82;
@@ -243,10 +247,14 @@ h1 {
 .tabs:empty {
   display: none;
 }
+/* Every button of the page is the same height; under the pointer its fill darkens a
+   step, and the keyboard's focus draws a ring around it. The picked tab keeps its dark
+   fill under the pointer: its text is white. */
 .tabs button,
 .feedback-summary button,
 .correction button {
-  padding: 4px 12px;
+  min-height: 32px;
+  padding: 4px 14px;
   border: 1px solid var(--text-muted);
   border-radius: 6px;
   background: var(--surface);
@@ -259,6 +267,24 @@ h1 {
 .component-tree button[aria-current="true"] {
   background: var(--text);
   color: var(--surface);
+}
+:where(.tabs, .feedback-summary, .correction)
+  button:hover:not(:disabled, [aria-selected="true"]) {
+  background: var(--page-background);
+}
+button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+/* What moves the review forward (« Copier les corrections »): filled. One per zone. */
+button.main-action {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--surface);
+  font-weight: 600;
+}
+button.main-action:hover:not(:disabled) {
+  background: var(--text-hover);
 }
 /* The correction form and the text to paste stay at the bottom of the window. */
 .feedback {
@@ -385,23 +411,33 @@ h1 {
   list-style: none;
 }
 .feedback-summary .feedback-lines button {
+  min-height: 0;
   padding: 2px 0;
   border: none;
   border-radius: 0;
   background: none;
   text-align: left;
 }
-.feedback-lines button:hover {
+.feedback-summary .feedback-lines button:hover {
+  background: none;
   text-decoration: underline;
 }
-/* What throws work away (« Tout effacer ») is plain underlined text: it never looks like
-   the button beside it. */
-.feedback-summary button.quiet-action {
+/* What throws work away (« Tout effacer ») or closes a dialog is plain underlined text,
+   wherever it sits: it never looks like the button beside it. */
+button.quiet-action {
+  min-height: 0;
   padding: 4px 0;
   border: none;
   background: none;
   color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
   text-decoration: underline;
+  cursor: pointer;
+}
+button.quiet-action:hover:not(:disabled) {
+  background: none;
+  color: var(--text);
 }
 .feedback textarea {
   flex-basis: 100%;
