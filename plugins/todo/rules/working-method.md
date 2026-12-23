@@ -13,19 +13,12 @@ Before any code, doc or investigation, state the goal in one or two sentences an
 Split each part into tasks, then sub-tasks, until every leaf:
 
 - has one clear purpose that can be said in a sentence;
-- can be reviewed on its own, in under 300 lines;
+- can be reviewed on its own, in one sitting;
 - leaves the repo in a state the user can read, even if the code doesn't work yet.
 
 Show the breakdown to the user and agree on it, and on which leaf comes first, before writing anything. Don't go deeper than needed: a leaf that is already small stays a leaf.
 
-## 3. The 300-line stop
-
-- A leaf is at most 300 added or edited lines. Moved lines and styles (CSS) don't count; code, tests and translations do.
-- Estimate before writing. If a leaf is bigger, it isn't a leaf yet: stop and break it down further with the user.
-- Re-check while working: if a step grows past 300, stop there. Code that doesn't work yet is fine at the end of a step.
-- Count the branch's diff against the main branch (what the pull request would show), not each step: stop as soon as the branch's own changes reach 300. When other open pull requests are merged into the branch, count only its own work (diff against the main branch plus those branches, e.g. via `git merge-tree --write-tree`).
-
-## 4. Top-down inside the code too
+## 3. Top-down inside the code too
 
 The code equivalent of the big picture comes first:
 
@@ -36,7 +29,7 @@ The code equivalent of the big picture comes first:
 
 Other ways to cut a leaf: a pure move or refactor in its own step (a reviewer only checks it's a move); pure logic before the UI, the UI before the backend; a stub instead of the real call; a thin end-to-end slice, then widen; polish (second language, styles, edge cases) in its own step.
 
-## 5. Remaining work as a tree, in a session file
+## 4. Remaining work as a tree, in a session file
 
 The remaining work lives in this session's tree file (path below). The user reads it with `/todo`, which opens it in a panel without going through the model.
 
@@ -54,14 +47,14 @@ The remaining work lives in this session's tree file (path below). The user read
 - A new session starts a new file: copy the open items from the previous session's file when the work continues.
 - Replies don't print the tree. They end with one line: `Next: <number + item> · waiting on you: <items marked (you)> · /todo for the rest`. Every item named there exists in the file.
 
-## 6. Inside skills
+## 5. Inside skills
 
-- When a skill's flow says to go on in one go but this method says to stop (a leaf past 300 lines, a breakdown not agreed yet), don't pick a winner: ask the user which to follow.
+- When a skill's flow says to go on in one go but this method says to stop (a leaf too big to review in one sitting, a breakdown not agreed yet), don't pick a winner: ask the user which to follow.
 - When a skill starts, its steps go into the tree. The tree is the bookmark: after a pause, an interruption or a context compaction, it shows which skill steps are done and which is next.
-- A skill that runs in a subagent can't stop to ask mid-way. Before starting one that writes code, agree with the user on a scope small enough (≤ 300 lines).
+- A skill that runs in a subagent can't stop to ask mid-way. Before starting one that writes code, agree with the user on a scope small enough to review in one sitting.
 - If a skill's step can't be cut without breaking it, ask the user instead of guessing.
-- Read-only skills (review, explanation) write no code: the 300-line stop doesn't apply, the tree does.
+- Read-only skills (review, explanation) write no code: the size of a leaf doesn't matter there, the tree does.
 
 ## Why
 
-The user reviews every change before it is committed. Large diffs can't be reviewed without fatigue: review research puts the limit around 200–400 lines, or an hour of reading, per sitting. Working from the big picture down keeps each step understandable and shows where it fits. A tree in a file survives context compaction and stays available on demand, and the `Next:` line keeps the file honest.
+The user reviews every change before it is committed. Large diffs can't be reviewed without fatigue: review research puts the limit around an hour of reading per sitting. Working from the big picture down keeps each step understandable and shows where it fits. A tree in a file survives context compaction and stays available on demand, and the `Next:` line keeps the file honest.
