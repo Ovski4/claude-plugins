@@ -3,6 +3,7 @@
 // Run with `npm run e2e`. These tests are not part of the coverage figure.
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { assertButtonsReactToPointer } from "./buttonsUnderPointer.mjs"
 import { openSnapshotInBrowser } from "./snapshotPage.mjs"
 
 test("the snapshot of a draft opens without a server and without a script error, in the repo's language then in the one picked", async (testContext) => {
@@ -29,6 +30,7 @@ test("a developer reads a leaf, asks for a change and gets the text to paste; th
   )
   await page.locator('tr[data-leaf="4.2"] .leaf-pick').click()
   await page.locator("#brief-read").click()
+  await assertButtonsReactToPointer(page, "#brief-dialog")
   assert.match(
     (await page.locator("#brief-text").textContent()) ?? "",
     /^You write ONE leaf of the story NC-1499 /,
@@ -37,6 +39,7 @@ test("a developer reads a leaf, asks for a change and gets the text to paste; th
   await page
     .locator('textarea[data-correction="leaf:4.2"]')
     .fill("Estimate it at 150 lines.")
+  await assertButtonsReactToPointer(page, "body")
   await page.locator("#feedback-hand-over").click()
   assert.match(
     await page.locator("#feedback-text").inputValue(),
@@ -84,6 +87,7 @@ test("a developer reads a leaf, asks for a change and gets the text to paste; th
   )
   await page.locator("#approve-button").click()
   await page.locator("#approval-agreed").check()
+  await assertButtonsReactToPointer(page, "#approval-dialog")
   await page.locator("#approval-confirm").click()
   assert.match(
     await page.locator("#feedback-text").inputValue(),

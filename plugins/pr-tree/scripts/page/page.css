@@ -5,6 +5,8 @@
      decision of the developer, red for what is broken. */
   --state-ready: var(--approval-given);
   --state-to-decide: #7c3aed;
+  /* A button filled with --state-to-decide, under the pointer: one step darker. */
+  --state-to-decide-hover: #6d28d9;
   --needed-by-picked-tint: #e0f2fe;
   --needed-by-picked-text: #075985;
   --waits-for-picked-tint: #fef3c7;
@@ -238,20 +240,8 @@
   gap: 4px;
 }
 #brief-read,
-.dialog button:not(.quiet-action) {
+#brief-close {
   margin-top: 8px;
-  padding: 4px 12px;
-  border: 1px solid var(--text-muted);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-.dialog button:disabled {
-  color: var(--text-muted);
-  cursor: not-allowed;
 }
 /* A field for the developer's own words. */
 .words-field {
@@ -422,7 +412,8 @@ html:has(.dialog-veil:not([hidden])) {
   text-align: left;
   cursor: pointer;
 }
-.queue-item:hover,
+/* Only the cards that are buttons: the wave to pick is a card that holds one. */
+button.queue-item:hover,
 .pull-request-waiting:hover {
   border-color: var(--text);
 }
@@ -632,6 +623,9 @@ html:has(.dialog-veil:not([hidden])) {
   text-decoration: underline;
   cursor: pointer;
 }
+.show-in-plan:hover {
+  color: var(--state-running);
+}
 .developers-move {
   display: inline-block;
   margin: 0 0 4px;
@@ -666,13 +660,28 @@ html:has(.dialog-veil:not([hidden])) {
   color: var(--text-muted);
   font-size: 12px;
 }
-/* The buttons of what only this page draws take the shared look of pageBase.css. */
-:where(.dialog, .page-banner, .side-panel) button {
+/* The buttons of what only this page draws take the shared look of pageBase.css. The
+   whole selectors are in :where(), which weighs nothing: a button with a class of its own
+   keeps its colours, under the pointer too. */
+:where(:is(.dialog, .page-banner, .side-panel, .wave-to-pick) button) {
   min-height: 32px;
   padding: 4px 14px;
+  border: 1px solid var(--text-muted);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
 }
-:where(.dialog, .page-banner, .side-panel) button:hover:not(:disabled) {
-  background: var(--page-background);
+:where(:is(.dialog, .page-banner, .side-panel, .wave-to-pick) button:hover) {
+  background: var(--border);
+}
+:where(:is(.dialog, .page-banner, .side-panel, .wave-to-pick) button:disabled) {
+  border-color: var(--border);
+  background: var(--border);
+  color: var(--text-muted);
+  cursor: not-allowed;
 }
 /* The dialog that approves a change of the plan: a title, what approving does under it,
    the sentence to tick in a frame, and the buttons on the right of a footer. */

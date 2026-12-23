@@ -45,6 +45,9 @@
   font-weight: 600;
   cursor: pointer;
 }
+.answer-questions:hover {
+  background: var(--state-to-decide-hover);
+}
 .questions-to-answer {
   margin: 8px 0 12px;
 }
@@ -110,7 +113,11 @@
   font: inherit;
   cursor: pointer;
 }
+.quiet-move:hover {
+  background: var(--border);
+}
 .quiet-move[aria-disabled="true"] {
+  background: var(--surface);
   border-color: var(--border);
   color: var(--text-muted);
   cursor: default;
@@ -150,7 +157,7 @@
   cursor: pointer;
 }
 .question-step:hover {
-  background: var(--page-background);
+  background: var(--border);
 }
 /* The question shown is filled, as a picked leaf is. */
 .question-step[aria-current="step"] {
@@ -247,6 +254,10 @@
   border-radius: 8px;
   cursor: pointer;
 }
+.answer-choice:hover {
+  border-color: var(--state-to-decide);
+  background: var(--page-background);
+}
 .answer-choice:has(input:checked) {
   border-color: var(--state-to-decide);
   background: var(--state-to-decide);
@@ -299,6 +310,9 @@
   font-weight: 600;
   cursor: pointer;
 }
+.designer-draft-fold summary:hover {
+  text-decoration: underline;
+}
 .designer-draft-fold .designer-draft {
   padding: 10px 14px;
   background: var(--page-background);
@@ -328,6 +342,9 @@
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+.questions-footer > button:hover {
+  background: var(--text-hover);
 }
 .questions-footer > button:disabled {
   border-color: var(--border);
@@ -440,6 +457,7 @@
 }
 .evidence-link:hover {
   border-color: var(--text);
+  background: var(--border);
 }
 /* What the agent got by trying an option, in the option's card: the images in a column
    of their own beside the option's text, the excerpts under it, as wide as the card.

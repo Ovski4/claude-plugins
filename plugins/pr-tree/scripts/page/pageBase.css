@@ -1,4 +1,4 @@
-/* A copy of pageBase.css of the plugin figma-component-inventory, version 0.4.3 (skill
+/* A copy of pageBase.css of the plugin figma-component-inventory, version 0.4.4 (skill
    figma-component-inventory, scripts/page/pageBase.css): the look the pages of this repo
    share. A plugin is installed alone, so it cannot import that file. A change here is a
    change of the shared look: make it there too, and in docs/page-design-rules.md. */
@@ -122,9 +122,18 @@ h1 {
   color: var(--text-muted);
   cursor: pointer;
 }
+.info-bubble:hover,
+.settings-button:hover {
+  border-color: var(--text);
+  background: var(--border);
+  color: var(--text);
+}
 .settings-button[aria-expanded="true"] {
   background: var(--text);
   color: var(--surface);
+}
+.settings-button[aria-expanded="true"]:hover {
+  background: var(--text-hover);
 }
 .settings-button svg {
   display: block;
@@ -270,7 +279,7 @@ h1 {
 }
 :where(.tabs, .feedback-summary, .correction)
   button:hover:not(:disabled, [aria-selected="true"]) {
-  background: var(--page-background);
+  background: var(--border);
 }
 button:focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -370,6 +379,9 @@ button.main-action:hover:not(:disabled) {
   border-radius: 6px;
   color: var(--verdict, var(--text));
   cursor: pointer;
+}
+.correction-choices label:hover {
+  background: var(--border);
 }
 .correction-choices label:has(input:checked) {
   background: var(--verdict, var(--text));

@@ -15,6 +15,7 @@ import {
   buildPullRequestNode,
   writeGithubAnswers,
 } from "../support/githubFixtures.mjs"
+import { assertButtonsReactToPointer } from "./buttonsUnderPointer.mjs"
 import { openFollowViewInBrowser } from "./followPage.mjs"
 
 const LEAF_BRANCH = "NC-1520-planning-types"
@@ -101,6 +102,7 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
     await page.locator(`${waveCard} [data-wave-leaf="4.1"]`).isChecked(),
     true,
   )
+  await assertButtonsReactToPointer(page, "body")
   await page.locator(`${waveCard} [data-hand-over="wave"]`).click()
   // The pick shows as sent until the orchestrator has launched it.
   const waveWaitingNote = "#queue [data-wave-waiting]"
@@ -256,6 +258,10 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
     `4.1 · Planning types2 questions · holds 1 leafAnswer the 21${QUESTION_TITLE}2${SECOND_QUESTION_TEXT}`,
   )
   const waitingForTheAnswers = startWaiting()
+  // The leaf's panel offers to answer too.
+  await page.locator(`${leafRow} .node-pick`).click()
+  await page.locator("#follow-panel [data-answer-questions]").waitFor()
+  await assertButtonsReactToPointer(page, "body")
   await page.locator(`${answerCard} [data-answer-questions]`).click()
   await expectPageToShow("#questions-view .question-text", QUESTION_TEXT)
   assert.equal(await page.locator("#questions-veil").isVisible(), true)
@@ -343,6 +349,7 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
     .locator("#questions-view .answer-words textarea")
     .fill(ANSWER_WORDS)
   await expectPageToShow('[data-hand-over="answers:4.1"]', "Send 1 answer of 2")
+  await assertButtonsReactToPointer(page, "#questions-view")
   await page.locator('[data-move-to-question="next"]').click()
   await expectPageToShow("#questions-view .question-text", SECOND_QUESTION_TEXT)
   await options.filter({ hasText: "Exclusive" }).click()
@@ -405,6 +412,11 @@ test("a wave picked in the page is launched by the orchestrator through wait, an
   assert.deepEqual(await page.locator("#queue .queue-item").allTextContents(), [
     "Review4.1 · Planning types#2104 · 1 line · quickholds 1 leaf",
   ])
+  // The panel of a leaf to review offers to ask for changes.
+  await page
+    .locator("#follow-panel .changes-request textarea")
+    .fill("Rename the type.")
+  await assertButtonsReactToPointer(page, "body")
   assert.equal(
     runAsOrchestrator("next", "NC-1499"),
     "Nothing waits for the orchestrator on NC-1499. Run pr-tree wait NC-1499 to be told when something does.\n",

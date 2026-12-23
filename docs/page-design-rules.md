@@ -127,8 +127,11 @@ Use the variables of `pageBase.css`, never a raw colour for these roles:
 
 - A button has a 1 px edge in `--text-muted`, a 6 px radius, a `--surface` fill, 13 px
   text and a height of 32 px at least. Under the pointer its fill turns to
-  `--page-background`; the picked tab keeps its fill. The keyboard's focus draws a 2 px
-  ring in `--focus-ring` around any button.
+  `--border`; the picked tab keeps its fill. The keyboard's focus draws a 2 px ring in
+  `--focus-ring` around any button.
+- Whatever takes a click reacts to the pointer, and its text stays readable under it. A
+  button filled with a colour of its own has its own fill under the pointer, one step
+  darker.
 - The button that moves the review forward (« Copier les corrections ») is filled with
   `--text`, its text in `--surface` and bold (`.main-action`); under the pointer it turns
   to `--text-hover`. A zone holds one such button at most.
