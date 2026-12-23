@@ -1,0 +1,7 @@
+{
+  "claude-code": {
+    "label": "Claude Code",
+    "models": { "orchestrator": "opus", "agent": "sonnet", "review": "opus" },
+    "steps": { "simplify": "/simplify", "review": "/code-review medium" }
+  }
+}

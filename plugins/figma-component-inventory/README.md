@@ -68,13 +68,13 @@ The repo declares its paths in
 }
 ```
 
-| Setting                   | What it is                                                                                                                                                                                                                                                                          |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `componentsFolder`        | The folder that holds every UI component. Required.                                                                                                                                                                                                                                 |
-| `componentFileExtensions` | The extensions of a component file. Test and Storybook files (`button.test.tsx`, `button.stories.tsx`) are left out. Required.                                                                                                                                                      |
-| `designSystemFolder`      | The folder of the shared components: its files are proposed to the model before a feature's own. `null` or absent: no file gets priority.                                                                                                                                           |
-| `figmaToCodeMap`          | The table that gives the component of each Figma component. `null` or absent: no name is pre-filled, the model finds every component in the code. At approval, the Figma components that existing code draws and the table does not name yet are added to its "Components" section. |
-| `language`                | The language of the repo's team, `"fr"` or `"en"`: both pages are read in it until a developer picks another in a page's settings, and the model writes its notes, questions and decisions in it. Absent: `"en"`.                                                                   |
+| Setting                   | What it is                                                                                                                                                                                                                                                                                         |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `componentsFolder`        | The folder that holds every UI component. Required.                                                                                                                                                                                                                                                |
+| `componentFileExtensions` | The extensions of a component file. Test and Storybook files (`button.test.tsx`, `button.stories.tsx`) are left out. Required.                                                                                                                                                                     |
+| `designSystemFolder`      | The folder of the shared components: its files are proposed to the model before a feature's own. `null` or absent: no file gets priority.                                                                                                                                                          |
+| `figmaToCodeMap`          | The table that gives the component of each Figma component. `null` or absent: no name is pre-filled, the model finds every component in the code. The plugin only reads it: at approval, inventory.md lists the lines it lacks for the reused components, for the change that first uses each one. |
+| `language`                | The language of the repo's team, `"fr"` or `"en"`: both pages are read in it until a developer picks another in a page's settings, and the model writes its notes, questions and decisions in it. Absent: `"en"`.                                                                                  |
 
 A repo whose settings file names no `language` gets English pages, and the model writes
 its notes in English: a French-speaking team adds `"language": "fr"`.
@@ -109,6 +109,10 @@ section titled `Components` holding a table of three columns:
 A name is pre-filled only when every line of that Figma name gives the same file and no
 other line mentions the name.
 
+The plugin only reads the map. At approval, `inventory.md` lists the lines the map lacks for
+the reused components; each goes in the change that first uses its component, so that the
+map needs no change of its own.
+
 ## Flow
 
 The model runs the two commands of `skills/figma-component-inventory/scripts`:
@@ -119,7 +123,7 @@ node scripts/candidates.mjs <out-dir> <figma-url>…  # 1. script: reads Figma, 
 #                                                     2. model: fills verdicts.json
 node scripts/render.mjs <out-dir>                   # 3. script: checks verdicts.json, writes inventory.html
 #                                                     4. developer: corrections made on the page, pasted in the chat; the model applies them
-node scripts/render.mjs <out-dir> --approve         # 5. model, once the developer says in the chat that he approves: stamp + inventory.md + map lines
+node scripts/render.mjs <out-dir> --approve         # 5. model, once the developer says in the chat that he approves: stamp + inventory.md (with the map lines to add)
 ```
 
 Both commands run from the repo whose code is judged, since code paths are checked against
@@ -133,7 +137,7 @@ it.
 | `brief.md`               | script     | what the model reads: per candidate, the map's lines, the props of the component found, the files with a close name, the texts it holds |
 | `verdicts.json`          | model      | one entry per component; the only file the model writes                                                                                 |
 | `inventory.html`         | script     | the deliverable: capture, outlines, legend, reasons, and a form that writes the corrections to paste in the chat                        |
-| `inventory.md`           | script     | written at approval: the list of components the next steps read                                                                         |
+| `inventory.md`           | script     | written at approval: the list of components the next steps read, and the lines the Figma-to-code map lacks for reused components        |
 
 ## Code
 

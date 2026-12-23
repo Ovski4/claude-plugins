@@ -24,16 +24,18 @@ not cover, add it to the page, then add the rule here in the same change.
 
 Use the variables of `pageBase.css`, never a raw colour for these roles:
 
-| Variable             | Value     | Role                                           |
-| -------------------- | --------- | ---------------------------------------------- |
-| `--page-background`  | `#f8fafc` | the page                                       |
-| `--surface`          | `#ffffff` | cards, the corrections bar, buttons            |
-| `--border`           | `#e2e8f0` | the edge of a card or of a block inside a card |
-| `--text`             | `#0f172a` | text; the fill of a picked tab                 |
-| `--text-muted`       | `#5b6676` | hints, secondary text, the edge of a button    |
-| `--halo`             | `#ffffff` | text on a colour, the light ring around a line |
-| `--approval-given`   | `#15803d` | the pill of an approved page                   |
-| `--approval-missing` | `#dc2626` | the pill of a draft                            |
+| Variable             | Value     | Role                                             |
+| -------------------- | --------- | ------------------------------------------------ |
+| `--page-background`  | `#f8fafc` | the page                                         |
+| `--surface`          | `#ffffff` | cards, the corrections bar, buttons              |
+| `--border`           | `#e2e8f0` | the edge of a card or of a block inside a card   |
+| `--text`             | `#0f172a` | text; the fill of a picked tab                   |
+| `--text-muted`       | `#5b6676` | hints, secondary text, the edge of a button      |
+| `--halo`             | `#ffffff` | text on a colour, the light ring around a line   |
+| `--approval-given`   | `#15803d` | the pill of an approved page                     |
+| `--approval-missing` | `#dc2626` | the pill of a draft                              |
+| `--focus-ring`       | `#0369a1` | the ring of the keyboard's focus on a button     |
+| `--text-hover`       | `#1e293b` | a button filled with `--text`, under the pointer |
 
 - A colour carries one meaning per page. Two categories shown on the same page never
   share a colour: « Changement de style » is not the purple of « À créer ».
@@ -123,11 +125,19 @@ Use the variables of `pageBase.css`, never a raw colour for these roles:
 
 ## Controls
 
-- A button has a 1 px edge in `--text-muted`, a 6 px radius, a `--surface` fill and 13 px
-  text.
-- What throws the developer's work away (« Tout effacer ») is not such a button but underlined
-  text in `--text-muted` (`.quiet-action`): it never weighs as much as the button beside
-  it.
+- A button has a 1 px edge in `--text-muted`, a 6 px radius, a `--surface` fill, 13 px
+  text and a height of 32 px at least. Under the pointer its fill turns to
+  `--border`; the picked tab keeps its fill. The keyboard's focus draws a 2 px ring in
+  `--focus-ring` around any button.
+- Whatever takes a click reacts to the pointer, and its text stays readable under it. A
+  button filled with a colour of its own has its own fill under the pointer, one step
+  darker.
+- The button that moves the review forward (« Copier les corrections ») is filled with
+  `--text`, its text in `--surface` and bold (`.main-action`); under the pointer it turns
+  to `--text-hover`. A zone holds one such button at most.
+- What throws the developer's work away (« Tout effacer ») or closes a dialog is not such
+  a button but underlined text in `--text-muted` (`.quiet-action`), wherever it sits: it
+  never weighs as much as the button beside it.
 - A tab looks like a button; the picked one is filled with `--text`. Screen tabs are named
   « 1 · Off · Default »: the screen's number, then what its name does not share with the
   others (`shortenScreenNames`). The left and right arrow keys step through the tabs;
@@ -244,6 +254,10 @@ Use the variables of `pageBase.css`, never a raw colour for these roles:
 - The state of a button is in an ARIA attribute the CSS reads (`aria-selected` for a tab,
   `aria-pressed` for a toggle, `aria-current` for a node of a tree), not in a class alone.
 - A text shown on hover is also shown on focus.
+- A native control drawn another way (a radio button shown as a filled label) is put out
+  of sight, never removed with `display: none`: removed, the keyboard cannot reach it.
+  What stands for it is outlined while the control holds the focus.
+- While a dialog is open, Tab and Shift+Tab stay inside it.
 
 ## Before handing a page over
 

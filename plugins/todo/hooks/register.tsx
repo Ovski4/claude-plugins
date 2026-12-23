@@ -1,4 +1,4 @@
-import type { EngineInterface, Register } from "claude-code"
+import type { EngineInterface, PluginOptions, Register } from "claude-code"
 
 const TREE_PANE = "todo-tree"
 // Longer than any panel: the Text holding it cuts it to the panel's width.
@@ -199,13 +199,108 @@ async function resolveTreePath($: EngineInterface): Promise<string> {
   return `${await resolveTreesDir($)}/${await $.session.id()}.md`
 }
 
-async function composeWorkingMethod($: EngineInterface): Promise<string> {
+/** A glob of the repo's files and what one of their lines counts, from 0 to 1. */
+export type LineWeight = { glob: string; weight: number }
+
+/** The line limit the user set in the plugin's settings, with how lines count. */
+export type LineCapSettings = {
+  lineCap: number
+  excludedGlobs: string[]
+  weights: LineWeight[]
+  /** Entries of the weights setting that are not `glob=weight` with a weight from 0 to 1 */
+  invalidWeightEntries: string[]
+}
+
+// "**/*.css, **/*.snap" → ["**/*.css", "**/*.snap"]
+const splitCommaSeparated = (value: unknown): string[] =>
+  typeof value === "string"
+    ? value
+        .split(",")
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+    : []
+
+/**
+ * Reads the `lineCap`, `lineCapExcludedGlobs` and `lineCapWeights` settings
+ * (`/config`). Without a positive `lineCap`, there is no limit: undefined.
+ */
+export function readLineCapSettings(
+  options: PluginOptions,
+): LineCapSettings | undefined {
+  const lineCap = options.lineCap
+  if (typeof lineCap !== "number" || !(lineCap > 0)) return undefined
+
+  const weights: LineWeight[] = []
+  const invalidWeightEntries: string[] = []
+  for (const entry of splitCommaSeparated(options.lineCapWeights)) {
+    // The last "=" splits, so a glob may hold one.
+    const separatorIndex = entry.lastIndexOf("=")
+    const glob = entry.slice(0, separatorIndex).trim()
+    const weightText = entry.slice(separatorIndex + 1).trim()
+    const weight = Number(weightText)
+    const isValid =
+      separatorIndex > 0 &&
+      glob !== "" &&
+      weightText !== "" &&
+      weight >= 0 &&
+      weight <= 1
+    if (isValid) weights.push({ glob, weight })
+    else invalidWeightEntries.push(entry)
+  }
+
+  return {
+    lineCap,
+    excludedGlobs: splitCommaSeparated(options.lineCapExcludedGlobs),
+    weights,
+    invalidWeightEntries,
+  }
+}
+
+/** The sentence of the line-limit rules that says which files count, and how much. */
+export function describeLineCounting(settings: LineCapSettings): string {
+  const sentences = ["Each added or edited line counts 1"]
+  if (settings.weights.length)
+    sentences[0] += `, except in files matching ${settings.weights
+      .map(({ glob, weight }) => `\`${glob}\` (${weight})`)
+      .join(", ")}; the first matching glob gives the weight`
+  if (settings.excludedGlobs.length)
+    sentences.push(
+      `Files matching ${settings.excludedGlobs
+        .map((glob) => `\`${glob}\``)
+        .join(", ")} don't count`,
+    )
+  if (settings.invalidWeightEntries.length)
+    sentences.push(
+      `Tell the user these entries of the \`lineCapWeights\` setting are ignored, as they are not \`glob=weight\` with a weight from 0 to 1: ${settings.invalidWeightEntries
+        .map((entry) => `\`${entry}\``)
+        .join(", ")}`,
+    )
+
+  return `${sentences.join(". ")}.`
+}
+
+/** Fills the line-limit rules' placeholders with the user's settings. */
+export const fillLineCapRules = (
+  template: string,
+  settings: LineCapSettings,
+): string =>
+  template
+    .replaceAll("{lineCap}", String(settings.lineCap))
+    .replaceAll("{countingRule}", describeLineCounting(settings))
+
+async function composeWorkingMethod(
+  $: EngineInterface,
+  lineCapSettings: LineCapSettings | undefined,
+): Promise<string> {
   const workingMethod = await $.fs.read(
     `${$.plugin.root}/rules/working-method.md`,
   )
+  const lineCapRules = lineCapSettings
+    ? `\n${fillLineCapRules(await $.fs.read(`${$.plugin.root}/rules/line-cap.md`), lineCapSettings)}`
+    : ""
   const treeLocation = `This session's tree file: \`${await resolveTreePath($)}\`. Create it if it doesn't exist yet.`
 
-  return `${workingMethod}\n${treeLocation}`
+  return `${workingMethod}${lineCapRules}\n${treeLocation}`
 }
 
 const WORKING_METHOD_BLOCK = "todoWorkingMethod"
@@ -218,7 +313,9 @@ let hasContextBlock = false
 // fallback for when the `prompt.context` hook never runs.
 let attachedSessionId: string | undefined
 
-export const register: Register = (on) => {
+export const register: Register = (on, options) => {
+  const lineCapSettings = readLineCapSettings(options)
+
   on("session.start", async ($, e, next) => {
     await $.command.register({
       name: "todo",
@@ -272,7 +369,10 @@ export const register: Register = (on) => {
       ...result,
       blocks: [
         ...result.blocks.filter((block) => block.name !== WORKING_METHOD_BLOCK),
-        { name: WORKING_METHOD_BLOCK, text: await composeWorkingMethod($) },
+        {
+          name: WORKING_METHOD_BLOCK,
+          text: await composeWorkingMethod($, lineCapSettings),
+        },
       ],
     }
   })
@@ -288,7 +388,7 @@ export const register: Register = (on) => {
     if (hasContextBlock || attachedSessionId === sessionId || e.command)
       return next(e)
 
-    const workingMethod = await composeWorkingMethod($)
+    const workingMethod = await composeWorkingMethod($, lineCapSettings)
     const result = await next({
       ...e,
       context: [...(e.context ?? []), workingMethod],

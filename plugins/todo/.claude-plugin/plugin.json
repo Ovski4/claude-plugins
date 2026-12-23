@@ -1,10 +1,30 @@
 {
   "name": "todo",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "The big-picture working method, and /todo to show its remaining-work tree in a panel without asking the model",
   "author": {
     "name": "Baptiste Bouchereau",
     "url": "https://github.com/ovski4"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "userConfig": {
+    "lineCap": {
+      "type": "number",
+      "title": "Line limit per step",
+      "description": "Most added or edited lines a step may have before Claude stops and splits it with you. Empty: no limit, and Claude gets no rule on line counts.",
+      "min": 1
+    },
+    "lineCapExcludedGlobs": {
+      "type": "string",
+      "title": "Files left out of the line count",
+      "description": "Comma-separated globs whose lines don't count toward the limit, e.g. **/*.css, **/*.snap, pnpm-lock.yaml. Used only when a line limit is set.",
+      "default": ""
+    },
+    "lineCapWeights": {
+      "type": "string",
+      "title": "Line weights",
+      "description": "Comma-separated glob=weight pairs, a weight from 0 to 1: what one line of those files counts toward the limit, the first matching glob winning. Other files count 1. Used only when a line limit is set.",
+      "default": "**/*.test.*=0.5, **/*.spec.*=0.5, **/tests/**=0.5, **/__tests__/**=0.5, **/test/**=0.5, **/__mocks__/**=0.5"
+    }
+  }
 }

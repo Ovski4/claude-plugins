@@ -108,47 +108,61 @@ export function buildLookUpInFigmaToCodeMap(mapText) {
  */
 export function readFigmaToCodeMap(repoRoot, figmaToCodeMap) {
   if (figmaToCodeMap === null) return buildLookUpInFigmaToCodeMap("")
+  return buildLookUpInFigmaToCodeMap(
+    readFigmaToCodeMapText(repoRoot, figmaToCodeMap),
+  )
+}
+
+/**
+ * @param {string} repoRoot
+ * @param {string} figmaToCodeMap the map's path from the repo's root
+ * @returns {string} the map's Markdown; throws, naming the path, when the file is missing
+ */
+export function readFigmaToCodeMapText(repoRoot, figmaToCodeMap) {
   const mapFile = path.join(repoRoot, figmaToCodeMap)
   if (!fs.existsSync(mapFile))
     throw new Error(
       `The Figma-to-code map ${figmaToCodeMap} does not exist in ${repoRoot}`,
     )
-  return buildLookUpInFigmaToCodeMap(fs.readFileSync(mapFile, "utf8"))
+  return fs.readFileSync(mapFile, "utf8")
 }
 
 /**
- * Adds to the map's "Components" table one line per approved Figma component that existing
- * code draws (reused or to adapt, one React component for all its instances) and that the
- * map does not name yet, so that the next screen using it is pre-filled. A Figma name the
- * map already has keeps its lines: the map is maintained by hand and wins. Frames are left
- * out: their names are not stable components.
- * The line fills the table's first two columns ("Name", "`path` · `Component`"), puts the
+ * The lines the map's "Components" table lacks for this inventory: one per approved Figma
+ * component that existing code draws as it is (reused, one React component for all its
+ * instances) and that the map does not name yet, so that the next screen using it is
+ * pre-filled. The map file is never written here: the change that first builds or uses the
+ * component adds its line, so that the map needs no change of its own. A component to adapt
+ * or to create gets no line: its name, file or props may still change while it is built, and
+ * the change that builds it writes its line. A Figma name the map already has keeps its
+ * lines: the map is maintained by hand and wins. Frames are left out: their names are not
+ * stable components. A Figma name drawn by several candidates gets one line, the first's.
+ * A line fills the table's first two columns ("Name", "`path` · `Component`"), puts the
  * approval in its last one when the table has a third, and "—" in between; its cells are
  * not padded to the others'.
  * @param {string} mapText
  * @param {JudgedCandidate[]} judgedCandidates
  * @param {string} approvalDate "2026-11-23"
- * @returns {{ mapText: string, addedFigmaNames: string[] }} the map unchanged, and no name,
- *   when it has no "Components" table
+ * @returns {{ figmaName: string, line: string }[]} none when the map has no "Components"
+ *   table
  */
-export function addApprovedComponentsToMap(
-  mapText,
-  judgedCandidates,
-  approvalDate,
-) {
-  const lines = mapText.split("\n")
-  const sectionLines = listComponentsSectionLines(mapText)
-  const tableLines = sectionLines.filter((line) => line.startsWith("|"))
-  if (!tableLines.length) return { mapText, addedFigmaNames: [] }
+export function listMapLinesToAdd(mapText, judgedCandidates, approvalDate) {
+  const tableLines = listComponentsSectionLines(mapText).filter((line) =>
+    line.startsWith("|"),
+  )
+  if (!tableLines.length) return []
   const columnCount = tableLines[0].split("|").length - 2
   const lookUp = buildLookUpInFigmaToCodeMap(mapText)
-  const newLines = judgedCandidates.flatMap((candidate) => {
+  const listedFigmaNames = new Set()
+  return judgedCandidates.flatMap((candidate) => {
     const judgements = groupByJudgement(candidate.instances)
     if (candidate.kind !== "instance" || !candidate.outlined) return []
     if (judgements.length !== 1) return []
     const [{ verdict, codeComponent, codePath }] = judgements[0]
-    if (verdict !== "reused" && verdict !== "to-adapt") return []
+    if (verdict !== "reused") return []
     if (!codePath || lookUp(candidate.figmaName).mapLines.length) return []
+    if (listedFigmaNames.has(candidate.figmaName)) return []
+    listedFigmaNames.add(candidate.figmaName)
     const cells = [
       candidate.figmaName,
       `\`${codePath}\` · \`${codeComponent}\``,
@@ -159,17 +173,4 @@ export function addApprovedComponentsToMap(
       { figmaName: candidate.figmaName, line: `| ${cells.join(" | ")} |` },
     ]
   })
-  if (!newLines.length) return { mapText, addedFigmaNames: [] }
-  const lastTableLineIndex = lines.lastIndexOf(
-    tableLines[tableLines.length - 1],
-  )
-  lines.splice(
-    lastTableLineIndex + 1,
-    0,
-    ...newLines.map((newLine) => newLine.line),
-  )
-  return {
-    mapText: lines.join("\n"),
-    addedFigmaNames: newLines.map((newLine) => newLine.figmaName),
-  }
 }

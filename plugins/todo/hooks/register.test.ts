@@ -1,7 +1,10 @@
 import { expect, test } from "claude-code/testing"
 import {
+  describeLineCounting,
+  fillLineCapRules,
   filterTreeLines,
   pruneStruckItems,
+  readLineCapSettings,
   splitDoneItems,
   splitTreeSections,
 } from "./register"
@@ -114,6 +117,7 @@ test("the panel draws what is left, lines between parts, and folds the done item
     value: e.name === "HOME" ? "/home/me" : undefined,
   }))
   on("session.id", () => ({ value: "s3" }))
+  on("prompt.context", () => ({ blocks: [] }))
   on("fs.exists", () => ({ value: true }))
   on("fs.read", () => ({
     value: `# Title
@@ -197,3 +201,100 @@ test("adds the working method to the context blocks, then not beside prompts", a
   const submitted = await $.prompt.submit({ ...SUBMISSION, text: "hello" })
   expect(submitted.context ?? []).toEqual([])
 })
+
+test("reads no line limit when lineCap is unset or not positive", async () => {
+  expect(readLineCapSettings({})).toBeUndefined()
+  expect(readLineCapSettings({ lineCap: 0 })).toBeUndefined()
+  expect(readLineCapSettings({ lineCap: "300" })).toBeUndefined()
+})
+
+test("reads the excluded globs and the weights, keeping invalid weight entries apart", async () => {
+  expect(
+    readLineCapSettings({
+      lineCap: 300,
+      lineCapExcludedGlobs: " **/*.css, ,pnpm-lock.yaml ",
+      lineCapWeights:
+        "**/*.test.*=0.5, **/*.stories.*= 0.5, broken, **/*.md=2, =1",
+    }),
+  ).toEqual({
+    lineCap: 300,
+    excludedGlobs: ["**/*.css", "pnpm-lock.yaml"],
+    weights: [
+      { glob: "**/*.test.*", weight: 0.5 },
+      { glob: "**/*.stories.*", weight: 0.5 },
+    ],
+    invalidWeightEntries: ["broken", "**/*.md=2", "=1"],
+  })
+})
+
+test("says which files count and how much", async () => {
+  expect(
+    describeLineCounting({
+      lineCap: 300,
+      excludedGlobs: [],
+      weights: [],
+      invalidWeightEntries: [],
+    }),
+  ).toBe("Each added or edited line counts 1.")
+  expect(
+    describeLineCounting({
+      lineCap: 300,
+      excludedGlobs: ["**/*.css"],
+      weights: [{ glob: "**/*.test.*", weight: 0.5 }],
+      invalidWeightEntries: ["broken"],
+    }),
+  ).toBe(
+    "Each added or edited line counts 1, except in files matching `**/*.test.*` (0.5); the first matching glob gives the weight. Files matching `**/*.css` don't count. Tell the user these entries of the `lineCapWeights` setting are ignored, as they are not `glob=weight` with a weight from 0 to 1: `broken`.",
+  )
+})
+
+test("fills every placeholder of the line-limit rules", async () => {
+  expect(
+    fillLineCapRules("Stop past {lineCap}, then {lineCap}. {countingRule}", {
+      lineCap: 250,
+      excludedGlobs: [],
+      weights: [],
+      invalidWeightEntries: [],
+    }),
+  ).toBe("Stop past 250, then 250. Each added or edited line counts 1.")
+})
+
+const RULE_FILES = {
+  "working-method.md": "RULES",
+  "line-cap.md": "LIMIT {lineCap}",
+}
+
+test("sends no line-limit rules when no limit is set", async ($, on) => {
+  on("fs.read", (_, e) => ({
+    value: RULE_FILES[e.path.split("/").at(-1) as keyof typeof RULE_FILES],
+  }))
+  on("env.get", () => ({ value: "/home/me" }))
+  on("session.id", () => ({ value: "s3" }))
+  on("prompt.context", () => ({ blocks: [] }))
+
+  const { blocks } = await $.prompt.context({ blocks: [] })
+  const workingMethod = blocks.find(
+    (block) => block.name === "todoWorkingMethod",
+  )
+  expect(workingMethod?.text).toContain("RULES")
+  expect(workingMethod?.text).not.toContain("LIMIT")
+})
+
+test(
+  "adds the line-limit rules when a limit is set",
+  { options: { lineCap: 300 } },
+  async ($, on) => {
+    on("fs.read", (_, e) => ({
+      value: RULE_FILES[e.path.split("/").at(-1) as keyof typeof RULE_FILES],
+    }))
+    on("env.get", () => ({ value: "/home/me" }))
+    on("session.id", () => ({ value: "s4" }))
+    on("prompt.context", () => ({ blocks: [] }))
+
+    const { blocks } = await $.prompt.context({ blocks: [] })
+    const workingMethod = blocks.find(
+      (block) => block.name === "todoWorkingMethod",
+    )
+    expect(workingMethod?.text).toContain("RULES\nLIMIT 300")
+  },
+)

@@ -5,10 +5,11 @@
 // Nothing is drawn while a check fails: every problem is listed and the exit code is 3.
 // --approve is run once the developer says in the conversation that he approves; it is refused
 // while a verdict is "to-decide", and when verdicts.json changed since inventory.html was drawn
-// (exit code 4). It stamps verdicts.json and writes inventory.md,
-// the list the next steps of the workflow read. The stamp holds a hash of the verdicts: any later change makes the page a draft again. It also adds to the repo's
-// Figma-to-code map the approved Figma components that existing code draws and that the map
-// does not name yet, so that the next screen is pre-filled.
+// (exit code 4). It stamps verdicts.json and writes inventory.md, the list the next steps of
+// the workflow read. The stamp holds a hash of the verdicts: any later change makes the page a
+// draft again. inventory.md also lists the lines the repo's Figma-to-code map lacks for the
+// reused components, for the change that first uses each one: the command never writes a file
+// of the repo.
 // Run from inside the repo whose code is judged: the code paths of verdicts.json are checked against it.
 import fs from "node:fs"
 import path from "node:path"
@@ -16,7 +17,10 @@ import { checkApprovalAsked } from "./lib/approval.mjs"
 import { writeInventoryIndex } from "./lib/inventoryIndex.mjs"
 import { buildInventorySummary } from "./lib/inventorySummary.mjs"
 import { buildFigmaNodeUrl } from "./lib/figma.mjs"
-import { addApprovedComponentsToMap } from "./lib/figmaToCodeMap.mjs"
+import {
+  listMapLinesToAdd,
+  readFigmaToCodeMapText,
+} from "./lib/figmaToCodeMap.mjs"
 import { CommandFailure } from "./lib/commandFailure.mjs"
 import { translateForWrittenFiles } from "./lib/languages.mjs"
 import { findRepoRoot } from "./lib/gitRepo.mjs"
@@ -92,6 +96,12 @@ function main() {
     readHashOnThePage: () => readPageData(pageFile)?.[VERDICTS_HASH_KEY],
     contentToApprove: verdictsFile.verdicts,
   })
+  // Read before the approval is stamped: a missing map stops the command with nothing written,
+  // instead of leaving an approved inventory without its inventory.md.
+  const mapTextForApproval =
+    isApproving && figmaToCodeMap !== null
+      ? readFigmaToCodeMapText(repoRoot, figmaToCodeMap)
+      : null
   if (isApproving) {
     verdictsFile.approval = buildApproval(verdictsFile.verdicts, new Date())
     fs.writeFileSync(
@@ -172,6 +182,17 @@ function main() {
 
   if (isApproving && approvalDate) {
     const summaryFile = path.join(outDir, "inventory.md")
+    const mapLinesToAdd =
+      figmaToCodeMap === null || mapTextForApproval === null
+        ? undefined
+        : {
+            figmaToCodeMap,
+            lines: listMapLinesToAdd(
+              mapTextForApproval,
+              judgedCandidates,
+              approvalDate,
+            ),
+          }
     fs.writeFileSync(
       summaryFile,
       buildInventorySummary({
@@ -179,23 +200,14 @@ function main() {
         fingerprint,
         approvalDate,
         judgedCandidates,
+        mapLinesToAdd,
       }),
     )
     console.log(summaryFile)
-    if (figmaToCodeMap !== null) {
-      const mapFile = path.join(repoRoot, figmaToCodeMap)
-      const { mapText, addedFigmaNames } = addApprovedComponentsToMap(
-        fs.readFileSync(mapFile, "utf8"),
-        judgedCandidates,
-        approvalDate,
+    if (mapLinesToAdd?.lines.length)
+      console.log(
+        `inventory.md lists the lines ${figmaToCodeMap} lacks for ${mapLinesToAdd.lines.map(({ figmaName }) => figmaName).join(", ")}: each goes in the change that first uses its component`,
       )
-      if (addedFigmaNames.length) {
-        fs.writeFileSync(mapFile, mapText)
-        console.log(
-          `${figmaToCodeMap}: added ${addedFigmaNames.join(", ")} (format the table, then review and commit it)`,
-        )
-      }
-    }
   }
   // The list of every inventory beside this one, with where each stands.
   console.log(writeInventoryIndex(outDir))

@@ -206,6 +206,35 @@ export function wireSettingSwitch(switchId, onChange) {
   })
 }
 
+const SIDE_PANEL_FOLDED_CLASS = "side-panel-folded"
+const KEPT_WHEN_THE_SIDE_PANEL_IS_FOLDED = "folded"
+
+/**
+ * Wires the button that folds the side panel to the right, for a capture too wide to be
+ * read beside it: the panel shrinks to a strip holding only the button, and the captures
+ * take the width it frees. While folded, the page's body carries the class
+ * "side-panel-folded". The browser keeps the choice for the next visit.
+ * @param {string} buttonId the id of the button, at the top of the panel
+ */
+export function wireSidePanelFold(buttonId) {
+  const storageKey = "page-setting side-panel-folded"
+  const button = getSharedElement(buttonId)
+  /** @param {boolean} isFolded */
+  const showFold = (isFolded) => {
+    document.body.classList.toggle(SIDE_PANEL_FOLDED_CLASS, isFolded)
+    button.setAttribute("aria-expanded", String(!isFolded))
+    const label = translate(isFolded ? "panel.unfold" : "panel.fold")
+    button.setAttribute("aria-label", label)
+    button.title = label
+  }
+  showFold(readKept(storageKey) === KEPT_WHEN_THE_SIDE_PANEL_IS_FOLDED)
+  button.addEventListener("click", () => {
+    const isFolded = !document.body.classList.contains(SIDE_PANEL_FOLDED_CLASS)
+    keep(storageKey, isFolded ? KEPT_WHEN_THE_SIDE_PANEL_IS_FOLDED : null)
+    showFold(isFolded)
+  })
+}
+
 const COPIED_SHOWN_FOR_MILLISECONDS = 1500
 
 // The corrections, in the bar at the bottom: both pages list them, count them, copy their

@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { buildBrief } from "../scripts/lib/brief.mjs"
 
-const BUTTON_PATH = "services/frontend/src/components/ui/button.tsx"
+const BUTTON_PATH = "src/components/ui/button.tsx"
 const BUTTON_SOURCE = `import { ReactNode } from "react"
 
 interface ButtonProps extends HTMLProps<HTMLButtonElement> {
@@ -108,11 +108,11 @@ test("the brief gives each candidate what the repo already says about it", () =>
           }
         : { mapLines: [], mapNotes: [], codeComponent: null, codePath: null },
     hasFigmaToCodeMap: true,
-    designSystemFolder: "services/frontend/src/components/ui",
+    designSystemFolder: "src/components/ui",
     componentFiles: [
-      "services/frontend/src/components/admin/DashboardTileGrid.tsx",
-      "services/frontend/src/components/ui/molecules/kpiTile/KpiTile.tsx",
-      "services/frontend/src/components/ui/button.tsx",
+      "src/components/admin/DashboardTileGrid.tsx",
+      "src/components/ui/molecules/kpiTile/KpiTile.tsx",
+      "src/components/ui/button.tsx",
     ],
     readCodeFile: (codePath) => (codePath === BUTTON_PATH ? BUTTON_SOURCE : ""),
     projectLanguage: "fr",
@@ -124,7 +124,7 @@ test("the brief gives each candidate what the repo already says about it", () =>
 
 Language of this repo: French. Write in it everything the developer will read: notes, questions and their options, names of zones, his decisions.
 
-Design system: the components of \`services/frontend/src/components/ui\` win over a feature's own.
+Design system: the components of \`src/components/ui\` win over a feature's own.
 
 Backdrop "Scrim — modal": only the dialog in front of it is judged, never the page behind.
 
@@ -134,7 +134,7 @@ Backdrop "Scrim — modal": only the dialog in front of it is judged, never the 
 - Variants: Style=Ghost
 - Size in the mock-up: 10 × 10 px
 - Icons inside: ic/x/16
-- Figma-to-code map: \`Button\` in \`services/frontend/src/components/ui/button.tsx\` (pre-filled in verdicts.json)
+- Figma-to-code map: \`Button\` in \`src/components/ui/button.tsx\` (pre-filled in verdicts.json)
   - Figma → props: Icon → \`children\`
 - Props declared in that file:
 \`\`\`ts
@@ -153,7 +153,7 @@ type ButtonLinkProps = Pick<
 
 ### 2 — Button ×1 (component, level 2, inside 1)
 - Size in the mock-up: 10 × 10 px
-- Figma-to-code map: \`Button\` in \`services/frontend/src/components/ui/button.tsx\` (pre-filled in verdicts.json)
+- Figma-to-code map: \`Button\` in \`src/components/ui/button.tsx\` (pre-filled in verdicts.json)
   - Figma → props: Icon → \`children\`
 - Props declared in that file: see candidate 1
 
@@ -161,7 +161,7 @@ type ButtonLinkProps = Pick<
 - Size in the mock-up: 100 × 100 px
 - Texts it holds directly: « Statut », « Note under the body » (in 4 Body)
 - Figma-to-code map: no line
-- Component files with a close name: services/frontend/src/components/ui/molecules/kpiTile/KpiTile.tsx, services/frontend/src/components/admin/DashboardTileGrid.tsx
+- Component files with a close name: src/components/ui/molecules/kpiTile/KpiTile.tsx, src/components/admin/DashboardTileGrid.tsx
 
 ## Plain frames: an entry only if one is a React component of its own
 
